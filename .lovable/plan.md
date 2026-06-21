@@ -1,105 +1,157 @@
+## Goal
 
-## Scope
+Refactor the entire app — shell, dashboard, lists, dialogs, assistant — so every page is best-in-class on a 360px phone first, then scales gracefully to tablet and desktop. No data-model or server-function changes; this is a presentation and interaction overhaul.
 
-Eight related upgrades across Priorities, Expenses, Pawn, House, Business, To-do, Today dashboard, and a new Export action.
+## Audit — what's wrong today
 
----
+**Cross-cutting**
+- Every list row crams 6-9 controls on a single horizontal `flex`. On mobile the title clips, the right-side icons run off-screen, and tap targets overlap.
+- Two checkboxes side by side on every row (Select + Done / Paid). Confusing with a thumb.
+- Edit/Delete are bare `<button>`s with 16px icons at `opacity-60`; no hover on touch, no 44×44 tap target.
+- Native `confirm()` for delete — jarring, unstyled, not screen-reader friendly.
+- `PageShell` is `px-6 py-10 max-w-4xl` — wastes mobile width, oversized vertical rhythm, header buttons get pushed out of view.
+- Toolbar `flex flex-wrap` produces three stacked rows of chrome on phones (search, filters, extras) before any content.
+- No loading skeletons; `useQuery` initial state is silent.
+- Sticky header has no safe-area padding; BulkBar overlaps iOS home indicator.
+- `h-screen` / `h-[calc(100vh-3rem)]` used instead of `h-dvh` — breaks with mobile URL bar.
+- Sidebar can't be summoned on mobile (only `collapsible="icon"`); needs `offcanvas` behavior on small screens.
 
-## 1. Full create dialogs (parity with edit)
+**Per page**
+- **Today (`/`)**: 5 large stacked cards each call `<Empty>`; the hero greeting eats the fold on phones. Suggestions list uses tiny custom Check buttons (<24px), unreachable by thumb.
+- **Priorities**: drag handle always visible; tap-on-row does nothing; position bubble duplicates list order.
+- **Expenses**: row has 8 columns (select, paid checkbox, name+badge column, category select, amount, edit, delete) — completely breaks under 500px. `min`/`max` inputs in toolbar add two more chips.
+- **Pawn**: similar density; deadline shown twice (text + DueBadge).
+- **House / Business / Todo**: identical `TaskList` issues, plus header `Button` is right-aligned without a sticky anchor — scrolls off.
+- **Assistant**: `h-[calc(100vh-3rem)]` clips on mobile Safari; composer not pinned with safe-area; no character-count or stop-streaming button.
 
-Replace today's inline "name + amount" mini-forms with a "+ New" button that opens the same dialog as edit, just with empty defaults.
+## Design principles
 
-- **Priorities**: title, note
-- **Expenses**: name, amount, category, due_date, recurrence, paid
-- **Pawn**: item, amount, deadline, status
-- **House / Business / To-do (tasks)**: title, due_date, project, recurrence
+1. **Mobile first, content first.** One column. Search and key actions always reachable with one thumb.
+2. **One primary action per row.** Tap the row body = toggle. Long-press or explicit "select" = multi-select. Edit/Delete in a kebab menu, not crammed inline.
+3. **Disclosure over density.** Filters live behind a `Sheet` on mobile, inline on `≥md`.
+4. **44px everywhere.** All interactive elements meet WCAG/AA.
+5. **Real shadcn primitives.** AlertDialog for confirms, DropdownMenu for kebabs, Sheet for filter panels, Drawer for the row's quick-actions on mobile.
+6. **Same data model.** All server functions, schema, hooks unchanged.
 
-## 2. Bulk select & delete
+## Target experience
 
-Each list gets a checkbox column on the left (separate from the "done/paid" checkbox, placed at row start). Selecting one or more rows shows a sticky action bar with count + "Delete selected" + "Clear". Confirm before delete.
+### Shell
 
-Server side: new `bulkDelete{Priorities|Expenses|Pawn|Tasks}` server functions taking `{ ids: string[] }`.
+- `AppSidebar` becomes `collapsible="offcanvas"` on `<md`, `collapsible="icon"` on `≥md`.
+- Header reorganized: trigger · current section title · spacer · ExportMenu kebab · "+ New" contextual button (route-aware).
+- Header gets `pt-[env(safe-area-inset-top)]`; main uses `min-h-dvh`.
+- Bottom nav (`fixed bottom-0 sm:hidden`) with 5 primary destinations (Today / Priorities / Expenses / Tasks / Assistant) — modern app navigation on phones; sidebar stays the source of truth on desktop.
 
-## 3. Sorting & filtering
+### PageShell
 
-A compact toolbar above each list (filter chips + sort dropdown).
+- New responsive variant: `px-4 py-5 sm:px-6 sm:py-8 max-w-4xl`.
+- Title row uses `grid-cols-[minmax(0,1fr)_auto]` + `min-w-0` + `truncate` per responsive-layout rules so the New button never pushes the title.
+- Subtitle hidden on `<sm` to save vertical space; available via small "i" tooltip.
 
-- **Priorities**: filter by status (open/done/all); sort by position, created, alpha
-- **Expenses**: filter by category (multi), paid status, recurrence; sort by amount, due date, name; min/max amount range
-- **Pawn**: filter by status (active/redeemed/forfeited); sort by deadline, amount, item
-- **Tasks (House/Business/To-do)**: filter by status (open/done), has-due-date; sort by due date, created, alpha
+### Lists (Priorities, Expenses, Pawn, Tasks)
 
-State held in URL search params via TanStack Router `validateSearch` so views are shareable and survive refresh.
+Single shared row layout via a new `<ListItem>` primitive:
 
-## 4. Drag-and-drop & category moves
-
-- **Priorities**: drag-to-reorder using `@dnd-kit/core` + `@dnd-kit/sortable`. Persist new `position` values in a single `reorderPriorities({ ids: string[] })` server fn.
-- **Expenses**: each row gets a category dropdown (inline `Select`) editable in place; saves via existing `upsertExpense`. Edit dialog also gets the field. Categories are free-form text with quick presets (utility, insurance, loan, subscription, other).
-- **Pawn**: status dropdown inline on each row (active/redeemed/forfeited) — replaces the Redeem button with a Select. Edit dialog already supports it.
-
-## 5. Recurring support
-
-Add `recurrence` text column (`none|daily|weekly|monthly|yearly`, default `none`) to `tasks` and `priorities`; `expenses` already has `recurrence` (default `monthly`).
-
-UI: recurrence Select in the create/edit dialog for Expenses, Priorities (car-related or any), and Tasks.
-
-Server: when an item is marked done/paid and `recurrence != none`, automatically insert a fresh copy with `due_date` advanced by the interval and the original archived/kept-done. Helper `rollRecurrence(row)` shared across functions.
-
-## 6. Reminders & notifications
-
-In-app reminders (web push not in scope). Two layers:
-
-- **Visual**: a `<DueBadge dueDate />` component shows "today / tomorrow / in N days / Nd overdue" with color tone (already exists for Pawn — extract and reuse for Expenses + Tasks).
-- **Browser notifications**: a `useReminders()` hook runs on the authenticated layout. On mount it requests `Notification.permission`, then every 60s checks loader data for items due today or overdue (and not yet alerted this session) and fires `new Notification(...)`. Stored "alerted" ids in `sessionStorage` to dedupe.
-
-Specific seed items the user mentioned (driving tests, car window, alignment, all To-do tasks) are not special-cased — they just need a `due_date`. The create dialog will encourage setting one. As part of this change we'll add default due dates to the seeded priorities for "Jagar driving tests", "Car window", and "Alignment" via a small migration update.
-
-## 7. Today dashboard summary cards
-
-Rework `/` (Today) into three new cards alongside the existing lists:
-
-- **What changed (last 24h)**: items created/updated/completed in last day, grouped by section. Reads `created_at` / `updated_at` server-side.
-- **Upcoming (next 7 days)**: union of expenses.due_date, pawn.deadline, tasks.due_date sorted ascending, with section badge.
-- **Suggested next actions**: deterministic rules (no AI call) — overdue pawn first, then today's expenses, then top open priority, then any task overdue. Each row has a one-click "Mark done / paid / redeemed" action.
-
-New server fn `getDashboard()` returns `{ changed, upcoming, suggestions }` in one round-trip.
-
-## 8. Export to CSV and PDF
-
-Header button "Export" opens a small menu: **CSV (.zip)** or **PDF**.
-
-- **CSV**: server fn `exportCsvBundle()` returns `{ files: { name, content }[] }` for priorities/expenses/pawn/tasks. Client zips with `jszip` and triggers download as `organization-YYYY-MM-DD.zip`.
-- **PDF**: client-side render with `jspdf` + `jspdf-autotable`, one section per page, header with date + greeting. Single button, no server call needed.
-
----
-
-## Technical details
-
-### Files changed/created
-
-- `supabase/migrations/<ts>_extras.sql` — add `recurrence text default 'none'` to `priorities` and `tasks`; add default `due_date` for seeded driving tests / car window / alignment priorities (update seed function).
-- `src/lib/data.functions.ts` — add `bulkDelete*`, `reorderPriorities`, `getDashboard`, `exportCsvBundle`; extend upsert validators with `recurrence`; add recurrence rollover helper.
-- `src/lib/recurrence.ts` — pure date math (`advance(date, recurrence)`).
-- `src/components/list-toolbar.tsx` — filter chips + sort dropdown + bulk action bar.
-- `src/components/due-badge.tsx` — extracted from pawn.
-- `src/components/sortable-list.tsx` — dnd-kit wrapper used by Priorities.
-- `src/components/export-menu.tsx` — header dropdown (CSV/PDF).
-- `src/hooks/use-reminders.ts` — Notification API loop on `_authenticated/route.tsx`.
-- `src/routes/_authenticated/{priorities,expenses,pawn,house,business,todo}.tsx` — rewire to use shared toolbar, bulk select, new dialogs, sort/filter via `Route.useSearch()`.
-- `src/routes/_authenticated/index.tsx` — three new cards driven by `getDashboard`.
-- `src/components/task-list.tsx` — accept `recurrence` field, bulk-select API, sort/filter props.
-- `package.json` — add `@dnd-kit/core`, `@dnd-kit/sortable`, `jszip`, `jspdf`, `jspdf-autotable`.
-
-### Search-param shape (per route)
-
-```ts
-{ q?: string; status?: 'open'|'done'|'all'; sort?: string; category?: string[]; min?: number; max?: number }
+```text
+┌──────────────────────────────────────┐
+│ ◯  Title here, can wrap one line     │   ← whole row = tap to toggle
+│    note · in 3d · monthly      ⋯     │   ← meta below; kebab on right
+└──────────────────────────────────────┘
 ```
 
-### Out of scope (v1)
+- Leading control is the toggle (done/paid). Long-press anywhere = enter select mode → leading control becomes a checkbox.
+- Trailing kebab opens a DropdownMenu with Edit, Delete, and quick category/status changes.
+- Drag-to-reorder gated behind a header **"Reorder"** toggle (Priorities only). When on, leading control is replaced by a drag handle and tap-to-toggle is disabled; keyboard sensor added (`sortableKeyboardCoordinates`).
+- Empty state: friendly illustration block with a "New …" CTA.
+- Loading state: 3 skeleton rows.
+- Optimistic done/paid toggles via `qc.setQueryData`.
 
-- Server-scheduled email/SMS reminders (browser notifications only).
-- Cross-device push (requires service worker + VAPID).
-- Per-user notification preferences UI (uses browser permission only).
-- Encrypted exports / cloud backup destinations.
-- Calendar (.ics) export — can add later if useful.
+### Toolbar
+
+`ListToolbar` rebuilt:
+- Mobile: search full width + `Filters` button (count badge) → opens a `Sheet` containing status, sort, category, min/max, etc.
+- Desktop (`≥md`): single row — search, segmented `ToggleGroup` for status, sort `Select`, inline extras.
+- All chips use design tokens (no arbitrary colors).
+
+### Bulk actions
+
+`BulkBar` becomes a `Drawer`-style bar pinned with `pb-[env(safe-area-inset-bottom)]`, shows count + Delete + Clear + (where applicable) "Mark all paid/done".
+
+### Dialogs → mobile-friendly
+
+- New `<ResponsiveDialog>` wrapper: renders shadcn `Drawer` (vaul) on `<sm`, `Dialog` on `≥sm`. Form body identical.
+- `max-h-[85dvh] overflow-y-auto`, no `autoFocus` on phones (it forces keyboard before the user reads the form).
+- Form grids collapse to single column on `<sm` (date and recurrence stack).
+- Date input wrapped in a button-styled trigger to avoid the native iOS picker placement bug.
+
+### Today
+
+- New top section: a single "Right now" card that surfaces the single most urgent suggestion (huge tap target) + 2 secondary chips.
+- Cards collapse to a vertical stack on mobile with `snap-x` carousel option for the four summary cards (Priorities, Pawn, Expenses, Tasks).
+- "Ask the assistant" CTA stays at the bottom; FAB version on mobile.
+- All counts/skeletons handled while loading.
+
+### Assistant
+
+- `h-dvh` based layout with sticky composer that respects safe-area.
+- Composer gets a Stop button when `status === "streaming"`.
+- Suggestion chips become horizontal `snap-x` row on mobile.
+- Auto-resize textarea up to 6 rows.
+
+### Confirmations
+
+- New `<ConfirmDialog>` (AlertDialog) replaces every `confirm()` call site. Single component used by all routes.
+
+### Accessibility & polish
+
+- Every icon button uses shadcn `Button size="icon"` with explicit `aria-label`.
+- `min-h-11 min-w-11` on all touch targets.
+- `<main>` is the single landmark in the shell; route components stop emitting their own.
+- DueBadge gets `aria-label` ("Due today" / "3 days overdue").
+- Focus rings via tokens; never removed.
+- `prefers-reduced-motion` respected on swipe/drag animations.
+
+## File plan
+
+### New components
+- `src/components/list-item.tsx` — shared row primitive (leading toggle, body, kebab menu, select-mode, long-press).
+- `src/components/responsive-dialog.tsx` — Drawer/Dialog switch.
+- `src/components/confirm-dialog.tsx` — AlertDialog wrapper, `useConfirm()` hook.
+- `src/components/filter-sheet.tsx` — mobile filter Sheet used by `ListToolbar`.
+- `src/components/empty-state.tsx` — shared empty-state block with CTA slot.
+- `src/components/list-skeleton.tsx` — 3-row skeleton.
+- `src/components/bottom-nav.tsx` — mobile bottom nav.
+- `src/hooks/use-media-query.ts` — tiny matchMedia hook.
+- `src/hooks/use-long-press.ts` — pointer-event long-press hook.
+
+### Updated
+- `src/routes/_authenticated/route.tsx` — header redesign, bottom nav, safe-area, dvh, single `<main>`.
+- `src/components/app-sidebar.tsx` — `offcanvas` on mobile, `icon` on desktop.
+- `src/components/page-shell.tsx` — responsive padding/typography.
+- `src/components/list-toolbar.tsx` — mobile Sheet, desktop inline.
+- `src/components/due-badge.tsx` — `aria-label`.
+- `src/components/export-menu.tsx` — pull behind kebab on mobile.
+- `src/routes/_authenticated/priorities.tsx` — adopt `ListItem`, reorder-mode toggle, FAB, ConfirmDialog.
+- `src/routes/_authenticated/expenses.tsx` — adopt `ListItem`, move category to kebab, mobile stats stack.
+- `src/routes/_authenticated/pawn.tsx` — adopt `ListItem`, status into kebab.
+- `src/components/task-list.tsx` — adopt `ListItem`, drop dup checkbox.
+- `src/routes/_authenticated/index.tsx` — Today: one "right now" hero card, snap-x summary carousel on mobile.
+- `src/routes/_authenticated/assistant.tsx` — `h-dvh`, sticky composer, stop button, auto-grow textarea.
+
+### Untouched
+- All `src/lib/data.functions.ts` server fns, recurrence logic, hooks (`useReminders`), database schema, supabase integration files.
+
+## Out of scope
+
+- No new fields, no new server endpoints.
+- No theme/visual rebrand — keeps the warm-paper aesthetic.
+- No PWA install, push notifications, or offline.
+- No new routes; bottom nav links to existing ones.
+- Per-section deep filters beyond what already exists.
+
+## Verification
+
+- Switch preview viewport to mobile, walk each route: create, toggle, edit (kebab), delete (AlertDialog), bulk select via long-press, filter via Sheet, reorder Priorities, send message in Assistant.
+- Switch to desktop, confirm layouts collapse back to inline toolbar + visible sidebar.
+- Spot-check tab order and visible focus on Priorities and Expenses.
+- Lighthouse a11y pass should show no contrast or tap-target regressions.
