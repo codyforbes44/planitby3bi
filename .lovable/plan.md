@@ -1,112 +1,108 @@
+# Admin, Email & SEO/Imagery — plan
 
-# Monetize plan.It + Public Marketing Site
+Three workstreams. I'd ship them in this order so each unblocks the next.
 
-Convert plan.It from an auth-only app into a public product with a paid model.
+## 1. Admin role + admin management
 
-## 1. Membership model
+plan.It currently has no admin system. I'll add one and grant it to `codyforbes@gmail.com`.
 
-Three tiers, billed via Lovable's built-in Stripe payments.
+**Schema (one migration)**
+- `app_role` enum: `admin`, `moderator`, `user`.
+- `user_roles(user_id, role)` table with RLS + `service_role` grant.
+- `public.has_role(_user_id, _role)` SECURITY DEFINER helper (so policies don't recurse).
+- Seed: insert `('admin')` for the user whose `auth.users.email = 'codyforbes@gmail.com'` (no-op if the account doesn't exist yet; I'll also add a one-time trigger so that email auto-gets `admin` on first sign-up).
 
-| Tier | Price (placeholder) | Includes |
-|---|---|---|
-| **Free** | $0 | Read-only after trial: Today view, up to 25 tasks, 1 category, 7-day history. No grocery, no AI, no reminders, no exports. |
-| **Pro** | $6/mo or $48/yr | Unlimited tasks/categories, full Calendar + unlimited history, Grocery list with price tracking, AI Assistant, reminders, CSV/PDF export, priority support. |
-| **Family** | $10/mo or $80/yr | Everything in Pro + up to 5 seats, shared categories, shared grocery list, per-seat task assignment. |
+**Routes (under `_authenticated/_admin/`)**
+A pathless `_admin` layout `beforeLoad` calls `has_role(uid,'admin')` via a server fn and redirects to `/today` otherwise.
 
-Every new account gets a **14-day full-access trial** (Pro features unlocked) starting at signup. After day 14 the app enters a paywall state — read-only access plus an upgrade prompt — until the user subscribes or cancels.
+- `/admin` — overview: counts of users, active subs by plan, trial-ending soon, contact messages, recent signups.
+- `/admin/users` — list (email, plan, status, trial end, role, family). Actions: grant/revoke admin, end trial early, force-expire subscription, sign user out.
+- `/admin/subscriptions` — filter by plan/status, manual override of plan/status/trial_ends_at, view family rollup.
+- `/admin/families` — list families, owner, seats used, members; revoke seat.
+- `/admin/invitations` — pending family invites, revoke.
+- `/admin/messages` — `contact_messages` inbox; mark resolved (adds a `resolved_at` column).
+- `/admin/audit` — new `admin_audit_log` table; every admin mutation writes a row.
 
-Family seat invitations and shared-list realtime are intentionally minimal in v1: invite by email, accept link sets `family_id` on the invitee's `subscriptions` row; shared resources use `family_id` instead of `user_id` on the row. (If you want full multi-user shared-lists infrastructure that's a separate, larger plan — flag if you want it expanded.)
+**Server functions** (`src/lib/admin.functions.ts`) — all wrapped in `requireSupabaseAuth` + `has_role` check, all log to audit table. `src/hooks/use-is-admin.ts` for UI.
 
-## 2. Public marketing site
+**Nav** — show an "Admin" link in `AppSidebar` only when `has_role` is true.
 
-Move the current authed home (`_authenticated/index.tsx` = Today) to `/today` and add a public site:
+---
 
-- `/` — Homepage. Hero, problem→solution narrative, feature grid (Today, Calendar, Grocery, Priorities, Expenses, Pawn, AI Assistant), social-proof strip, pricing teaser, FAQ, CTA. Real screenshots from the app (captured into `src/assets/`).
-- `/features` — Long-form feature breakdown, anchored sections per module with imagery.
-- `/pricing` — Side-by-side tier comparison table, monthly/annual toggle, trial badge, FAQ on billing/cancellation/refund.
-- `/about` — Brief origin story + values (placeholder copy with TODO markers).
-- `/contact` — Contact form (writes to `contact_messages` table) + support email.
-- `/changelog` — Static MDX-free list for now; later replace with CMS.
-- Legal: `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/refund`, `/legal/acceptable-use`, `/legal/dpa`.
+## 2. Email fulfillment via Resend
 
-All public routes share a new `<MarketingLayout>` (sticky top nav with logo, Features, Pricing, About, Sign in, Get started CTA) and `<MarketingFooter>` (product links, company, legal cluster, social, copyright, small "© plan.It • Made with care" line). Footer legal cluster links to all six legal pages and a "Manage cookies" trigger.
+You named Resend explicitly, so I'll skip Lovable Emails and use the Resend connector. **I need two things from you before this can be wired:**
 
-Every public route gets proper `head()` metadata (unique title, description, og:title, og:description, og:type, twitter:card, twitter:title, twitter:description). Homepage og:image is a generated hero shot.
+1. Confirm "yes, use Resend" so I can request the connector.
+2. After confirmation, I'll trigger the Resend connector flow; you'll pick (or paste) your Resend API key in the popup. You'll also need a verified sending domain in Resend (`hello@planit.me` or `notify.planit.me` — your call).
 
-## 3. Legal page templates
+**Sender identity**: `plan.It <hello@planit.me>` (Reply-To same). Footer with unsubscribe link for non-critical mails.
 
-Generated placeholder content (clearly marked as templates, not legal advice) with `[COMPANY NAME]`, `[JURISDICTION]`, `[CONTACT EMAIL]`, `[EFFECTIVE DATE]` tokens at the top of each file and a yellow "Replace placeholders before launch" banner shown only in non-production builds.
+**Events to send** (every user-facing action, all user types):
 
-- **Terms of Service** — accounts, acceptable use, subscriptions/billing, auto-renewal, cancellation, refunds, IP, disclaimers, liability, termination, governing law.
-- **Privacy Policy** — data we collect (account, usage, billing via Stripe), purposes, retention, subprocessors (Lovable Cloud, Stripe, Resend), cookies summary, user rights (access/delete/export), children's data, contact.
-- **Cookies Policy** — essential vs analytics; how to opt out.
-- **Refund Policy** — 14-day trial, post-trial no-prorated-refund default, exceptions.
-- **Acceptable Use** — no abuse/automation/illegal content.
-- **DPA** — for Family/business users; placeholder SCC reference.
+| # | Event | Recipient | Critical? |
+|---|---|---|---|
+| 1 | Account created / welcome | new user | yes |
+| 2 | Email verification (if email/password) | new user | yes |
+| 3 | Password reset request | user | yes |
+| 4 | Password changed confirmation | user | yes |
+| 5 | Sign-in from new device (best-effort) | user | yes |
+| 6 | Trial started | new user | yes |
+| 7 | Trial ending in 3 days | user | yes |
+| 8 | Trial ended → moved to Free | user | yes |
+| 9 | Subscription started (Pro / Family) | user | yes |
+| 10 | Subscription renewed | user | receipt |
+| 11 | Payment failed | user | yes |
+| 12 | Subscription cancelled | user | yes |
+| 13 | Subscription expired | user | yes |
+| 14 | Family invitation sent | invitee | yes |
+| 15 | Family invitation accepted | owner | yes |
+| 16 | Family seat revoked | revoked member | yes |
+| 17 | Member left family | owner | yes |
+| 18 | Contact-form submission ack | submitter | yes |
+| 19 | Contact-form notification | admin (`codyforbes@gmail.com`) | yes |
+| 20 | Weekly digest (opt-in, off by default) | user | opt-in |
 
-## 4. Paywall enforcement
+**Implementation**
+- `src/lib/email/send.server.ts` — single `sendEmail({ template, to, data, idempotencyKey })` that POSTs to `https://connector-gateway.lovable.dev/resend/emails` with `Authorization: Bearer LOVABLE_API_KEY` + `X-Connection-Api-Key: RESEND_API_KEY`. Returns provider id, logs failures.
+- `src/lib/email/templates/*.tsx` — React Email components for every event above, sharing a `<BrandLayout>` with plan.It header, brand colors from `src/styles.css`, and a CAN-SPAM footer.
+- New table `email_log(id, user_id, template, recipient, provider_id, status, error, sent_at, idempotency_key)` with unique idempotency_key so retries don't duplicate.
+- Triggers: emails 6/14–17 fire from the existing server functions (`accept_family_invitation`, etc.) — I'll add `after` hooks. 7/8/10–13 fire from a pg_cron job (`/api/public/cron/email-jobs`) protected by a `CRON_SECRET`. 1–5 fire from a new Supabase Auth webhook route at `/api/public/webhooks/auth`.
+- Public preferences page `/settings/email` — opt out of non-critical emails (writes to `email_preferences`).
 
-A shared `useEntitlements()` hook reads `subscriptions` row for the current user and returns `{ plan: 'free'|'pro'|'family', status: 'trialing'|'active'|'past_due'|'canceled'|'expired', trialEndsAt, seats, gates: { grocery: bool, ai: bool, reminders: bool, calendarHistory: bool, exports: bool, unlimitedTasks: bool, unlimitedCategories: bool } }`.
+---
 
-Gating points:
-- **Soft gates** (in-page upgrade card with feature preview): `/grocery`, `/assistant`, `/calendar` history beyond 7d, `/history`, `/settings` reminders section, export menu.
-- **Hard gates** (full-page paywall with Upgrade CTA + "Continue in read-only" link): once trial expires AND plan === free, any write mutation in tasks/priorities/expenses/pawn is rejected client-side and a `<PaywallBanner>` mounts in `_authenticated/route.tsx`.
-- Pro/Family users see no gates; trialing users see a slim countdown banner ("12 days left in your trial — see plans").
+## 3. SEO + imagery pass
 
-## 5. Database
+**Per-route head metadata audit** — every public route already has `title/description/og:*` (we set this up earlier), but I'll add what's missing:
+- `canonical` link per route (relative paths since no custom domain yet).
+- `og:image` + `twitter:image` per route (1200×630).
+- `twitter:card = summary_large_image` site-wide via `__root.tsx`.
+- JSON-LD: `Organization` on `/`, `SoftwareApplication` on `/features`, `Product` + `Offer` on `/pricing`, `FAQPage` on `/pricing` FAQs, `ContactPage` on `/contact`, `WebPage` + `lastReviewed` on legal pages.
+- `public/robots.txt` — allow all, exclude `/_authenticated/*`, `/invite/*`, `/api/*`; sitemap reference left as TODO until custom domain.
+- `public/sitemap.xml` — every public route, with `BASE_URL=""` placeholder.
 
-New migration creates four tables, each with grants + RLS + `updated_at` trigger:
+**Image assets needed** (I'll generate with imagegen):
+- Favicon set: `favicon.ico`, `favicon.svg`, `apple-touch-icon.png` (180×180), `icon-192.png`, `icon-512.png`, `manifest.webmanifest` with theme color.
+- OG/Twitter card (1200×630): one default + per-route variants for `/`, `/features`, `/pricing`, `/about`, `/contact`, `/changelog`, and a single shared one for `/legal/*`.
+- Marketing imagery:
+  - Home hero (responsive 1× / 2×, AVIF + WebP fallback).
+  - Three feature illustrations on `/features`.
+  - "Calm dashboard" screenshot mock on `/`.
+  - About page portrait/illustration.
+- All `<img>` get explicit `width`/`height`, `loading="lazy"` except above-fold hero, descriptive `alt`.
 
-- `subscriptions` — `user_id` (unique), `plan` ('free'|'pro'|'family'), `status`, `trial_ends_at`, `current_period_end`, `cancel_at_period_end`, `stripe_customer_id`, `stripe_subscription_id`, `family_id` (nullable), `seat_role` ('owner'|'member').
-- `families` — `id`, `owner_id`, `name`, `seat_limit` default 5.
-- `family_invitations` — `family_id`, `email`, `token`, `expires_at`, `accepted_at`.
-- `contact_messages` — `name`, `email`, `subject`, `body`, `created_at`.
+**Responsive UX checks**
+- Audit current marketing pages at 360 / 768 / 1280 breakpoints; fix any clipping, type-scale, or tap-target issues found.
+- Add `prefers-reduced-motion` guards on any hero animations.
+- Run the SEO scanner at the end and fix anything it flags.
 
-A `seed_initial_data` change inserts a default `subscriptions` row with `plan='free'`, `status='trialing'`, `trial_ends_at=now()+14d` on first run for each new user.
+---
 
-Helper SQL function `public.current_entitlements()` (SECURITY DEFINER) returns the effective plan considering trial state and family membership; server functions use it to keep gating consistent.
+## What I need from you to start
 
-## 6. Payments wiring
+1. **OK to make `codyforbes@gmail.com` an admin and build the admin dashboard above?** (no extra input needed — just confirm)
+2. **Confirm Resend** — once you say go, I'll trigger the connector popup so you can paste your Resend API key. Also confirm sending domain (`hello@planit.me` vs `notify.planit.me`) and whether your Resend account already has a verified domain.
+3. **Image direction** — current site is calm/serif/neutral. Stick with that for hero/OG/feature art (warm minimal, off-white, charcoal type, single accent), or change?
 
-Run `recommend_payment_provider` → `enable_stripe_payments` (chosen by user). After enable:
-- `batch_create_product` for the four prices: pro_monthly, pro_yearly, family_monthly, family_yearly, each with tax code `txcd_10000000` (digital services placeholder; refine per Stripe Tax codes).
-- `createCheckoutSession` server fn (auth-required) that creates a Stripe Checkout subscription for the chosen price and returns the URL.
-- `createBillingPortalSession` server fn for self-serve cancel/update.
-- Stripe webhook at `src/routes/api/public/webhooks/stripe.ts` verifying signature, then upserting `subscriptions` rows on `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`.
-- `/billing` page under `_authenticated` showing current plan, trial countdown, "Manage billing" (portal link), and downgrade/cancel info.
-
-## 7. Auth + onboarding
-
-- `/auth` already exists; update copy to "Start your 14-day free trial — no credit card."
-- After first successful signup, redirect to `/today?onboarding=1` which shows a 3-step inline tour, not a modal.
-- "Upgrade" buttons throughout the app deep-link to `/pricing?from=<source>` for attribution.
-
-## 8. Technical notes
-
-- Public routes are top-level under `src/routes/` (e.g. `index.tsx`, `pricing.tsx`, `legal.terms.tsx`). The authed app stays under `_authenticated/`. The current `_authenticated/index.tsx` becomes `_authenticated/today.tsx`; sidebar/bottom-nav "Today" links update to `/today`.
-- All marketing components live in `src/components/marketing/` (Hero, FeatureGrid, PricingTable, FAQ, MarketingFooter, MarketingNav, LogoCloud).
-- Pricing data is a single source of truth in `src/lib/plans.ts` consumed by `/pricing`, the in-app upgrade modal, and the Checkout server fn.
-- `useEntitlements()` uses TanStack Query with key `['entitlements', userId]`; invalidated on auth change and on webhook-driven refreshes (poll fallback every 60s while a session is active).
-- Add `attachSupabaseAuth` already exists; no middleware changes needed.
-- New env: nothing manual — Stripe secrets are provisioned by `enable_stripe_payments`.
-
-## 9. Out of scope (v1)
-
-- Real-time shared editing for Family lists (rows are shared via `family_id`, but no presence / live cursors).
-- Per-seat permissions beyond owner vs member.
-- Coupons, referrals, affiliate program.
-- Localized pricing.
-- In-app cookie consent banner UI (we ship the policy page + a no-op `Manage cookies` link; full CMP integration is a follow-up).
-- Replacing legal placeholder copy with attorney-reviewed text — explicitly the user's responsibility before launch.
-
-## 10. Build order
-
-1. Migration (subscriptions/families/invitations/contact_messages + entitlements fn).
-2. `src/lib/plans.ts` + `useEntitlements()`.
-3. Marketing layout + homepage + pricing + features + about + contact + changelog.
-4. Legal templates (6 files) + footer wiring.
-5. Move `_authenticated/index.tsx` → `today.tsx`; update nav.
-6. Paywall banner + soft gates in grocery / assistant / calendar / history / exports.
-7. `enable_stripe_payments` → products → checkout fn → billing portal fn → webhook.
-8. `/billing` page + trial countdown banner.
-9. Update `__root.tsx` head defaults (title/description) to plan.It branding.
+Once you confirm 1, I'll ship the admin work immediately. 2 and 3 unblock the rest.
