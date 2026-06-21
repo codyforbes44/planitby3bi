@@ -23,6 +23,8 @@ import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
+import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
+import { inRange } from "@/lib/date-range";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses — Atelier" }] }),
@@ -100,12 +102,14 @@ function Page() {
   const [cat, setCat] = useState("all");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
+  const range = useRangeFilter();
 
   const filtered = useMemo(() => {
     let arr = items
       .filter((e) => status === "all" ? true : status === "unpaid" ? !e.paid : e.paid)
       .filter((e) => cat === "all" ? true : (e.category ?? "other") === cat)
-      .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true);
+      .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true)
+      .filter((e) => inRange(e.due_date, range.resolved));
     const minN = Number(min); const maxN = Number(max);
     if (Number.isFinite(minN) && min !== "") arr = arr.filter((e) => Number(e.amount) >= minN);
     if (Number.isFinite(maxN) && max !== "") arr = arr.filter((e) => Number(e.amount) <= maxN);
@@ -113,7 +117,7 @@ function Page() {
     else if (sort === "name") arr = [...arr].sort((a, b) => a.name.localeCompare(b.name));
     else arr = [...arr].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
     return arr;
-  }, [items, status, cat, q, min, max, sort]);
+  }, [items, status, cat, q, min, max, sort, range.resolved]);
 
   const total = filtered.reduce((s, e) => s + Number(e.amount), 0);
   const unpaid = filtered.filter((e) => !e.paid).reduce((s, e) => s + Number(e.amount), 0);
@@ -156,6 +160,8 @@ function Page() {
           <Plus className="h-4 w-4" />New
         </Button>
       </div>
+
+      <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
 
       <ListToolbar
         q={q} onQ={setQ}
