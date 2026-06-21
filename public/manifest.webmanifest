@@ -1,0 +1,12 @@
+{
+  "name": "plan.It",
+  "short_name": "plan.It",
+  "description": "Your calm operating system for daily life.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1B1A17",
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
