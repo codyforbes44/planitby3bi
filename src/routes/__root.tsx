@@ -88,11 +88,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:site_name", content: "plan.It" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/530efa1c-c5a3-4b4c-a199-d156ef1da7e8" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/530efa1c-c5a3-4b4c-a199-d156ef1da7e8" },
       { name: "theme-color", content: "#FAF7F2" },
+      { property: "og:title", content: "plan.It — Your calm operating system for daily life." },
+      { name: "twitter:title", content: "plan.It — Your calm operating system for daily life." },
+      { property: "og:description", content: "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card." },
+      { name: "twitter:description", content: "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card." },
     ],
     links: [
       {
