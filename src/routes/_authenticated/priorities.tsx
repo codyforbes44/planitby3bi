@@ -7,22 +7,30 @@ import {
   bulkDelete, reorderPriorities,
 } from "@/lib/data.functions";
 import { PageShell } from "@/components/page-shell";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Star, Trash2, Plus, Pencil, GripVertical } from "lucide-react";
+import { Star, Trash2, Plus, Pencil, GripVertical, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
+import { ListItem } from "@/components/list-item";
+import { ListSkeleton } from "@/components/list-skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
-  DndContext, PointerSensor, useSensor, useSensors, closestCenter, type DragEndEvent,
+  DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter, type DragEndEvent,
 } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
+import {
+  SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 export const Route = createFileRoute("/_authenticated/priorities")({
@@ -44,6 +52,7 @@ function emptyDraft(): Draft {
 
 function Page() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const list = useServerFn(listPriorities);
   const create = useServerFn(createPriority);
   const update = useServerFn(updatePriority);
@@ -51,14 +60,24 @@ function Page() {
   const bulk = useServerFn(bulkDelete);
   const reorder = useServerFn(reorderPriorities);
 
-  const { data: items = [] } = useQuery({ queryKey: ["priorities"], queryFn: () => list({}) });
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ["priorities"], queryFn: () => list({}),
+  });
   const inv = () => qc.invalidateQueries({ queryKey: ["priorities"] });
 
-  const flip = useMutation({ mutationFn: (v: { id: string; done: boolean }) => update({ data: v }), onSuccess: inv });
+  const flip = useMutation({
+    mutationFn: (v: { id: string; done: boolean }) => update({ data: v }),
+    onMutate: async (v) => {
+      qc.setQueryData<any[]>(["priorities"], (prev = []) =>
+        prev.map((p) => (p.id === v.id ? { ...p, done: v.done } : p)),
+      );
+    },
+    onSuccess: inv,
+  });
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
   const removeMany = useMutation({
     mutationFn: (ids: string[]) => bulk({ data: { kind: "priorities", ids } }),
-    onSuccess: () => { inv(); setSelected(new Set()); },
+    onSuccess: () => { inv(); setSelected(new Set()); setSelectMode(false); },
   });
   const reorderM = useMutation({
     mutationFn: (ids: string[]) => reorder({ data: { ids } }),
@@ -81,6 +100,8 @@ function Page() {
   const [status, setStatus] = useState("open");
   const [sort, setSort] = useState("position");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
+  const [reorderMode, setReorderMode] = useState(false);
 
   const filtered = useMemo(() => {
     const arr = items
@@ -93,15 +114,18 @@ function Page() {
     return arr;
   }, [items, q, status, sort]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const canReorder = reorderMode && sort === "position" && status === "open";
 
   function onDragEnd(e: DragEndEvent) {
-    if (!e.over || e.active.id === e.over.id || sort !== "position" || status !== "open") return;
+    if (!e.over || e.active.id === e.over.id || !canReorder) return;
     const ids = filtered.map((p) => p.id);
     const oldIdx = ids.indexOf(String(e.active.id));
     const newIdx = ids.indexOf(String(e.over.id));
     const next = arrayMove(ids, oldIdx, newIdx);
-    // Optimistic
     qc.setQueryData(["priorities"], (prev: any[] = []) => {
       const byId = new Map(prev.map((p) => [p.id, p]));
       return next.map((id, i) => ({ ...byId.get(id), position: i }))
@@ -110,14 +134,63 @@ function Page() {
     reorderM.mutate(next);
   }
 
+  function toggleSelect(id: string, v: boolean) {
+    const next = new Set(selected);
+    if (v) next.add(id); else next.delete(id);
+    setSelected(next);
+    if (next.size === 0) setSelectMode(false);
+  }
+
+  async function deleteOne(p: any) {
+    const ok = await confirm({
+      title: `Delete "${p.title}"?`,
+      description: "This priority will be permanently removed.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (ok) remove.mutate(p.id);
+  }
+
+  const openCount = items.filter((p) => !p.done).length;
+  const doneCount = items.length - openCount;
+
   return (
     <PageShell
       title="Priorities"
       subtitle="The few things that matter most right now."
       action={
-        <Button onClick={() => setEditing(emptyDraft())} className="gap-2"><Plus className="h-4 w-4" />New</Button>
+        <Button
+          onClick={() => setEditing(emptyDraft())}
+          size="icon"
+          className="h-10 w-10 md:hidden"
+          aria-label="New priority"
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
       }
     >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{openCount} open · {doneCount} done</p>
+        <div className="flex items-center gap-2">
+          <Toggle
+            pressed={reorderMode}
+            onPressedChange={setReorderMode}
+            size="sm"
+            aria-label="Reorder mode"
+            disabled={sort !== "position" || status !== "open"}
+          >
+            <ArrowUpDown className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">Reorder</span>
+          </Toggle>
+          <Button
+            onClick={() => setEditing(emptyDraft())}
+            className="hidden h-10 gap-2 md:inline-flex"
+          >
+            <Plus className="h-4 w-4" />New
+          </Button>
+        </div>
+      </div>
+
       <ListToolbar
         q={q} onQ={setQ}
         sort={sort} onSort={setSort}
@@ -128,100 +201,168 @@ function Page() {
           { value: "created", label: "created" },
         ]}
         status={status} onStatus={setStatus}
-        statusOptions={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]}
+        statusOptions={[
+          { value: "open", label: "Open" },
+          { value: "done", label: "Done" },
+          { value: "all", label: "All" },
+        ]}
       />
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={filtered.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-          <ol className="divide-y divide-border/60 rounded-lg border border-border/60 bg-card/70 paper">
-            {filtered.length === 0 && (
-              <li className="p-6 text-center text-sm italic text-muted-foreground">Nothing here.</li>
-            )}
-            {filtered.map((p, idx) => (
-              <Row
-                key={p.id}
-                p={p}
-                idx={idx}
-                selected={selected.has(p.id)}
-                onSelect={(v) => {
-                  const next = new Set(selected);
-                  v ? next.add(p.id) : next.delete(p.id);
-                  setSelected(next);
-                }}
-                onToggleDone={(done) => flip.mutate({ id: p.id, done })}
-                onEdit={() => setEditing({
-                  id: p.id, title: p.title, note: p.note ?? "",
-                  due_date: p.due_date ?? "", recurrence: (p.recurrence as Recurrence) ?? "none",
-                })}
-                onDelete={() => { if (confirm(`Delete "${p.title}"?`)) remove.mutate(p.id); }}
-                draggable={sort === "position" && status === "open"}
-              />
-            ))}
-          </ol>
-        </SortableContext>
-      </DndContext>
+      {selectMode && (
+        <div className="mb-2 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-xs">
+          <span>Select mode · tap rows to toggle</span>
+          <Button variant="ghost" size="sm" onClick={() => { setSelectMode(false); setSelected(new Set()); }}>
+            Done
+          </Button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <ListSkeleton />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<Star className="h-5 w-5" />}
+          title={q ? "No matches" : "Nothing here yet"}
+          description={q ? "Try a different search." : "Add the few things that matter most right now."}
+          action={!q ? (
+            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+              <Plus className="h-4 w-4" />New priority
+            </Button>
+          ) : undefined}
+        />
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={filtered.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+            <ol className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper">
+              {filtered.map((p, idx) => (
+                <PriorityRow
+                  key={p.id}
+                  p={p}
+                  idx={idx}
+                  selectMode={selectMode}
+                  selected={selected.has(p.id)}
+                  onSelectChange={(v) => toggleSelect(p.id, v)}
+                  onToggleDone={() => flip.mutate({ id: p.id, done: !p.done })}
+                  onLongPress={() => { setSelectMode(true); toggleSelect(p.id, true); }}
+                  onEdit={() => setEditing({
+                    id: p.id, title: p.title, note: p.note ?? "",
+                    due_date: p.due_date ?? "", recurrence: (p.recurrence as Recurrence) ?? "none",
+                  })}
+                  onDelete={() => deleteOne(p)}
+                  reorderMode={canReorder}
+                />
+              ))}
+            </ol>
+          </SortableContext>
+        </DndContext>
+      )}
 
       <BulkBar
         count={selected.size}
-        onClear={() => setSelected(new Set())}
-        onDelete={() => {
-          if (confirm(`Delete ${selected.size} item(s)?`)) removeMany.mutate([...selected]);
+        onClear={() => { setSelected(new Set()); setSelectMode(false); }}
+        onDelete={async () => {
+          const ok = await confirm({
+            title: `Delete ${selected.size} priorit${selected.size === 1 ? "y" : "ies"}?`,
+            description: "These items will be permanently removed.",
+            confirmLabel: "Delete",
+            destructive: true,
+          });
+          if (ok) removeMany.mutate([...selected]);
         }}
       />
 
-      <EditDialog
-        editing={editing}
-        onClose={() => setEditing(null)}
-        onSave={(d) => save.mutate(d)}
-      />
+      {/* Mobile FAB */}
+      <Button
+        onClick={() => setEditing(emptyDraft())}
+        className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
+        size="icon"
+        aria-label="New priority"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <Plus className="h-5 w-5" />
+      </Button>
+
+      <EditDialog editing={editing} onClose={() => setEditing(null)} onSave={(d) => save.mutate(d)} />
     </PageShell>
   );
 }
 
-type RowProps = {
-  p: any;
-  idx: number;
-  selected: boolean;
-  onSelect: (v: boolean) => void;
-  onToggleDone: (v: boolean) => void;
+function PriorityRow({
+  p, idx, selectMode, selected, onSelectChange, onToggleDone, onLongPress,
+  onEdit, onDelete, reorderMode,
+}: {
+  p: any; idx: number;
+  selectMode: boolean; selected: boolean;
+  onSelectChange: (v: boolean) => void;
+  onToggleDone: () => void;
+  onLongPress: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  draggable: boolean;
-};
-
-function Row({ p, idx, selected, onSelect, onToggleDone, onEdit, onDelete, draggable }: RowProps) {
+  reorderMode: boolean;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: p.id });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-  return (
-    <li ref={setNodeRef} style={style} className="group flex items-center gap-2 px-3 py-3">
-      <Checkbox checked={selected} onCheckedChange={(v) => onSelect(Boolean(v))} aria-label="Select" />
-      {draggable ? (
-        <button {...attributes} {...listeners} className="text-muted-foreground/60 hover:text-foreground cursor-grab" aria-label="Drag">
-          <GripVertical className="h-4 w-4" />
-        </button>
-      ) : (
-        <span className="w-4" />
-      )}
-      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary font-serif text-sm">
-        {idx + 1}
-      </div>
-      <Star className={`h-4 w-4 ${p.done ? "text-muted-foreground/40" : "text-primary"}`} />
-      <span className={`flex-1 text-base ${p.done ? "line-through text-muted-foreground" : ""}`}>{p.title}</span>
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const leading = (
+    <span className={`flex h-6 w-6 items-center justify-center rounded-full font-serif text-xs ${
+      p.done ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
+    }`}>
+      {idx + 1}
+    </span>
+  );
+
+  const meta = (
+    <>
+      {p.note && <span className="truncate max-w-[24ch]">{p.note}</span>}
       <DueBadge date={p.due_date} />
       {p.recurrence && p.recurrence !== "none" && (
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{p.recurrence}</span>
+        <span className="uppercase tracking-wider">{p.recurrence}</span>
       )}
-      <Checkbox
-        checked={p.done}
-        onCheckedChange={(c) => onToggleDone(Boolean(c))}
-        aria-label="Mark done"
-      />
-      <button onClick={onEdit} className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100" aria-label="Edit">
-        <Pencil className="h-4 w-4" />
-      </button>
-      <button onClick={onDelete} className="text-muted-foreground hover:text-destructive opacity-60 hover:opacity-100" aria-label="Delete">
-        <Trash2 className="h-4 w-4" />
-      </button>
+    </>
+  );
+
+  return (
+    <li ref={setNodeRef} style={style} className={selectMode && selected ? "bg-primary/5" : ""}>
+      <div className="flex items-stretch">
+        {reorderMode && (
+          <button
+            {...attributes} {...listeners}
+            className="flex w-10 shrink-0 items-center justify-center text-muted-foreground/70 hover:text-foreground cursor-grab touch-none"
+            aria-label="Drag to reorder"
+          >
+            <GripVertical className="h-5 w-5" />
+          </button>
+        )}
+        <ul className="flex-1">
+          <ListItem
+            id={p.id}
+            leading={leading}
+            title={p.title}
+            meta={meta}
+            done={p.done}
+            selectMode={selectMode}
+            selected={selected}
+            onSelectChange={onSelectChange}
+            onActivate={reorderMode ? undefined : onToggleDone}
+            onLongPress={onLongPress}
+            menu={
+              <>
+                <DropdownMenuItem onSelect={onEdit}>
+                  <Pencil className="h-4 w-4 mr-2" />Edit
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+                  <Trash2 className="h-4 w-4 mr-2" />Delete
+                </DropdownMenuItem>
+              </>
+            }
+          />
+        </ul>
+      </div>
     </li>
   );
 }
@@ -231,13 +372,11 @@ function EditDialog({
 }: { editing: Draft | null; onClose: () => void; onSave: (d: Draft) => void }) {
   return (
     <Dialog open={!!editing} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing?.id ? "Edit priority" : "New priority"}</DialogTitle>
         </DialogHeader>
-        {editing && (
-          <DialogBody initial={editing} onSave={onSave} onCancel={onClose} />
-        )}
+        {editing && <DialogBody initial={editing} onSave={onSave} onCancel={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -247,37 +386,55 @@ function DialogBody({
   initial, onSave, onCancel,
 }: { initial: Draft; onSave: (d: Draft) => void; onCancel: () => void }) {
   const [d, setD] = useState<Draft>(initial);
+  const canSave = d.title.trim().length > 0;
   return (
-    <>
-      <div className="space-y-3">
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (canSave) onSave({ ...d, title: d.title.trim() }); }}
+      className="space-y-3"
+    >
+      <div>
+        <Label htmlFor="prio-title">Title</Label>
+        <Input
+          id="prio-title"
+          value={d.title}
+          onChange={(e) => setD({ ...d, title: e.target.value })}
+          className="h-11"
+        />
+      </div>
+      <div>
+        <Label htmlFor="prio-note">Note</Label>
+        <Textarea
+          id="prio-note"
+          value={d.note}
+          onChange={(e) => setD({ ...d, note: e.target.value })}
+          rows={3}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <Label>Title</Label>
-          <Input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} autoFocus />
+          <Label htmlFor="prio-due">Due date</Label>
+          <Input
+            id="prio-due"
+            type="date"
+            value={d.due_date}
+            onChange={(e) => setD({ ...d, due_date: e.target.value })}
+            className="h-11"
+          />
         </div>
         <div>
-          <Label>Note</Label>
-          <Textarea value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} rows={3} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Due date</Label>
-            <Input type="date" value={d.due_date} onChange={(e) => setD({ ...d, due_date: e.target.value })} />
-          </div>
-          <div>
-            <Label>Recurrence</Label>
-            <Select value={d.recurrence} onValueChange={(v) => setD({ ...d, recurrence: v as Recurrence })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <Label>Recurrence</Label>
+          <Select value={d.recurrence} onValueChange={(v) => setD({ ...d, recurrence: v as Recurrence })}>
+            <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
       </div>
-      <DialogFooter>
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button disabled={!d.title.trim()} onClick={() => onSave({ ...d, title: d.title.trim() })}>Save</Button>
+      <DialogFooter className="gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={!canSave}>Save</Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }

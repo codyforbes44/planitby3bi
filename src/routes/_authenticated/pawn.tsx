@@ -6,15 +6,21 @@ import { listPawn, upsertPawn, deletePawn, bulkDelete } from "@/lib/data.functio
 import { PageShell } from "@/components/page-shell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Trash2, Plus, Pencil } from "lucide-react";
+import { Coins, Trash2, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
+import { ListItem } from "@/components/list-item";
+import { ListSkeleton } from "@/components/list-skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
+import { useConfirm } from "@/components/confirm-dialog";
 
 export const Route = createFileRoute("/_authenticated/pawn")({
   head: () => ({ meta: [{ title: "Pawn — Atelier" }] }),
@@ -27,18 +33,19 @@ function emptyDraft(): Draft { return { item: "", amount: "", deadline: "", stat
 
 function Page() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const list = useServerFn(listPawn);
   const up = useServerFn(upsertPawn);
   const del = useServerFn(deletePawn);
   const bulk = useServerFn(bulkDelete);
 
-  const { data: items = [] } = useQuery({ queryKey: ["pawn"], queryFn: () => list({}) });
+  const { data: items = [], isLoading } = useQuery({ queryKey: ["pawn"], queryFn: () => list({}) });
   const inv = () => qc.invalidateQueries({ queryKey: ["pawn"] });
 
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
   const removeMany = useMutation({
     mutationFn: (ids: string[]) => bulk({ data: { kind: "pawn_items", ids } }),
-    onSuccess: () => { inv(); setSelected(new Set()); },
+    onSuccess: () => { inv(); setSelected(new Set()); setSelectMode(false); },
   });
   const quickStatus = useMutation({
     mutationFn: (v: { row: any; status: Status }) =>
@@ -58,6 +65,7 @@ function Page() {
 
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("active");
   const [sort, setSort] = useState("deadline");
@@ -72,12 +80,37 @@ function Page() {
     return arr;
   }, [items, status, q, sort]);
 
+  function toggleSelect(id: string, v: boolean) {
+    const next = new Set(selected);
+    if (v) next.add(id); else next.delete(id);
+    setSelected(next);
+    if (next.size === 0) setSelectMode(false);
+  }
+
+  async function deleteOne(p: any) {
+    const ok = await confirm({
+      title: `Delete "${p.item}"?`,
+      confirmLabel: "Delete", destructive: true,
+    });
+    if (ok) remove.mutate(p.id);
+  }
+
   return (
     <PageShell
       title="Pawn"
       subtitle="Items to redeem before their deadline."
-      action={<Button onClick={() => setEditing(emptyDraft())} className="gap-2"><Plus className="h-4 w-4" />New</Button>}
+      action={
+        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New pawn item">
+          <Plus className="h-4 w-4" />
+        </Button>
+      }
     >
+      <div className="mb-3 flex justify-end">
+        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+          <Plus className="h-4 w-4" />New
+        </Button>
+      </div>
+
       <ListToolbar
         q={q} onQ={setQ}
         sort={sort} onSort={setSort}
@@ -95,66 +128,115 @@ function Page() {
         ]}
       />
 
-      <ul className="space-y-2">
-        {filtered.length === 0 && <li className="rounded-lg border p-6 text-center text-sm italic text-muted-foreground paper bg-card/70">Nothing here.</li>}
-        {filtered.map((p) => {
-          const inactive = p.status !== "active";
-          return (
-            <li key={p.id} className={`group flex items-center gap-3 rounded-lg border border-border/60 bg-card/70 px-3 py-3 paper ${inactive ? "opacity-60" : ""}`}>
-              <Checkbox
-                checked={selected.has(p.id)}
-                onCheckedChange={(v) => {
-                  const next = new Set(selected);
-                  v ? next.add(p.id) : next.delete(p.id);
-                  setSelected(next);
-                }}
-              />
-              <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{p.item}</div>
-                <div className="text-xs text-muted-foreground">
-                  {p.deadline ? format(parseISO(p.deadline), "MMM d") : "no deadline"}
-                </div>
-              </div>
-              {p.status === "active" && <DueBadge date={p.deadline} />}
-              <div className="font-serif text-lg w-16 text-right">${Number(p.amount).toFixed(0)}</div>
-              <Select value={p.status} onValueChange={(v) => quickStatus.mutate({ row: p, status: v as Status })}>
-                <SelectTrigger className="h-7 w-[110px] text-xs bg-transparent border-dashed"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="redeemed">Redeemed</SelectItem>
-                  <SelectItem value="forfeited">Forfeited</SelectItem>
-                </SelectContent>
-              </Select>
-              <button
-                onClick={() => setEditing({
-                  id: p.id, item: p.item, amount: String(p.amount),
-                  deadline: p.deadline ?? "", status: (p.status as Status) ?? "active",
-                })}
-                className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
-                aria-label="Edit"
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => { if (confirm(`Delete "${p.item}"?`)) remove.mutate(p.id); }}
-                className="text-muted-foreground hover:text-destructive opacity-60 hover:opacity-100"
-                aria-label="Delete"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {selectMode && (
+        <div className="mb-2 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-xs">
+          <span>Select mode</span>
+          <Button variant="ghost" size="sm" onClick={() => { setSelectMode(false); setSelected(new Set()); }}>Done</Button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <ListSkeleton />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<Coins className="h-5 w-5" />}
+          title="Nothing here"
+          description="Track pawned items so you don't miss a redemption deadline."
+          action={
+            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+              <Plus className="h-4 w-4" />New pawn item
+            </Button>
+          }
+        />
+      ) : (
+        <ul className="space-y-2">
+          {filtered.map((p) => {
+            const inactive = p.status !== "active";
+            const leading = (
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
+                inactive ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
+              }`}>
+                <Coins className="h-3.5 w-3.5" />
+              </span>
+            );
+            const meta = (
+              <>
+                <span className="capitalize">{p.status}</span>
+                {p.deadline && (
+                  <span>{format(parseISO(p.deadline), "MMM d")}</span>
+                )}
+                {p.status === "active" && <DueBadge date={p.deadline} />}
+              </>
+            );
+            return (
+              <li key={p.id} className={`overflow-hidden rounded-lg border border-border/60 bg-card/70 paper ${inactive ? "opacity-60" : ""}`}>
+                <ListItem
+                  id={p.id}
+                  leading={leading}
+                  title={p.item}
+                  meta={meta}
+                  selectMode={selectMode}
+                  selected={selected.has(p.id)}
+                  onSelectChange={(v) => toggleSelect(p.id, v)}
+                  onLongPress={() => { setSelectMode(true); toggleSelect(p.id, true); }}
+                  trailing={<span className="font-serif text-base sm:text-lg">${Number(p.amount).toFixed(0)}</span>}
+                  menu={
+                    <>
+                      <DropdownMenuItem onSelect={() => setEditing({
+                        id: p.id, item: p.item, amount: String(p.amount),
+                        deadline: p.deadline ?? "", status: (p.status as Status) ?? "active",
+                      })}>
+                        <Pencil className="h-4 w-4 mr-2" />Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Status
+                      </DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={p.status}
+                        onValueChange={(v) => quickStatus.mutate({ row: p, status: v as Status })}
+                      >
+                        <DropdownMenuRadioItem value="active">Active</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="redeemed">Redeemed</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="forfeited">Forfeited</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => deleteOne(p)} className="text-destructive focus:text-destructive">
+                        <Trash2 className="h-4 w-4 mr-2" />Delete
+                      </DropdownMenuItem>
+                    </>
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <BulkBar
         count={selected.size}
-        onClear={() => setSelected(new Set())}
-        onDelete={() => { if (confirm(`Delete ${selected.size}?`)) removeMany.mutate([...selected]); }}
+        onClear={() => { setSelected(new Set()); setSelectMode(false); }}
+        onDelete={async () => {
+          const ok = await confirm({
+            title: `Delete ${selected.size} item${selected.size === 1 ? "" : "s"}?`,
+            confirmLabel: "Delete", destructive: true,
+          });
+          if (ok) removeMany.mutate([...selected]);
+        }}
       />
 
+      <Button
+        onClick={() => setEditing(emptyDraft())}
+        className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
+        size="icon"
+        aria-label="New pawn item"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <Plus className="h-5 w-5" />
+      </Button>
+
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editing?.id ? "Edit pawn item" : "New pawn item"}</DialogTitle></DialogHeader>
           {editing && <PawnForm initial={editing} onSave={(d) => save.mutate(d)} onCancel={() => setEditing(null)} />}
         </DialogContent>
@@ -165,42 +247,41 @@ function Page() {
 
 function PawnForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: Draft) => void; onCancel: () => void }) {
   const [d, setD] = useState<Draft>(initial);
+  const canSave = d.item.trim().length > 0 && Number.isFinite(Number(d.amount));
   return (
-    <>
-      <div className="space-y-3">
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (canSave) onSave({ ...d, item: d.item.trim() }); }}
+      className="space-y-3"
+    >
+      <div>
+        <Label htmlFor="pawn-item">Item</Label>
+        <Input id="pawn-item" value={d.item} onChange={(e) => setD({ ...d, item: e.target.value })} className="h-11" />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <Label>Item</Label>
-          <Input value={d.item} onChange={(e) => setD({ ...d, item: e.target.value })} autoFocus />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Amount</Label>
-            <Input inputMode="decimal" value={d.amount} onChange={(e) => setD({ ...d, amount: e.target.value })} />
-          </div>
-          <div>
-            <Label>Deadline</Label>
-            <Input type="date" value={d.deadline} onChange={(e) => setD({ ...d, deadline: e.target.value })} />
-          </div>
+          <Label htmlFor="pawn-amt">Amount</Label>
+          <Input id="pawn-amt" inputMode="decimal" value={d.amount} onChange={(e) => setD({ ...d, amount: e.target.value })} className="h-11" />
         </div>
         <div>
-          <Label>Status</Label>
-          <Select value={d.status} onValueChange={(v) => setD({ ...d, status: v as Status })}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="redeemed">Redeemed</SelectItem>
-              <SelectItem value="forfeited">Forfeited</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label htmlFor="pawn-dl">Deadline</Label>
+          <Input id="pawn-dl" type="date" value={d.deadline} onChange={(e) => setD({ ...d, deadline: e.target.value })} className="h-11" />
         </div>
       </div>
-      <DialogFooter>
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button
-          disabled={!d.item.trim() || !Number.isFinite(Number(d.amount))}
-          onClick={() => onSave({ ...d, item: d.item.trim() })}
-        >Save</Button>
+      <div>
+        <Label>Status</Label>
+        <Select value={d.status} onValueChange={(v) => setD({ ...d, status: v as Status })}>
+          <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="redeemed">Redeemed</SelectItem>
+            <SelectItem value="forfeited">Forfeited</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <DialogFooter className="gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={!canSave}>Save</Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }
