@@ -73,7 +73,7 @@ export const overrideSubscription = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("admin_override_subscription", {
-      _user: data.userId, _plan: data.plan, _status: data.status, _trial_ends_at: data.trialEndsAt,
+      _user: data.userId, _plan: data.plan, _status: data.status, _trial_ends_at: data.trialEndsAt ?? undefined,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -126,7 +126,8 @@ export const resolveMessage = createServerFn({ method: "POST" })
 
 export type AdminAuditRow = {
   id: string; actor: string; actor_email: string | null; action: string;
-  target_user: string | null; target_email: string | null; details: unknown; created_at: string;
+  target_user: string | null; target_email: string | null;
+  details: Record<string, string | number | boolean | null>; created_at: string;
 };
 
 export const listAdminAudit = createServerFn({ method: "GET" })
