@@ -7,8 +7,10 @@ import { PageShell } from "@/components/page-shell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses — Atelier" }] }),
@@ -35,9 +37,15 @@ function Page() {
   });
   const flip = useMutation({ mutationFn: (v: { id: string; paid: boolean }) => toggle({ data: v }), onSuccess: inv });
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
+  const save = useMutation({
+    mutationFn: (v: { id: string; name: string; amount: number; category: string | null; due_date: string | null }) => up({ data: v }),
+    onSuccess: () => { inv(); setEditing(null); },
+    onError: (e) => toast.error(e.message),
+  });
 
   const [name, setName] = useState("");
   const [amt, setAmt] = useState("");
+  const [editing, setEditing] = useState<{ id: string; name: string; amount: string; category: string; due_date: string } | null>(null);
 
   const total = items.reduce((s, e) => s + Number(e.amount), 0);
   const unpaid = items.filter((e) => !e.paid).reduce((s, e) => s + Number(e.amount), 0);
@@ -74,12 +82,67 @@ function Page() {
               {e.category && <div className="text-xs text-muted-foreground">{e.category}</div>}
             </div>
             <div className={`font-serif text-lg ${e.paid ? "text-muted-foreground" : "text-foreground"}`}>{fmt(Number(e.amount))}</div>
-            <button onClick={() => remove.mutate(e.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive">
+            <button
+              onClick={() => setEditing({
+                id: e.id, name: e.name, amount: String(e.amount),
+                category: e.category ?? "", due_date: e.due_date ?? "",
+              })}
+              className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+              aria-label="Edit"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => { if (confirm(`Delete "${e.name}"?`)) remove.mutate(e.id); }}
+              className="text-muted-foreground hover:text-destructive opacity-60 hover:opacity-100"
+              aria-label="Delete"
+            >
               <Trash2 className="h-4 w-4" />
             </button>
           </li>
         ))}
       </ul>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit expense</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div>
+                <Label>Name</Label>
+                <Input value={editing.name} onChange={(ev) => setEditing({ ...editing, name: ev.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Amount</Label>
+                  <Input inputMode="decimal" value={editing.amount} onChange={(ev) => setEditing({ ...editing, amount: ev.target.value })} />
+                </div>
+                <div>
+                  <Label>Due date</Label>
+                  <Input type="date" value={editing.due_date} onChange={(ev) => setEditing({ ...editing, due_date: ev.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Input value={editing.category} onChange={(ev) => setEditing({ ...editing, category: ev.target.value })} placeholder="utility, insurance…" />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button
+              disabled={!editing?.name.trim() || !editing || !Number.isFinite(Number(editing.amount))}
+              onClick={() => editing && save.mutate({
+                id: editing.id,
+                name: editing.name.trim(),
+                amount: Number(editing.amount),
+                category: editing.category.trim() || null,
+                due_date: editing.due_date || null,
+              })}
+            >Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }

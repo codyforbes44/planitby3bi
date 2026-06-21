@@ -6,9 +6,12 @@ import { listPawn, upsertPawn, deletePawn } from "@/lib/data.functions";
 import { PageShell } from "@/components/page-shell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/pawn")({
   head: () => ({ meta: [{ title: "Pawn — Atelier" }] }),
@@ -44,10 +47,16 @@ function Page() {
       up({ data: { id: it.id, item: it.item, amount: it.amount, status: "redeemed" } }),
     onSuccess: inv,
   });
+  const save = useMutation({
+    mutationFn: (v: { id: string; item: string; amount: number; deadline: string | null; status: "active" | "redeemed" | "forfeited" }) => up({ data: v }),
+    onSuccess: () => { inv(); setEditing(null); },
+    onError: (e) => toast.error(e.message),
+  });
 
   const [item, setItem] = useState("");
   const [amount, setAmount] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [editing, setEditing] = useState<{ id: string; item: string; amount: string; deadline: string; status: "active" | "redeemed" | "forfeited" } | null>(null);
 
   return (
     <PageShell title="Pawn" subtitle="Items to redeem before their deadline.">
@@ -93,13 +102,75 @@ function Page() {
                   Redeem
                 </Button>
               )}
-              <button onClick={() => remove.mutate(p.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive">
+              <button
+                onClick={() => setEditing({
+                  id: p.id, item: p.item, amount: String(p.amount),
+                  deadline: p.deadline ?? "", status: (p.status as any) ?? "active",
+                })}
+                className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+                aria-label="Edit"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => { if (confirm(`Delete "${p.item}"?`)) remove.mutate(p.id); }}
+                className="text-muted-foreground hover:text-destructive opacity-60 hover:opacity-100"
+                aria-label="Delete"
+              >
                 <Trash2 className="h-4 w-4" />
               </button>
             </li>
           );
         })}
       </ul>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit pawn item</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div>
+                <Label>Item</Label>
+                <Input value={editing.item} onChange={(e) => setEditing({ ...editing, item: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Amount</Label>
+                  <Input inputMode="decimal" value={editing.amount} onChange={(e) => setEditing({ ...editing, amount: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Deadline</Label>
+                  <Input type="date" value={editing.deadline} onChange={(e) => setEditing({ ...editing, deadline: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={editing.status} onValueChange={(v) => setEditing({ ...editing, status: v as any })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="redeemed">Redeemed</SelectItem>
+                    <SelectItem value="forfeited">Forfeited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button
+              disabled={!editing?.item.trim() || !editing || !Number.isFinite(Number(editing.amount))}
+              onClick={() => editing && save.mutate({
+                id: editing.id,
+                item: editing.item.trim(),
+                amount: Number(editing.amount),
+                deadline: editing.deadline || null,
+                status: editing.status,
+              })}
+            >Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }
