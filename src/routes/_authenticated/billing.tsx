@@ -83,6 +83,20 @@ function Billing() {
         </div>
       </section>
 
+      {ent.plan === "family" && (
+        <section className="mt-10 rounded-2xl border border-border bg-card p-6 sm:p-8">
+          <header className="mb-6">
+            <h2 className="font-serif text-2xl">Family seats</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Invite up to 5 people. Each accepted invite unlocks Pro features for that account.
+            </p>
+          </header>
+          <FamilyManager />
+        </section>
+      )}
+
+      {ent.seatRole === "member" && ent.plan !== "family" ? null : null}
+
       <section className="mt-10 rounded-2xl border border-border bg-card p-6">
         <h2 className="font-serif text-xl">Need help?</h2>
         <p className="mt-2 text-sm text-muted-foreground">
