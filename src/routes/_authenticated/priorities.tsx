@@ -7,8 +7,11 @@ import { PageShell } from "@/components/page-shell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Star, Trash2, Plus } from "lucide-react";
+import { Star, Trash2, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/priorities")({
   head: () => ({ meta: [{ title: "Priorities — Atelier" }] }),
@@ -32,7 +35,13 @@ function Page() {
   });
   const flip = useMutation({ mutationFn: (v: { id: string; done: boolean }) => update({ data: v }), onSuccess: inv });
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
+  const save = useMutation({
+    mutationFn: (v: { id: string; title: string; note: string | null }) => update({ data: v }),
+    onSuccess: () => { inv(); setEditing(null); },
+    onError: (e) => toast.error(e.message),
+  });
   const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState<{ id: string; title: string; note: string } | null>(null);
 
   return (
     <PageShell title="Priorities" subtitle="The few things that matter most right now.">
@@ -62,12 +71,48 @@ function Page() {
                 aria-label="Mark done"
               />
             )}
-            <button onClick={() => remove.mutate(p.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive">
+            <button
+              onClick={() => setEditing({ id: p.id, title: p.title, note: p.note ?? "" })}
+              className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+              aria-label="Edit"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => { if (confirm(`Delete "${p.title}"?`)) remove.mutate(p.id); }}
+              className="text-muted-foreground hover:text-destructive opacity-60 hover:opacity-100"
+              aria-label="Delete"
+            >
               <Trash2 className="h-4 w-4" />
             </button>
           </li>
         ))}
       </ol>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit priority</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div>
+                <Label>Title</Label>
+                <Input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+              </div>
+              <div>
+                <Label>Note</Label>
+                <Textarea value={editing.note} onChange={(e) => setEditing({ ...editing, note: e.target.value })} rows={3} />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button
+              disabled={!editing?.title.trim()}
+              onClick={() => editing && save.mutate({ id: editing.id, title: editing.title.trim(), note: editing.note.trim() || null })}
+            >Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }
