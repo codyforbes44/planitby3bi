@@ -35,11 +35,11 @@ export type AdminUserRow = {
 export const listAdminUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ search: z.string().optional(), limit: z.number().min(1).max(500).default(200) }).parse(d ?? {}),
+    z.object({ search: z.string().nullable().optional(), limit: z.number().min(1).max(500).default(200) }).parse(d ?? {}),
   )
   .handler(async ({ context, data }) => {
     const { data: rows, error } = await context.supabase.rpc("admin_list_users", {
-      _limit: data.limit, _search: data.search ?? null,
+      _limit: data.limit, _search: data.search ?? undefined,
     });
     if (error) throw new Error(error.message);
     return (rows ?? []) as AdminUserRow[];
@@ -126,7 +126,7 @@ export const resolveMessage = createServerFn({ method: "POST" })
 
 export type AdminAuditRow = {
   id: string; actor: string; actor_email: string | null; action: string;
-  target_user: string | null; target_email: string | null; details: Record<string, unknown>; created_at: string;
+  target_user: string | null; target_email: string | null; details: unknown; created_at: string;
 };
 
 export const listAdminAudit = createServerFn({ method: "GET" })
