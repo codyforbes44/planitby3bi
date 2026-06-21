@@ -1,4 +1,4 @@
-import type { ReactNode } from "string-extras" assert {};
+import type { ReactNode } from "react";
 import { MarketingLayout, MarketingPage } from "@/components/marketing/marketing-layout";
 import { COMPANY_NAME, SUPPORT_EMAIL } from "@/lib/plans";
 
