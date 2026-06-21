@@ -5,6 +5,7 @@ import { getEntitlements, type Entitlements } from "@/lib/billing.functions";
 const FREE_FALLBACK: Entitlements = {
   plan: "free", status: "expired", trialEndsAt: null,
   isPremium: false, isTrialing: false, trialDaysLeft: 0,
+  seatRole: null, familyId: null,
   gates: {
     grocery: false, ai: false, reminders: false, calendarHistory: false,
     exports: false, unlimitedTasks: false, unlimitedCategories: false,

@@ -9,6 +9,8 @@ export type Entitlements = {
   isPremium: boolean;
   isTrialing: boolean;
   trialDaysLeft: number;
+  seatRole: "owner" | "member" | null;
+  familyId: string | null;
   gates: {
     grocery: boolean;
     ai: boolean;
@@ -23,27 +25,33 @@ export type Entitlements = {
 export const getEntitlements = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<Entitlements> => {
-    const { data, error } = await context.supabase
-      .from("subscriptions")
-      .select("plan,status,trial_ends_at")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    // Resolve entitlements via RPC so family-seat members inherit from the owner.
+    const [{ data: entRows, error: entErr }, { data: subRow }] = await Promise.all([
+      context.supabase.rpc("current_entitlements"),
+      context.supabase
+        .from("subscriptions")
+        .select("seat_role,family_id")
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+    ]);
+    if (entErr) throw new Error(entErr.message);
+    const ent = Array.isArray(entRows) ? entRows[0] : entRows;
 
-    const plan = (data?.plan ?? "free") as Entitlements["plan"];
-    const status = (data?.status ?? "expired") as Entitlements["status"];
-    const trialEndsAt = data?.trial_ends_at ?? null;
+    const plan = (ent?.plan ?? "free") as Entitlements["plan"];
+    const status = (ent?.status ?? "expired") as Entitlements["status"];
+    const trialEndsAt = ent?.trial_ends_at ?? null;
     const trialEnd = trialEndsAt ? new Date(trialEndsAt) : null;
     const now = new Date();
-    const isTrialing = status === "trialing" && !!trialEnd && trialEnd > now;
-    const isActive = status === "active" && (plan === "pro" || plan === "family");
-    const isPremium = isTrialing || isActive;
+    const isTrialing = !!ent?.is_trialing;
+    const isPremium = !!ent?.is_premium;
     const trialDaysLeft = trialEnd
       ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / 86_400_000))
       : 0;
     const gate = isPremium;
     return {
       plan, status, trialEndsAt, isPremium, isTrialing, trialDaysLeft,
+      seatRole: (subRow?.seat_role ?? null) as "owner" | "member" | null,
+      familyId: subRow?.family_id ?? null,
       gates: {
         grocery: gate, ai: gate, reminders: gate, calendarHistory: gate,
         exports: gate, unlimitedTasks: gate, unlimitedCategories: gate,
