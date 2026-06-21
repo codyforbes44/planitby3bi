@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/sheet";
 
 const items = [
-  { label: "Today", to: "/" as const, icon: Home, exact: true },
+  { label: "Today", to: "/today" as const, icon: Home, exact: true },
   { label: "Calendar", to: "/calendar" as const, icon: CalendarDays },
   { label: "Grocery", to: "/grocery" as const, icon: ShoppingBasket },
   { label: "Priorities", to: "/priorities" as const, icon: Star },
@@ -25,6 +25,7 @@ const moreLinks = [
   { label: "History", to: "/history" as const, icon: Archive },
   { label: "Assistant", to: "/assistant" as const, icon: Sparkles },
   { label: "Manage categories", to: "/areas" as const, icon: FolderCog },
+  { label: "Billing", to: "/billing" as const, icon: SettingsIcon },
   { label: "Settings", to: "/settings" as const, icon: SettingsIcon },
 ];
 

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const Route = createFileRoute("/_authenticated/")({
+export const Route = createFileRoute("/_authenticated/today")({
   head: () => ({ meta: [{ title: "Today — plan.It" }] }),
   component: Today,
 });
@@ -57,7 +57,7 @@ function Today() {
   type UpItem = { id: string; section: string; title: string; date: string; href: string };
   const upcoming: UpItem[] = [];
   for (const e of expenses) if (e.due_date) upcoming.push({ id: `e-${e.id}`, section: "Expense", title: `${e.name} · ${fmt(Number(e.amount))}`, date: e.due_date, href: "/expenses" });
-  for (const t of tasks) if (t.due_date) upcoming.push({ id: `t-${t.id}`, section: t.area, title: t.title, date: t.due_date, href: `/${t.area}` });
+  for (const t of tasks) if (t.due_date) upcoming.push({ id: `t-${t.id}`, section: t.area, title: t.title, date: t.due_date, href: `/area/${t.area}` });
   for (const p of pawn) if (p.deadline) upcoming.push({ id: `p-${p.id}`, section: "Pawn", title: p.item, date: p.deadline, href: "/pawn" });
   for (const pr of priorities) if (pr.due_date) upcoming.push({ id: `pr-${pr.id}`, section: "Priority", title: pr.title, date: pr.due_date, href: "/priorities" });
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
@@ -106,7 +106,6 @@ function Today() {
         <h1 className="mt-1 font-serif text-3xl tracking-tight sm:text-5xl">{greeting}.</h1>
       </header>
 
-      {/* Right now card */}
       <section aria-labelledby="rn" className="mb-6">
         <h2 id="rn" className="sr-only">Right now</h2>
         {isLoading ? (
@@ -121,10 +120,7 @@ function Today() {
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {rest.map((s) => (
                       <li key={s.id}>
-                        <button
-                          onClick={s.action}
-                          className="rounded-full border border-border/60 bg-card/70 px-3 py-1 text-xs hover:border-primary/40"
-                        >
+                        <button onClick={s.action} className="rounded-full border border-border/60 bg-card/70 px-3 py-1 text-xs hover:border-primary/40">
                           {s.label}
                         </button>
                       </li>
@@ -132,11 +128,8 @@ function Today() {
                   </ul>
                 )}
               </div>
-              <button
-                onClick={top.action}
-                aria-label="Mark done"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:opacity-90"
-              >
+              <button onClick={top.action} aria-label="Mark done"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:opacity-90">
                 <Check className="h-5 w-5" />
               </button>
             </div>
@@ -149,9 +142,8 @@ function Today() {
         )}
       </section>
 
-      {/* Summary grid */}
       <div className="grid gap-3 sm:gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        <Card title="Upcoming · 7 days" icon={<CalendarClock className="h-4 w-4" />} href="/todo">
+        <Card title="Upcoming · 7 days" icon={<CalendarClock className="h-4 w-4" />} href="/calendar">
           {isLoading ? <CardSkeleton /> : upcoming7.length === 0 ? (
             <Empty text="Clear week ahead." />
           ) : (
@@ -173,7 +165,7 @@ function Today() {
           )}
         </Card>
 
-        <Card title="Activity · 24h" icon={<Activity className="h-4 w-4" />} href="/">
+        <Card title="Activity · 24h" icon={<Activity className="h-4 w-4" />} href="/today">
           {isLoading ? <CardSkeleton /> : changedItems.length === 0 ? (
             <Empty text="No updates yet today." />
           ) : (
@@ -198,11 +190,7 @@ function Today() {
             <ul className="space-y-2">
               {suggestions.slice(0, 5).map((s) => (
                 <li key={s.id} className="flex items-start gap-3 text-sm">
-                  <button
-                    onClick={s.action}
-                    className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-primary/40 text-primary hover:bg-primary/10"
-                    aria-label="Do it"
-                  >
+                  <button onClick={s.action} className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-primary/40 text-primary hover:bg-primary/10" aria-label="Do it">
                     <Check className="h-3.5 w-3.5" />
                   </button>
                   <span className="min-w-0 flex-1">{s.label}</span>
@@ -241,8 +229,7 @@ function Today() {
                     <span className="truncate min-w-0 flex-1">{p.item}</span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
                       tone === "danger" ? "bg-destructive/15 text-destructive" :
-                      tone === "warn" ? "bg-primary/15 text-primary" :
-                      "bg-muted text-muted-foreground"
+                      tone === "warn" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                     }`}>{label}</span>
                     <span className="w-12 shrink-0 text-right font-serif">${Number(p.amount).toFixed(0)}</span>
                   </li>
@@ -269,7 +256,7 @@ function Today() {
           )}
         </Card>
 
-        <Card title="Tasks for today" icon={<ListChecks className="h-4 w-4" />} href="/todo">
+        <Card title="Tasks for today" icon={<ListChecks className="h-4 w-4" />} href="/calendar">
           {(() => {
             const dueToday = tasks.filter((t) => t.due_date && differenceInCalendarDays(parseISO(t.due_date), now) === 0);
             if (isLoading) return <CardSkeleton />;
@@ -289,10 +276,7 @@ function Today() {
         </Card>
       </div>
 
-      <Link
-        to="/assistant"
-        className="mt-6 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-4 paper transition hover:bg-primary/10 sm:mt-8 sm:px-5"
-      >
+      <Link to="/assistant" className="mt-6 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-4 paper transition hover:bg-primary/10 sm:mt-8 sm:px-5">
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
           <div className="font-serif text-base sm:text-lg">Ask the assistant</div>

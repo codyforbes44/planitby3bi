@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut,
-  Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog,
+  Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog, CreditCard,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
 const sections = [
-  { title: "Today", url: "/", icon: Home },
+  { title: "Today", url: "/today", icon: Home },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Priorities", url: "/priorities", icon: Star },
   { title: "Expenses", url: "/expenses", icon: Receipt },
@@ -23,6 +23,7 @@ const sections = [
   { title: "Grocery", url: "/grocery", icon: ShoppingBasket },
   { title: "History", url: "/history", icon: Archive },
   { title: "Assistant", url: "/assistant", icon: Sparkles },
+  { title: "Billing", url: "/billing", icon: CreditCard },
   { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];
 // Suppress unused warnings on previously-imported icons that still serve as
@@ -59,7 +60,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {sections.map((s) => {
-                const active = s.url === "/" ? pathname === "/" : pathname.startsWith(s.url);
+                const active = pathname === s.url || pathname.startsWith(s.url + "/");
                 return (
                   <SidebarMenuItem key={s.url}>
                     <SidebarMenuButton asChild isActive={active} tooltip={s.title}>
