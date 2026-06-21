@@ -18,6 +18,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LegalTermsRouteImport } from './routes/legal.terms'
+import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -75,6 +76,11 @@ const IndexRoute = IndexRouteImport.update({
 const LegalTermsRoute = LegalTermsRouteImport.update({
   id: '/legal/terms',
   path: '/legal/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
+  id: '/legal/privacy',
+  path: '/legal/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
   '/_authenticated/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/todo'
     | '/api/chat'
+    | '/legal/privacy'
     | '/legal/terms'
     | '/area/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/todo'
     | '/api/chat'
+    | '/legal/privacy'
     | '/legal/terms'
     | '/area/$slug'
   id:
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/todo'
     | '/api/chat'
+    | '/legal/privacy'
     | '/legal/terms'
     | '/_authenticated/area/$slug'
   fileRoutesById: FileRoutesById
@@ -308,6 +320,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   PricingRoute: typeof PricingRoute
   ApiChatRoute: typeof ApiChatRoute
+  LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalTermsRoute: typeof LegalTermsRoute
 }
 
@@ -374,6 +387,13 @@ declare module '@tanstack/react-router' {
       path: '/legal/terms'
       fullPath: '/legal/terms'
       preLoaderRoute: typeof LegalTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal/privacy': {
+      id: '/legal/privacy'
+      path: '/legal/privacy'
+      fullPath: '/legal/privacy'
+      preLoaderRoute: typeof LegalPrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -522,6 +542,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   PricingRoute: PricingRoute,
   ApiChatRoute: ApiChatRoute,
+  LegalPrivacyRoute: LegalPrivacyRoute,
   LegalTermsRoute: LegalTermsRoute,
 }
 export const routeTree = rootRouteImport
