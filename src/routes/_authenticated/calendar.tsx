@@ -51,8 +51,12 @@ export const Route = createFileRoute("/_authenticated/calendar")({
   component: CalendarPage,
 });
 
+type Kind = z.infer<typeof KIND_KEY>;
+
 function CalendarPage() {
-  const { view, date, kinds, completed, day } = Route.useSearch();
+  const search = Route.useSearch() as z.infer<typeof Search>;
+  const { view, date, completed, day } = search;
+  const kinds = search.kinds as Kind[];
   const navigate = useNavigate({ from: Route.fullPath });
   const focus = useMemo(() => parseIso(date) ?? new Date(), [date]);
   const list = useServerFn(listByRange);
@@ -74,7 +78,8 @@ function CalendarPage() {
     return { from: toIso(addDays(focus, -7)), to: toIso(addDays(focus, 53)) };
   }, [view, focus]);
 
-  const serverKinds = kinds.map((k: z.infer<typeof KIND_KEY>) => SERVER_KIND[KIND_MAP[k]]);
+  const serverKinds: Array<"priorities" | "expenses" | "pawn" | "tasks"> =
+    kinds.map((k) => SERVER_KIND[KIND_MAP[k]]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["calendar", range.from, range.to, [...serverKinds].sort().join(","), completed],
@@ -120,11 +125,9 @@ function CalendarPage() {
       ? `${format(startOfWeek(focus, { weekStartsOn: 0 }), "MMM d")} – ${format(endOfWeek(focus, { weekStartsOn: 0 }), "MMM d")}`
       : "Upcoming";
 
-  function toggleKind(k: z.infer<typeof KIND_KEY>) {
-    const next = kinds.includes(k)
-      ? kinds.filter((x: z.infer<typeof KIND_KEY>) => x !== k)
-      : [...kinds, k];
-    setSearch({ kinds: next.length === 0 ? ["prio", "exp", "pawn", "task"] : next });
+  function toggleKind(k: Kind) {
+    const next: Kind[] = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
+    setSearch({ kinds: next.length === 0 ? (["prio", "exp", "pawn", "task"] as Kind[]) : next });
   }
 
   return (
