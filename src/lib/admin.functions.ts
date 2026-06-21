@@ -72,8 +72,8 @@ export const overrideSubscription = createServerFn({ method: "POST" })
     trialEndsAt: z.string().nullable(),
   }).parse(d))
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase.rpc("admin_override_subscription", {
-      _user: data.userId, _plan: data.plan, _status: data.status, _trial_ends_at: data.trialEndsAt ?? undefined,
+    const { error } = await (context.supabase.rpc as any)("admin_override_subscription", {
+      _user: data.userId, _plan: data.plan, _status: data.status, _trial_ends_at: data.trialEndsAt,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
