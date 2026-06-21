@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { seedInitial, getDashboard } from "@/lib/data.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useReminders } from "@/hooks/use-reminders";
+import { useReminders, type Reminder } from "@/hooks/use-reminders";
 import { ExportMenu } from "@/components/export-menu";
 import { BottomNav } from "@/components/bottom-nav";
 import { ConfirmProvider } from "@/components/confirm-dialog";
@@ -33,7 +33,7 @@ function AuthenticatedLayout() {
   useReminders(() => {
     if (!data) return [];
     const today = new Date();
-    const due: { id: string; title: string; when: string }[] = [];
+    const due: Reminder[] = [];
     const isAlertable = (date: string | null | undefined) => {
       if (!date) return false;
       const d = differenceInCalendarDays(parseISO(date), today);
