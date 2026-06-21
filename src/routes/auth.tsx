@@ -64,8 +64,9 @@ function AuthPage() {
         <div className="text-center mb-6">
           <div className="font-serif text-3xl">plan.It</div>
           <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground mt-1">
-            Personal OS
+            Start your 14-day Pro trial
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">No credit card required.</p>
         </div>
 
         <Button onClick={google} variant="outline" className="w-full mb-4">
