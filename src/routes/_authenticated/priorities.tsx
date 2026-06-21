@@ -20,6 +20,8 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
+import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
+import { inRange } from "@/lib/date-range";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -102,17 +104,19 @@ function Page() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
+  const range = useRangeFilter();
 
   const filtered = useMemo(() => {
     const arr = items
       .filter((p) => status === "all" ? true : status === "open" ? !p.done : p.done)
-      .filter((p) => q ? p.title.toLowerCase().includes(q.toLowerCase()) : true);
+      .filter((p) => q ? p.title.toLowerCase().includes(q.toLowerCase()) : true)
+      .filter((p) => inRange(p.due_date, range.resolved));
     if (sort === "alpha") arr.sort((a, b) => a.title.localeCompare(b.title));
     else if (sort === "created") arr.sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
     else if (sort === "due") arr.sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
     else arr.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     return arr;
-  }, [items, q, status, sort]);
+  }, [items, q, status, sort, range.resolved]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
