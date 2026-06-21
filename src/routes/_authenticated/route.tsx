@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -9,6 +9,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useReminders } from "@/hooks/use-reminders";
 import { ExportMenu } from "@/components/export-menu";
+import { BottomNav } from "@/components/bottom-nav";
+import { ConfirmProvider } from "@/components/confirm-dialog";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -61,21 +63,48 @@ function AuthenticatedLayout() {
   }, []);
 
   return (
-    <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col">
-          <header className="h-12 flex items-center gap-2 border-b border-border/60 px-3 bg-background/80 backdrop-blur sticky top-0 z-10">
-            <SidebarTrigger />
-            <div className="text-xs text-muted-foreground font-serif italic">Slow down. One thing at a time.</div>
-            <div className="ml-auto"><ExportMenu /></div>
-          </header>
-          <main className="flex-1">
-            <Outlet />
-          </main>
+    <ConfirmProvider>
+      <SidebarProvider>
+        <div className="flex min-h-dvh w-full bg-background">
+          <AppSidebar />
+          <div className="flex flex-1 flex-col min-w-0">
+            <AppHeader />
+            <main className="flex-1 pb-16 md:pb-0">
+              <Outlet />
+            </main>
+            <BottomNav />
+          </div>
         </div>
+        <Toaster richColors position="top-center" />
+      </SidebarProvider>
+    </ConfirmProvider>
+  );
+}
+
+const SECTION_TITLES: Record<string, string> = {
+  "/": "Today",
+  "/priorities": "Priorities",
+  "/expenses": "Expenses",
+  "/pawn": "Pawn",
+  "/house": "House",
+  "/business": "Business",
+  "/todo": "To-do",
+  "/assistant": "Assistant",
+};
+
+function AppHeader() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const title = SECTION_TITLES[pathname] ?? "";
+  return (
+    <header
+      className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border/60 bg-background/85 px-3 backdrop-blur"
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
+    >
+      <SidebarTrigger className="h-10 w-10" />
+      <div className="min-w-0 flex-1">
+        <span className="block truncate font-serif text-base sm:text-lg">{title}</span>
       </div>
-      <Toaster richColors position="bottom-right" />
-    </SidebarProvider>
+      <ExportMenu />
+    </header>
   );
 }
