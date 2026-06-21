@@ -1,13 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Star, Receipt, ListChecks, Sparkles } from "lucide-react";
 
-const items = [
+type Item = { label: string; to: string; icon: typeof Home; exact?: boolean };
+const items: Item[] = [
   { label: "Today", to: "/", icon: Home, exact: true },
   { label: "Priorities", to: "/priorities", icon: Star },
   { label: "Expenses", to: "/expenses", icon: Receipt },
   { label: "Tasks", to: "/todo", icon: ListChecks },
   { label: "Assistant", to: "/assistant", icon: Sparkles },
-] as const;
+];
 
 export function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
