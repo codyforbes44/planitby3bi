@@ -77,6 +77,57 @@ export type Database = {
         }
         Relationships: []
       }
+      grocery_items: {
+        Row: {
+          aisle: string | null
+          category: string
+          checked: boolean
+          checked_at: string | null
+          created_at: string
+          est_price: number | null
+          id: string
+          name: string
+          note: string | null
+          position: number
+          qty: number
+          unit: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          aisle?: string | null
+          category?: string
+          checked?: boolean
+          checked_at?: string | null
+          created_at?: string
+          est_price?: number | null
+          id?: string
+          name: string
+          note?: string | null
+          position?: number
+          qty?: number
+          unit?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          aisle?: string | null
+          category?: string
+          checked?: boolean
+          checked_at?: string | null
+          created_at?: string
+          est_price?: number | null
+          id?: string
+          name?: string
+          note?: string | null
+          position?: number
+          qty?: number
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pawn_items: {
         Row: {
           amount: number
@@ -149,6 +200,45 @@ export type Database = {
         }
         Relationships: []
       }
+      task_areas: {
+        Row: {
+          archived: boolean
+          color: string | null
+          created_at: string
+          icon: string
+          id: string
+          name: string
+          position: number
+          slug: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived?: boolean
+          color?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          name: string
+          position?: number
+          slug: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived?: boolean
+          color?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          name?: string
+          position?: number
+          slug?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           area: string
@@ -208,6 +298,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_task_area: {
+        Args: { _reassign_to: string; _slug: string }
+        Returns: undefined
+      }
+      rename_task_area: {
+        Args: { _new_name: string; _new_slug: string; _old_slug: string }
+        Returns: undefined
+      }
       seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
