@@ -14,7 +14,6 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
-import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authenticated/priorities'
 import { Route as AuthenticatedPawnRouteImport } from './routes/_authenticated/pawn'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
@@ -43,11 +42,6 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const AuthenticatedTodoRoute = AuthenticatedTodoRouteImport.update({
   id: '/todo',
   path: '/todo',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedPrioritiesRoute = AuthenticatedPrioritiesRouteImport.update({
-  id: '/priorities',
-  path: '/priorities',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPawnRoute = AuthenticatedPawnRouteImport.update({
@@ -84,7 +78,6 @@ export interface FileRoutesByFullPath {
   '/expenses': typeof AuthenticatedExpensesRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
-  '/priorities': typeof AuthenticatedPrioritiesRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
 }
@@ -95,7 +88,6 @@ export interface FileRoutesByTo {
   '/expenses': typeof AuthenticatedExpensesRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
-  '/priorities': typeof AuthenticatedPrioritiesRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/': typeof AuthenticatedIndexRoute
@@ -109,7 +101,6 @@ export interface FileRoutesById {
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
   '/_authenticated/pawn': typeof AuthenticatedPawnRoute
-  '/_authenticated/priorities': typeof AuthenticatedPrioritiesRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -124,7 +115,6 @@ export interface FileRouteTypes {
     | '/expenses'
     | '/house'
     | '/pawn'
-    | '/priorities'
     | '/todo'
     | '/api/chat'
   fileRoutesByTo: FileRoutesByTo
@@ -135,7 +125,6 @@ export interface FileRouteTypes {
     | '/expenses'
     | '/house'
     | '/pawn'
-    | '/priorities'
     | '/todo'
     | '/api/chat'
     | '/'
@@ -148,7 +137,6 @@ export interface FileRouteTypes {
     | '/_authenticated/expenses'
     | '/_authenticated/house'
     | '/_authenticated/pawn'
-    | '/_authenticated/priorities'
     | '/_authenticated/todo'
     | '/api/chat'
     | '/_authenticated/'
@@ -197,13 +185,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTodoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/priorities': {
-      id: '/_authenticated/priorities'
-      path: '/priorities'
-      fullPath: '/priorities'
-      preLoaderRoute: typeof AuthenticatedPrioritiesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/pawn': {
       id: '/_authenticated/pawn'
       path: '/pawn'
@@ -248,7 +229,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
   AuthenticatedPawnRoute: typeof AuthenticatedPawnRoute
-  AuthenticatedPrioritiesRoute: typeof AuthenticatedPrioritiesRoute
   AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
@@ -259,7 +239,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
   AuthenticatedPawnRoute: AuthenticatedPawnRoute,
-  AuthenticatedPrioritiesRoute: AuthenticatedPrioritiesRoute,
   AuthenticatedTodoRoute: AuthenticatedTodoRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
