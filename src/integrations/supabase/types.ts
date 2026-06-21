@@ -449,6 +449,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_family_invitation: { Args: { _token: string }; Returns: string }
       current_entitlements: {
         Args: never
         Returns: {
@@ -459,6 +460,49 @@ export type Database = {
           trial_ends_at: string
         }[]
       }
+      ensure_family_for_owner: { Args: never; Returns: string }
+      family_members_for_owner: {
+        Args: never
+        Returns: {
+          email: string
+          joined_at: string
+          seat_role: string
+          user_id: string
+        }[]
+      }
+      family_seat_count: { Args: { _family_id: string }; Returns: number }
+      get_invitation_by_token: {
+        Args: { _token: string }
+        Returns: {
+          accepted_at: string
+          email: string
+          expires_at: string
+          family_id: string
+          family_name: string
+          id: string
+        }[]
+      }
+      invite_family_member: {
+        Args: { _email: string }
+        Returns: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          family_id: string
+          id: string
+          invited_by: string
+          token: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "family_invitations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      leave_family: { Args: never; Returns: undefined }
+      revoke_family_member: { Args: { _member: string }; Returns: undefined }
       seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
