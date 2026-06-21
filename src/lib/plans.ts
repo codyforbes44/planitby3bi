@@ -94,3 +94,54 @@ export const APP_DESCRIPTION =
   "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card.";
 export const SUPPORT_EMAIL = "support@plan-it.app"; // TODO: replace before launch
 export const COMPANY_NAME = "plan.It"; // TODO: replace with legal entity
+
+// Feature comparison matrix shown on /pricing and /billing.
+// Value: true = included, false = not included, string = qualified note.
+export type PlanCellValue = boolean | string;
+export interface ComparisonRow {
+  label: string;
+  values: Record<PlanId, PlanCellValue>;
+}
+export interface ComparisonGroup {
+  title: string;
+  rows: ComparisonRow[];
+}
+
+export const PLAN_COMPARISON: ComparisonGroup[] = [
+  {
+    title: "Core",
+    rows: [
+      { label: "Today dashboard", values: { free: true, pro: true, family: true } },
+      { label: "Tasks", values: { free: "Up to 25", pro: "Unlimited", family: "Unlimited" } },
+      { label: "Categories", values: { free: "1", pro: "Unlimited", family: "Unlimited" } },
+      { label: "Calendar history", values: { free: "7 days", pro: "Unlimited", family: "Unlimited" } },
+      { label: "Mobile + desktop", values: { free: true, pro: true, family: true } },
+    ],
+  },
+  {
+    title: "Premium features",
+    rows: [
+      { label: "Smart grocery list", values: { free: false, pro: true, family: true } },
+      { label: "Price tracking", values: { free: false, pro: true, family: true } },
+      { label: "AI assistant & brain-dump", values: { free: false, pro: true, family: true } },
+      { label: "Reminders & recurring items", values: { free: false, pro: true, family: true } },
+      { label: "CSV & calendar exports", values: { free: false, pro: true, family: true } },
+    ],
+  },
+  {
+    title: "Collaboration",
+    rows: [
+      { label: "Seats", values: { free: "1", pro: "1", family: "Up to 5" } },
+      { label: "Shared categories & grocery list", values: { free: false, pro: false, family: true } },
+      { label: "Per-seat task assignment", values: { free: false, pro: false, family: true } },
+      { label: "Family billing portal", values: { free: false, pro: false, family: true } },
+    ],
+  },
+  {
+    title: "Support",
+    rows: [
+      { label: "Community support", values: { free: true, pro: true, family: true } },
+      { label: "Priority email support", values: { free: false, pro: true, family: true } },
+    ],
+  },
+];
