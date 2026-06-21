@@ -118,6 +118,8 @@ function Page() {
         </Button>
       </div>
 
+      <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
+
       <ListToolbar
         q={q} onQ={setQ}
         sort={sort} onSort={setSort}

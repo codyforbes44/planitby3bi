@@ -13,6 +13,8 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
 import { VirtualList } from "@/components/virtual-list";
+import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
+import { inRange } from "@/lib/date-range";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -71,16 +73,18 @@ export function TaskList({ area }: { area: Area }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("open");
   const [sort, setSort] = useState("created");
+  const range = useRangeFilter();
 
   const filtered = useMemo(() => {
     let arr = tasks
       .filter((t) => status === "all" ? true : status === "open" ? !t.done : t.done)
-      .filter((t) => q ? t.title.toLowerCase().includes(q.toLowerCase()) : true);
+      .filter((t) => q ? t.title.toLowerCase().includes(q.toLowerCase()) : true)
+      .filter((t) => inRange(t.due_date, range.resolved));
     if (sort === "due") arr = [...arr].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
     else if (sort === "alpha") arr = [...arr].sort((a, b) => a.title.localeCompare(b.title));
     else arr = [...arr].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
     return arr;
-  }, [tasks, status, q, sort]);
+  }, [tasks, status, q, sort, range.resolved]);
 
   const toggleSelect = useCallback((id: string, v: boolean) => {
     setSelected((prev) => {
@@ -109,6 +113,8 @@ export function TaskList({ area }: { area: Area }) {
           <Plus className="h-4 w-4" />New task
         </Button>
       </div>
+
+      <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
 
       <ListToolbar
         q={q} onQ={setQ}
