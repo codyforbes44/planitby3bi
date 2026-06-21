@@ -22,7 +22,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/" });
+      if (data.session) navigate({ to: "/today" });
     });
   }, [navigate]);
 
@@ -37,11 +37,11 @@ function AuthPage() {
         });
         if (error) throw error;
         toast.success("Account created");
-        navigate({ to: "/" });
+        navigate({ to: "/today" });
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/" });
+        navigate({ to: "/today" });
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sign in failed");
@@ -55,7 +55,7 @@ function AuthPage() {
       redirect_uri: window.location.origin,
     });
     if (result.error) toast.error("Google sign-in failed");
-    else if (!result.redirected) navigate({ to: "/" });
+    else if (!result.redirected) navigate({ to: "/today" });
   };
 
   return (
