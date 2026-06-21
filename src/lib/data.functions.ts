@@ -194,7 +194,12 @@ export const deletePawn = createServerFn({ method: "POST" })
   });
 
 // ---------- Tasks (house/business/todo) ----------
-const Area = z.enum(["house", "business", "todo"]);
+/**
+ * Areas are now user-defined (see `task_areas`). The slug is just a string
+ * — the unique constraint and reassignment logic live in the area helpers
+ * below, not in this enum.
+ */
+const Area = z.string().min(1).max(64);
 
 export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
