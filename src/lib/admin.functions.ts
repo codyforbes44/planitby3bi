@@ -1,0 +1,148 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+async function ensureAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Forbidden");
+}
+
+export type AdminOverview = {
+  users: number;
+  subscriptions: Record<string, number>;
+  statuses: Record<string, number>;
+  trialing_endingsoon: number;
+  families: number;
+  open_messages: number;
+  pending_invites: number;
+};
+
+export const getAdminOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminOverview> => {
+    const { data, error } = await context.supabase.rpc("admin_overview");
+    if (error) throw new Error(error.message);
+    return data as AdminOverview;
+  });
+
+export type AdminUserRow = {
+  user_id: string; email: string; created_at: string; last_sign_in_at: string | null;
+  plan: string | null; status: string | null; trial_ends_at: string | null;
+  seat_role: string | null; family_id: string | null; is_admin: boolean;
+};
+
+export const listAdminUsers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ search: z.string().optional(), limit: z.number().min(1).max(500).default(200) }).parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase.rpc("admin_list_users", {
+      _limit: data.limit, _search: data.search ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as AdminUserRow[];
+  });
+
+export const grantAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_grant_role", { _user: data.userId, _role: "admin" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const revokeAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_revoke_role", { _user: data.userId, _role: "admin" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const overrideSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    userId: z.string().uuid(),
+    plan: z.enum(["free", "pro", "family"]),
+    status: z.enum(["trialing", "active", "past_due", "canceled", "expired"]),
+    trialEndsAt: z.string().nullable(),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_override_subscription", {
+      _user: data.userId, _plan: data.plan, _status: data.status, _trial_ends_at: data.trialEndsAt,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const endUserTrial = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_end_trial", { _user: data.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export type AdminFamilyRow = {
+  family_id: string; name: string; owner_id: string; owner_email: string | null;
+  seat_limit: number; seats_used: number; created_at: string;
+};
+
+export const listAdminFamilies = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("admin_list_families");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as AdminFamilyRow[];
+  });
+
+export type AdminMessageRow = {
+  id: string; name: string; email: string; subject: string | null;
+  body: string; created_at: string; resolved_at: string | null;
+};
+
+export const listAdminMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ onlyOpen: z.boolean().default(true) }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase.rpc("admin_list_messages", { _only_open: data.onlyOpen });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as AdminMessageRow[];
+  });
+
+export const resolveMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), resolved: z.boolean() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_resolve_message", { _id: data.id, _resolved: data.resolved });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export type AdminAuditRow = {
+  id: string; actor: string; actor_email: string | null; action: string;
+  target_user: string | null; target_email: string | null; details: Record<string, unknown>; created_at: string;
+};
+
+export const listAdminAudit = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("admin_list_audit", { _limit: 200 });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as AdminAuditRow[];
+  });
+
+export const checkIsAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<boolean> => {
+    const { data, error } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId, _role: "admin",
+    });
+    if (error) return false;
+    return !!data;
+  });
