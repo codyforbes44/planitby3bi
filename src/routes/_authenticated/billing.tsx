@@ -3,6 +3,7 @@ import { Check, ExternalLink } from "lucide-react";
 import { useEntitlements } from "@/hooks/use-entitlements";
 import { PLANS, planById, TRIAL_DAYS } from "@/lib/plans";
 import { toast } from "sonner";
+import { FamilyManager } from "@/components/family-manager";
 
 export const Route = createFileRoute("/_authenticated/billing")({
   head: () => ({ meta: [{ title: "Billing — plan.It" }] }),
