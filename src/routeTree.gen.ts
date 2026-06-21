@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
+import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -22,34 +24,56 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedTodoRoute = AuthenticatedTodoRouteImport.update({
+  id: '/todo',
+  path: '/todo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHouseRoute = AuthenticatedHouseRouteImport.update({
   id: '/house',
   path: '/house',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBusinessRoute = AuthenticatedBusinessRouteImport.update({
+  id: '/business',
+  path: '/business',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/business': typeof AuthenticatedBusinessRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/business': typeof AuthenticatedBusinessRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/business': typeof AuthenticatedBusinessRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
+  '/_authenticated/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/house'
+  fullPaths: '/' | '/auth' | '/business' | '/house' | '/todo'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/house'
-  id: '__root__' | '/_authenticated' | '/auth' | '/_authenticated/house'
+  to: '/' | '/auth' | '/business' | '/house' | '/todo'
+  id:
+    | '__root__'
+    | '/_authenticated'
+    | '/auth'
+    | '/_authenticated/business'
+    | '/_authenticated/house'
+    | '/_authenticated/todo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -73,6 +97,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/todo': {
+      id: '/_authenticated/todo'
+      path: '/todo'
+      fullPath: '/todo'
+      preLoaderRoute: typeof AuthenticatedTodoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/house': {
       id: '/_authenticated/house'
       path: '/house'
@@ -80,15 +111,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHouseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/business': {
+      id: '/_authenticated/business'
+      path: '/business'
+      fullPath: '/business'
+      preLoaderRoute: typeof AuthenticatedBusinessRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBusinessRoute: typeof AuthenticatedBusinessRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
+  AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBusinessRoute: AuthenticatedBusinessRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
+  AuthenticatedTodoRoute: AuthenticatedTodoRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
