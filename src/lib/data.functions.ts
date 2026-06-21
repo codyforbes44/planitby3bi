@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { advance, type Recurrence } from "./recurrence";
+
+const RecurrenceSchema = z.enum(["none", "daily", "weekly", "monthly", "yearly"]);
 
 // ---------- Priorities ----------
 export const listPriorities = createServerFn({ method: "GET" })
@@ -17,14 +20,26 @@ export const listPriorities = createServerFn({ method: "GET" })
 
 export const createPriority = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ title: z.string().min(1), note: z.string().optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({
+    title: z.string().min(1),
+    note: z.string().nullable().optional(),
+    due_date: z.string().nullable().optional(),
+    recurrence: RecurrenceSchema.optional(),
+  }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: max } = await context.supabase
       .from("priorities").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
     const position = (max?.position ?? -1) + 1;
     const { data: row, error } = await context.supabase
       .from("priorities")
-      .insert({ user_id: context.userId, title: data.title, note: data.note ?? null, position })
+      .insert({
+        user_id: context.userId,
+        title: data.title,
+        note: data.note ?? null,
+        due_date: data.due_date ?? null,
+        recurrence: data.recurrence ?? "none",
+        position,
+      })
       .select().single();
     if (error) throw new Error(error.message);
     return row;
@@ -38,11 +53,28 @@ export const updatePriority = createServerFn({ method: "POST" })
     note: z.string().nullable().optional(),
     done: z.boolean().optional(),
     position: z.number().optional(),
+    due_date: z.string().nullable().optional(),
+    recurrence: RecurrenceSchema.optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
     const { error } = await context.supabase.from("priorities").update(patch).eq("id", id);
     if (error) throw new Error(error.message);
+    // Recurrence rollover on done
+    if (data.done === true) {
+      const { data: row } = await context.supabase.from("priorities").select("*").eq("id", id).maybeSingle();
+      if (row && row.recurrence && row.recurrence !== "none") {
+        const next = advance(row.due_date, row.recurrence as Recurrence);
+        await context.supabase.from("priorities").insert({
+          user_id: context.userId,
+          title: row.title,
+          note: row.note,
+          recurrence: row.recurrence,
+          due_date: next,
+          position: (row.position ?? 0) + 1,
+        });
+      }
+    }
     return { ok: true };
   });
 
@@ -73,6 +105,7 @@ export const upsertExpense = createServerFn({ method: "POST" })
     category: z.string().nullable().optional(),
     due_date: z.string().nullable().optional(),
     paid: z.boolean().optional(),
+    recurrence: RecurrenceSchema.optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -92,6 +125,22 @@ export const togglePaid = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("expenses").update({ paid: data.paid }).eq("id", data.id);
     if (error) throw new Error(error.message);
+    // Recurrence rollover when marked paid
+    if (data.paid) {
+      const { data: row } = await context.supabase.from("expenses").select("*").eq("id", data.id).maybeSingle();
+      if (row && row.recurrence && row.recurrence !== "none") {
+        const next = advance(row.due_date, row.recurrence as Recurrence);
+        await context.supabase.from("expenses").insert({
+          user_id: context.userId,
+          name: row.name,
+          amount: row.amount,
+          category: row.category,
+          recurrence: row.recurrence,
+          due_date: next,
+          paid: false,
+        });
+      }
+    }
     return { ok: true };
   });
 
@@ -167,6 +216,7 @@ export const upsertTask = createServerFn({ method: "POST" })
     project: z.string().nullable().optional(),
     due_date: z.string().nullable().optional(),
     done: z.boolean().optional(),
+    recurrence: RecurrenceSchema.optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -186,6 +236,21 @@ export const toggleTask = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("tasks").update({ done: data.done }).eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (data.done) {
+      const { data: row } = await context.supabase.from("tasks").select("*").eq("id", data.id).maybeSingle();
+      if (row && row.recurrence && row.recurrence !== "none") {
+        const next = advance(row.due_date, row.recurrence as Recurrence);
+        await context.supabase.from("tasks").insert({
+          user_id: context.userId,
+          title: row.title,
+          area: row.area,
+          project: row.project,
+          recurrence: row.recurrence,
+          due_date: next,
+          done: false,
+        });
+      }
+    }
     return { ok: true };
   });
 
@@ -222,5 +287,94 @@ export const getTodaySummary = createServerFn({ method: "GET" })
       pawn: pawn.data ?? [],
       expenses: expenses.data ?? [],
       tasks: tasks.data ?? [],
+    };
+  });
+
+// ---------- Bulk delete ----------
+const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks"]);
+export const bulkDelete = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from(data.kind).delete().in("id", data.ids);
+    if (error) throw new Error(error.message);
+    return { ok: true, count: data.ids.length };
+  });
+
+// ---------- Reorder priorities ----------
+export const reorderPriorities = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()) }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Update each row's position in order
+    await Promise.all(
+      data.ids.map((id, idx) =>
+        context.supabase.from("priorities").update({ position: idx }).eq("id", id)
+      )
+    );
+    return { ok: true };
+  });
+
+// ---------- Rich dashboard ----------
+export const getDashboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const [priorities, pawn, expenses, tasks, changedP, changedE, changedPw, changedT] = await Promise.all([
+      context.supabase.from("priorities").select("*").order("position"),
+      context.supabase.from("pawn_items").select("*").order("deadline", { nullsFirst: false }),
+      context.supabase.from("expenses").select("*").order("due_date", { nullsFirst: false }),
+      context.supabase.from("tasks").select("*").order("created_at", { ascending: false }),
+      context.supabase.from("priorities").select("id,title,updated_at,done").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("expenses").select("id,name,updated_at,paid").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("pawn_items").select("id,item,updated_at,status").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("id,title,area,updated_at,done").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+    ]);
+    return {
+      priorities: priorities.data ?? [],
+      pawn: pawn.data ?? [],
+      expenses: expenses.data ?? [],
+      tasks: tasks.data ?? [],
+      changed: {
+        priorities: changedP.data ?? [],
+        expenses: changedE.data ?? [],
+        pawn: changedPw.data ?? [],
+        tasks: changedT.data ?? [],
+      },
+    };
+  });
+
+// ---------- Export ----------
+function toCsv(rows: Record<string, unknown>[]): string {
+  if (rows.length === 0) return "";
+  const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+  const esc = (v: unknown) => {
+    if (v === null || v === undefined) return "";
+    const s = typeof v === "string" ? v : JSON.stringify(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+}
+
+export const exportBundle = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [priorities, expenses, pawn, tasks] = await Promise.all([
+      context.supabase.from("priorities").select("*").order("position"),
+      context.supabase.from("expenses").select("*").order("created_at"),
+      context.supabase.from("pawn_items").select("*").order("deadline"),
+      context.supabase.from("tasks").select("*").order("area").order("created_at"),
+    ]);
+    return {
+      priorities: priorities.data ?? [],
+      expenses: expenses.data ?? [],
+      pawn: pawn.data ?? [],
+      tasks: tasks.data ?? [],
+      csv: {
+        "priorities.csv": toCsv((priorities.data ?? []) as any),
+        "expenses.csv": toCsv((expenses.data ?? []) as any),
+        "pawn.csv": toCsv((pawn.data ?? []) as any),
+        "tasks.csv": toCsv((tasks.data ?? []) as any),
+      },
     };
   });
