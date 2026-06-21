@@ -52,7 +52,8 @@ export function PricingTable({ defaultCycle = "monthly" }: { defaultCycle?: Bill
                 {plan.priceMonthly > 0 && cycle === "monthly" && `Billed monthly`}
               </div>
               <Link
-                to="/auth"
+                to="/billing"
+                search={{ plan: plan.id, cycle }}
                 className={`mt-6 inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-medium transition ${
                   plan.highlight
                     ? "bg-primary text-primary-foreground hover:opacity-90"

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketingLayout, MarketingPage } from "@/components/marketing/marketing-layout";
 import { PricingTable } from "@/components/marketing/pricing-table";
+import { PlanComparison } from "@/components/marketing/plan-comparison";
 import { TRIAL_DAYS } from "@/lib/plans";
 
 export const Route = createFileRoute("/pricing")({
@@ -32,6 +33,14 @@ function Pricing() {
         subtitle={`Start with a real ${TRIAL_DAYS}-day Pro trial. Pay only if it helps.`}
       >
         <PricingTable />
+
+        <div className="mt-20">
+          <h2 className="font-serif text-2xl">Compare every feature</h2>
+          <p className="mt-1 text-sm text-muted-foreground">See exactly what's in each plan, side by side.</p>
+          <div className="mt-6">
+            <PlanComparison highlight="pro" />
+          </div>
+        </div>
 
         <div className="mt-20">
           <h2 className="font-serif text-2xl">Common questions</h2>
