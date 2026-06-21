@@ -21,6 +21,7 @@ import { Route as LegalTermsRouteImport } from './routes/legal.terms'
 import { Route as LegalRefundRouteImport } from './routes/legal.refund'
 import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
+import { Route as LegalAcceptableUseRouteImport } from './routes/legal.acceptable-use'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -93,6 +94,11 @@ const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
 const LegalCookiesRoute = LegalCookiesRouteImport.update({
   id: '/legal/cookies',
   path: '/legal/cookies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalAcceptableUseRoute = LegalAcceptableUseRouteImport.update({
+  id: '/legal/acceptable-use',
+  path: '/legal/acceptable-use',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/refund': typeof LegalRefundRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/refund': typeof LegalRefundRoute
@@ -243,6 +251,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/refund': typeof LegalRefundRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/todo'
     | '/api/chat'
+    | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/privacy'
     | '/legal/refund'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/todo'
     | '/api/chat'
+    | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/privacy'
     | '/legal/refund'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/todo'
     | '/api/chat'
+    | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/privacy'
     | '/legal/refund'
@@ -344,6 +356,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   PricingRoute: typeof PricingRoute
   ApiChatRoute: typeof ApiChatRoute
+  LegalAcceptableUseRoute: typeof LegalAcceptableUseRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRefundRoute: typeof LegalRefundRoute
@@ -434,6 +447,13 @@ declare module '@tanstack/react-router' {
       path: '/legal/cookies'
       fullPath: '/legal/cookies'
       preLoaderRoute: typeof LegalCookiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal/acceptable-use': {
+      id: '/legal/acceptable-use'
+      path: '/legal/acceptable-use'
+      fullPath: '/legal/acceptable-use'
+      preLoaderRoute: typeof LegalAcceptableUseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -582,6 +602,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   PricingRoute: PricingRoute,
   ApiChatRoute: ApiChatRoute,
+  LegalAcceptableUseRoute: LegalAcceptableUseRoute,
   LegalCookiesRoute: LegalCookiesRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRefundRoute: LegalRefundRoute,
