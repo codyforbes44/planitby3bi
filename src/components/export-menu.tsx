@@ -61,7 +61,9 @@ export function ExportMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2"><Download className="h-4 w-4" />Export</Button>
+        <Button variant="ghost" size="icon" aria-label="Export data" className="h-10 w-10">
+          <Download className="h-4 w-4" />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => downloadCsv().catch((e) => toast.error(e.message))}>
