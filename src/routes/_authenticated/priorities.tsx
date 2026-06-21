@@ -229,11 +229,6 @@ function Row({ p, idx, selected, onSelect, onToggleDone, onEdit, onDelete, dragg
 function EditDialog({
   editing, onClose, onSave,
 }: { editing: Draft | null; onClose: () => void; onSave: (d: Draft) => void }) {
-  const [d, setD] = useState<Draft | null>(editing);
-  // sync when editing changes
-  if (editing && (!d || d !== editing && d.id !== editing.id && d.title !== editing.title)) {
-    // noop — controlled below
-  }
   return (
     <Dialog open={!!editing} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
