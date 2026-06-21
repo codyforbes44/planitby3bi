@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
+import { SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
 
 export const Route = createFileRoute("/legal/refund")({
   head: () => ({
@@ -16,17 +17,52 @@ export const Route = createFileRoute("/legal/refund")({
 
 function Refund() {
   return (
-    <LegalShell title="Refund Policy" lastUpdated="[EFFECTIVE DATE]">
+    <LegalShell title="Refund Policy" lastUpdated={EFFECTIVE_DATE}>
       <h2>The 14-day trial</h2>
-      <p>Every paid plan starts with a 14-day free trial. No card is charged during the trial. If you don't subscribe, your account moves to the Free plan automatically — there is nothing to refund.</p>
+      <p>
+        Every new account starts with a 14-day free trial of Pro features. No card is charged
+        during the trial. If you do not subscribe by the end of the trial, your account moves to
+        the Free plan automatically — there is nothing to refund.
+      </p>
+
       <h2>Monthly and annual subscriptions</h2>
-      <p>Charges are generally non-refundable, and we do not pro-rate partial months. You can cancel at any time from your Billing page; access continues to the end of your current period.</p>
+      <p>
+        Charges are non-refundable, and we do not pro-rate partial months. You can cancel at any
+        time from your Billing page; access continues to the end of your current billing period
+        and your subscription will not renew.
+      </p>
+
+      <h2>When we will refund</h2>
+      <p>
+        We will refund or credit a charge in these situations, no questions asked:
+      </p>
+      <ul>
+        <li>You were charged twice for the same period.</li>
+        <li>
+          You cancelled before the renewal date but were still charged — write to us within 30 days
+          of the charge.
+        </li>
+        <li>
+          The Service was substantially unavailable for an extended period during the billing cycle.
+        </li>
+      </ul>
+
       <h2>Goodwill refunds</h2>
-      <p>If the Service was substantially unavailable, double-charged, or you cancelled but were charged anyway, email [SUPPORT EMAIL] within 30 days of the charge and we will refund or credit the affected amount.</p>
+      <p>
+        If something else went wrong, write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>{" "}
+        within 30 days of the charge and we will work with you in good faith.
+      </p>
+
       <h2>Statutory rights</h2>
-      <p>Nothing in this policy limits any rights you have under applicable consumer-protection laws (for example, the 14-day right of withdrawal for consumers in the EU/EEA, where applicable).</p>
+      <p>
+        Nothing in this policy limits any rights you have under applicable consumer-protection laws,
+        including (where applicable) the 14-day right of withdrawal for consumers in the EEA and UK.
+      </p>
+
       <h2>Contact</h2>
-      <p>Billing questions: [SUPPORT EMAIL].</p>
+      <p>
+        Billing questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
     </LegalShell>
   );
 }

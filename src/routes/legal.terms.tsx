@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
+import { COMPANY_NAME, SUPPORT_EMAIL, JURISDICTION, EFFECTIVE_DATE } from "@/lib/plans";
 
 export const Route = createFileRoute("/legal/terms")({
   head: () => ({
@@ -16,33 +17,123 @@ export const Route = createFileRoute("/legal/terms")({
 
 function Terms() {
   return (
-    <LegalShell title="Terms of Service" lastUpdated="[EFFECTIVE DATE]">
+    <LegalShell title="Terms of Service" lastUpdated={EFFECTIVE_DATE}>
       <h2>1. Acceptance</h2>
-      <p>By creating an account or using plan.It ("the Service"), provided by [COMPANY NAME] ("we", "us"), you agree to these Terms. If you do not agree, do not use the Service.</p>
-      <h2>2. Accounts</h2>
-      <p>You must be at least 13 (or the age of digital consent in your jurisdiction). You are responsible for your account credentials and all activity under your account. Notify us promptly of any unauthorized use.</p>
-      <h2>3. Acceptable use</h2>
-      <p>You agree not to misuse the Service, including but not limited to: interfering with its operation, reverse-engineering it, using it for illegal purposes, or violating our Acceptable Use Policy.</p>
-      <h2>4. Subscriptions, trials, and billing</h2>
-      <p>plan.It offers a free tier and paid subscriptions ("Pro", "Family"). New paid signups include a 14-day free trial. Subscriptions renew automatically at the end of each billing period at the then-current price unless cancelled. You may cancel anytime from your Billing page; access continues to the end of the current period.</p>
+      <p>
+        By creating an account or using {COMPANY_NAME} (the "Service"), operated by {COMPANY_NAME}
+        ("we", "us", "our"), you agree to these Terms. If you do not agree, do not use the Service.
+      </p>
+
+      <h2>2. Eligibility and accounts</h2>
+      <p>
+        You must be at least 13 years old (or the age of digital consent in your jurisdiction) to use
+        the Service. You are responsible for keeping your credentials secure and for all activity
+        under your account. Tell us at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if you
+        suspect unauthorized use.
+      </p>
+
+      <h2>3. Plans, trials, and billing</h2>
+      <p>
+        {COMPANY_NAME} offers a Free plan and paid plans (Pro and Family). New accounts include a
+        14-day free trial of Pro features; we do not charge a card during the trial. Paid
+        subscriptions are billed in advance on a monthly or annual cycle and renew automatically at
+        the then-current price until cancelled. You can cancel at any time from your Billing page;
+        cancellation takes effect at the end of the current billing period and you keep access
+        until then.
+      </p>
+
+      <h2>4. Family seats</h2>
+      <p>
+        The Family plan allows the account owner to invite up to five (5) people. Each invited seat
+        receives its own account with premium entitlements while the owner's Family plan is active.
+        The owner is responsible for who they invite and may revoke a seat at any time, which ends
+        that seat's premium access.
+      </p>
+
       <h2>5. Refunds</h2>
-      <p>Charges are non-refundable except as described in our Refund Policy or as required by law.</p>
+      <p>
+        Charges are non-refundable except as described in our Refund Policy or as required by law.
+      </p>
+
       <h2>6. Your content</h2>
-      <p>You retain ownership of content you add to the Service. You grant us a limited license to host and process it solely to operate the Service. You can export or delete your content at any time.</p>
-      <h2>7. Intellectual property</h2>
-      <p>The Service, including software, design, and branding, is owned by [COMPANY NAME] and protected by intellectual-property laws.</p>
-      <h2>8. Termination</h2>
-      <p>We may suspend or terminate your account for violations of these Terms. You may close your account at any time.</p>
-      <h2>9. Disclaimers</h2>
-      <p>The Service is provided "as is" without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, and non-infringement.</p>
-      <h2>10. Limitation of liability</h2>
-      <p>To the maximum extent permitted by law, [COMPANY NAME] will not be liable for indirect, incidental, special, consequential, or punitive damages, or any loss of profits or revenue. Aggregate liability will not exceed the amount you paid us in the twelve months preceding the claim.</p>
-      <h2>11. Governing law</h2>
-      <p>These Terms are governed by the laws of [JURISDICTION], without regard to conflict-of-laws principles. Disputes will be resolved exclusively in the courts of [JURISDICTION].</p>
-      <h2>12. Changes</h2>
-      <p>We may update these Terms; material changes will be announced. Continued use after changes constitutes acceptance.</p>
-      <h2>13. Contact</h2>
-      <p>Questions? Email us at [SUPPORT EMAIL].</p>
+      <p>
+        You retain ownership of the tasks, lists, notes, and other content you put into the Service
+        ("Your Content"). You grant {COMPANY_NAME} a worldwide, non-exclusive, royalty-free license
+        to host, store, transmit, and display Your Content solely as needed to provide the Service
+        to you. You can export or delete Your Content at any time from inside the app.
+      </p>
+
+      <h2>7. AI assistant</h2>
+      <p>
+        Some features (for example, brain-dump and the assistant) send your prompts and selected
+        content to a third-party AI provider to generate suggestions. Output may be inaccurate; do
+        not rely on it for legal, medical, financial, or other professional decisions. We do not
+        train foundation models on Your Content.
+      </p>
+
+      <h2>8. Acceptable use</h2>
+      <p>
+        You agree to follow our <a href="/legal/acceptable-use">Acceptable Use Policy</a>. We may
+        suspend or terminate accounts that violate it.
+      </p>
+
+      <h2>9. Intellectual property</h2>
+      <p>
+        The Service — including its software, design, and branding — is owned by {COMPANY_NAME} and
+        protected by intellectual-property laws. These Terms do not grant you any right in our marks
+        or software beyond the right to use the Service as offered.
+      </p>
+
+      <h2>10. Termination</h2>
+      <p>
+        You may close your account at any time. We may suspend or terminate the Service, or your
+        access to it, if you breach these Terms, if continued provision is impractical, or as
+        required by law. On termination, the license you grant us continues only as needed to remove
+        Your Content from production systems within the timeframes described in our Privacy Policy.
+      </p>
+
+      <h2>11. Disclaimers</h2>
+      <p>
+        The Service is provided "as is" and "as available", without warranties of any kind, whether
+        express, implied, or statutory, including merchantability, fitness for a particular purpose,
+        and non-infringement. We do not warrant that the Service will be uninterrupted, secure, or
+        error-free.
+      </p>
+
+      <h2>12. Limitation of liability</h2>
+      <p>
+        To the maximum extent permitted by law, {COMPANY_NAME} will not be liable for any indirect,
+        incidental, special, consequential, or punitive damages, or any loss of profits, revenue,
+        data, or goodwill, arising out of or related to your use of the Service. Our aggregate
+        liability for any claim will not exceed the greater of (a) the amount you paid us in the
+        twelve (12) months preceding the event giving rise to the claim, or (b) US$50.
+      </p>
+
+      <h2>13. Indemnity</h2>
+      <p>
+        You agree to defend and indemnify {COMPANY_NAME} from claims arising out of Your Content or
+        your misuse of the Service, except to the extent caused by our breach of these Terms.
+      </p>
+
+      <h2>14. Governing law and disputes</h2>
+      <p>
+        These Terms are governed by the laws of {JURISDICTION}, without regard to its conflict-of-laws
+        rules. Disputes will be resolved in the state or federal courts located in {JURISDICTION}, and
+        you consent to personal jurisdiction there. Nothing in this section limits any
+        non-waivable consumer rights you have in your country of residence.
+      </p>
+
+      <h2>15. Changes</h2>
+      <p>
+        We may update these Terms. If a change is material, we will give reasonable notice (for
+        example, an in-app banner or email). Continued use after the change takes effect means you
+        accept the updated Terms.
+      </p>
+
+      <h2>16. Contact</h2>
+      <p>
+        Questions? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
     </LegalShell>
   );
 }

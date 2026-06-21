@@ -92,8 +92,10 @@ export const APP_NAME = "plan.It";
 export const APP_TAGLINE = "Your calm operating system for daily life.";
 export const APP_DESCRIPTION =
   "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card.";
-export const SUPPORT_EMAIL = "support@plan-it.app"; // TODO: replace before launch
-export const COMPANY_NAME = "plan.It"; // TODO: replace with legal entity
+export const SUPPORT_EMAIL = "hello@planit.me";
+export const COMPANY_NAME = "plan.It";
+export const JURISDICTION = "the United States";
+export const EFFECTIVE_DATE = "June 21, 2026";
 
 // Feature comparison matrix shown on /pricing and /billing.
 // Value: true = included, false = not included, string = qualified note.

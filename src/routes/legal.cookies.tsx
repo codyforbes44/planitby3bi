@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
+import { SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
 
 export const Route = createFileRoute("/legal/cookies")({
   head: () => ({
@@ -16,18 +17,45 @@ export const Route = createFileRoute("/legal/cookies")({
 
 function Cookies() {
   return (
-    <LegalShell title="Cookies Policy" lastUpdated="[EFFECTIVE DATE]">
+    <LegalShell title="Cookies Policy" lastUpdated={EFFECTIVE_DATE}>
+      <p>
+        plan.It uses a small number of cookies and similar browser storage (such as localStorage)
+        to keep you signed in and to remember your preferences. We do not use cookies to build
+        cross-site advertising profiles.
+      </p>
+
       <h2>What we use</h2>
       <ul>
-        <li><strong>Essential storage</strong> — keeps you signed in and remembers UI preferences. Cannot be disabled while using the app.</li>
-        <li><strong>Analytics</strong> — anonymous usage data so we can improve the product. Opt-out at any time via "Manage cookies" in the footer.</li>
+        <li>
+          <strong>Essential storage.</strong> Keeps your session active, remembers UI preferences
+          such as theme, and stores draft input so you don't lose work. The Service does not
+          function without these.
+        </li>
+        <li>
+          <strong>Product analytics (optional).</strong> Anonymous usage and error data we use to
+          improve features and fix bugs. You can opt out at any time by writing to{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>; we will expose an in-app toggle
+          when analytics are enabled.
+        </li>
       </ul>
+
       <h2>Third parties</h2>
-      <p>Our payment processor and authentication providers may set their own cookies during checkout or sign-in flows. See their privacy policies for details.</p>
+      <p>
+        When you sign in with Google or visit our checkout flow, those providers (Google and Stripe)
+        may set their own cookies on their domains. Their use of cookies is governed by their
+        privacy and cookie policies.
+      </p>
+
       <h2>Managing cookies</h2>
-      <p>Most browsers let you block or delete cookies. Doing so may break authentication and personalization features.</p>
+      <p>
+        Most browsers let you block or delete cookies through their settings. Blocking essential
+        cookies will break sign-in and many features of the Service.
+      </p>
+
       <h2>Contact</h2>
-      <p>Questions: [SUPPORT EMAIL].</p>
+      <p>
+        Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
     </LegalShell>
   );
 }
