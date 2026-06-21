@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut, Settings as SettingsIcon,
+  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut,
+  Settings as SettingsIcon, CalendarDays, Archive,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -11,12 +12,14 @@ import { Button } from "@/components/ui/button";
 
 const sections = [
   { title: "Today", url: "/", icon: Home },
+  { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Priorities", url: "/priorities", icon: Star },
   { title: "Expenses", url: "/expenses", icon: Receipt },
   { title: "Pawn", url: "/pawn", icon: Coins },
   { title: "House", url: "/house", icon: Hammer },
   { title: "Business", url: "/business", icon: Briefcase },
   { title: "To-do", url: "/todo", icon: ListChecks },
+  { title: "History", url: "/history", icon: Archive },
   { title: "Assistant", url: "/assistant", icon: Sparkles },
   { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];

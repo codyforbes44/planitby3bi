@@ -18,6 +18,8 @@ import {
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
 import { VirtualList } from "@/components/virtual-list";
+import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
+import { inRange } from "@/lib/date-range";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -70,16 +72,18 @@ function Page() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("active");
   const [sort, setSort] = useState("deadline");
+  const range = useRangeFilter();
 
   const filtered = useMemo(() => {
     let arr = items
       .filter((p) => status === "all" ? true : p.status === status)
-      .filter((p) => q ? p.item.toLowerCase().includes(q.toLowerCase()) : true);
+      .filter((p) => q ? p.item.toLowerCase().includes(q.toLowerCase()) : true)
+      .filter((p) => inRange(p.deadline, range.resolved));
     if (sort === "amount") arr = [...arr].sort((a, b) => Number(b.amount) - Number(a.amount));
     else if (sort === "item") arr = [...arr].sort((a, b) => a.item.localeCompare(b.item));
     else arr = [...arr].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
     return arr;
-  }, [items, status, q, sort]);
+  }, [items, status, q, sort, range.resolved]);
 
   const toggleSelect = useCallback((id: string, v: boolean) => {
     setSelected((prev) => {
@@ -113,6 +117,8 @@ function Page() {
           <Plus className="h-4 w-4" />New
         </Button>
       </div>
+
+      <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
 
       <ListToolbar
         q={q} onQ={setQ}

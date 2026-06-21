@@ -1,12 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Star, Receipt, ListChecks, Sparkles } from "lucide-react";
+import { Home, CalendarDays, Star, Receipt, ListChecks } from "lucide-react";
 
 const items = [
   { label: "Today", to: "/" as const, icon: Home, exact: true },
+  { label: "Calendar", to: "/calendar" as const, icon: CalendarDays },
   { label: "Priorities", to: "/priorities" as const, icon: Star },
   { label: "Expenses", to: "/expenses" as const, icon: Receipt },
   { label: "Tasks", to: "/todo" as const, icon: ListChecks },
-  { label: "Assistant", to: "/assistant" as const, icon: Sparkles },
 ];
 
 export function BottomNav() {
