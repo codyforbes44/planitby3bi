@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor: string
+          created_at: string
+          details: Json
+          id: string
+          target_user: string | null
+        }
+        Insert: {
+          action: string
+          actor: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_user?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_user?: string | null
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: Json
@@ -45,6 +72,7 @@ export type Database = {
           email: string
           id: string
           name: string
+          resolved_at: string | null
           subject: string | null
         }
         Insert: {
@@ -53,6 +81,7 @@ export type Database = {
           email: string
           id?: string
           name: string
+          resolved_at?: string | null
           subject?: string | null
         }
         Update: {
@@ -61,6 +90,7 @@ export type Database = {
           email?: string
           id?: string
           name?: string
+          resolved_at?: string | null
           subject?: string | null
         }
         Relationships: []
@@ -429,6 +459,27 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_seeded: {
         Row: {
           seeded_at: string
@@ -450,6 +501,87 @@ export type Database = {
     }
     Functions: {
       accept_family_invitation: { Args: { _token: string }; Returns: string }
+      admin_end_trial: { Args: { _user: string }; Returns: undefined }
+      admin_grant_role: {
+        Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
+        Returns: undefined
+      }
+      admin_list_audit: {
+        Args: { _limit?: number }
+        Returns: {
+          action: string
+          actor: string
+          actor_email: string
+          created_at: string
+          details: Json
+          id: string
+          target_email: string
+          target_user: string
+        }[]
+      }
+      admin_list_families: {
+        Args: never
+        Returns: {
+          created_at: string
+          family_id: string
+          name: string
+          owner_email: string
+          owner_id: string
+          seat_limit: number
+          seats_used: number
+        }[]
+      }
+      admin_list_messages: {
+        Args: { _only_open?: boolean }
+        Returns: {
+          body: string
+          created_at: string
+          email: string
+          id: string
+          name: string
+          resolved_at: string | null
+          subject: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "contact_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_list_users: {
+        Args: { _limit?: number; _search?: string }
+        Returns: {
+          created_at: string
+          email: string
+          family_id: string
+          is_admin: boolean
+          last_sign_in_at: string
+          plan: string
+          seat_role: string
+          status: string
+          trial_ends_at: string
+          user_id: string
+        }[]
+      }
+      admin_override_subscription: {
+        Args: {
+          _plan: string
+          _status: string
+          _trial_ends_at: string
+          _user: string
+        }
+        Returns: undefined
+      }
+      admin_overview: { Args: never; Returns: Json }
+      admin_resolve_message: {
+        Args: { _id: string; _resolved: boolean }
+        Returns: undefined
+      }
+      admin_revoke_role: {
+        Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
+        Returns: undefined
+      }
       current_entitlements: {
         Args: never
         Returns: {
@@ -482,6 +614,13 @@ export type Database = {
           id: string
         }[]
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       invite_family_member: {
         Args: { _email: string }
         Returns: {
@@ -506,7 +645,7 @@ export type Database = {
       seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -633,6 +772,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
   },
 } as const

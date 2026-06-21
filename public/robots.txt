@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /_authenticated/
+Disallow: /admin/
+Disallow: /invite/
+Disallow: /api/
+Disallow: /auth
+
+Sitemap: https://happy-life-manager.lovable.app/sitemap.xml
