@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTasks, upsertTask, toggleTask, deleteTask, bulkDelete } from "@/lib/data.functions";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Trash2, Plus, Pencil, ListChecks, Circle, Check } from "lucide-react";
@@ -262,6 +261,3 @@ function TaskForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: D
     </form>
   );
 }
-
-// Re-export Checkbox to suppress unused import (TS strict)
-export { Checkbox };
