@@ -46,20 +46,28 @@ let cache: Settings | null = null;
 
 function read(): Settings {
   if (cache) return cache;
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
+  if (typeof window === "undefined") {
+    cache = DEFAULT_SETTINGS;
+    return cache;
+  }
   try {
     const raw = window.localStorage.getItem(KEY);
-    cache = raw
-      ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw),
-          channels: { ...DEFAULT_SETTINGS.channels, ...(JSON.parse(raw).channels ?? {}) },
-          sections: { ...DEFAULT_SETTINGS.sections, ...(JSON.parse(raw).sections ?? {}) },
-          quietHours: { ...DEFAULT_SETTINGS.quietHours, ...(JSON.parse(raw).quietHours ?? {}) },
-        }
-      : DEFAULT_SETTINGS;
+    if (!raw) {
+      cache = DEFAULT_SETTINGS;
+    } else {
+      const parsed = JSON.parse(raw);
+      cache = {
+        ...DEFAULT_SETTINGS,
+        ...parsed,
+        channels: { ...DEFAULT_SETTINGS.channels, ...(parsed.channels ?? {}) },
+        sections: { ...DEFAULT_SETTINGS.sections, ...(parsed.sections ?? {}) },
+        quietHours: { ...DEFAULT_SETTINGS.quietHours, ...(parsed.quietHours ?? {}) },
+      };
+    }
   } catch {
     cache = DEFAULT_SETTINGS;
   }
-  return cache;
+  return cache!;
 }
 
 function write(next: Settings) {
