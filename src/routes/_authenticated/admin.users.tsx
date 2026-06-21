@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -29,12 +29,17 @@ function UsersPage() {
     queryFn: () => list({ data: { search: search.trim() || null, limit: 200 } }),
   });
 
-  const m = (fn: () => Promise<unknown>, msg: string) =>
-    useMutation({
-      mutationFn: fn,
-      onSuccess: () => { toast.success(msg); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
-      onError: (e: Error) => toast.error(e.message),
-    });
+  const run = async (p: Promise<unknown>, msg: string) => {
+    try {
+      await p;
+      toast.success(msg);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-overview"] });
+      qc.invalidateQueries({ queryKey: ["is-admin"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -59,7 +64,15 @@ function UsersPage() {
             ) : users.length === 0 ? (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">No users.</td></tr>
             ) : (
-              users.map((u) => <Row key={u.user_id} u={u} mGrant={m} grant={grant} revoke={revoke} endTrial={endTrial} />)
+              users.map((u) => (
+                <Row
+                  key={u.user_id}
+                  u={u}
+                  onGrant={() => run(grant({ data: { userId: u.user_id } }), "Granted admin")}
+                  onRevoke={() => run(revoke({ data: { userId: u.user_id } }), "Revoked admin")}
+                  onEndTrial={() => run(endTrial({ data: { userId: u.user_id } }), "Trial ended")}
+                />
+              ))
             )}
           </tbody>
         </table>
@@ -69,15 +82,11 @@ function UsersPage() {
 }
 
 function Row({
-  u, mGrant, grant, revoke, endTrial,
+  u, onGrant, onRevoke, onEndTrial,
 }: {
   u: AdminUserRow;
-  mGrant: any; grant: any; revoke: any; endTrial: any;
+  onGrant: () => void; onRevoke: () => void; onEndTrial: () => void;
 }) {
-  const grantMut = mGrant(() => grant({ data: { userId: u.user_id } }), "Granted admin");
-  const revokeMut = mGrant(() => revoke({ data: { userId: u.user_id } }), "Revoked admin");
-  const trialMut = mGrant(() => endTrial({ data: { userId: u.user_id } }), "Trial ended");
-
   return (
     <tr>
       <td className="px-3 py-2">
@@ -95,12 +104,12 @@ function Row({
       <td className="px-3 py-2 text-muted-foreground">{format(new Date(u.created_at), "MMM d, yyyy")}</td>
       <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
         {u.is_admin ? (
-          <Button size="sm" variant="ghost" onClick={() => revokeMut.mutate()}>Revoke admin</Button>
+          <Button size="sm" variant="ghost" onClick={onRevoke}>Revoke admin</Button>
         ) : (
-          <Button size="sm" variant="ghost" onClick={() => grantMut.mutate()}>Make admin</Button>
+          <Button size="sm" variant="ghost" onClick={onGrant}>Make admin</Button>
         )}
         {u.status === "trialing" && (
-          <Button size="sm" variant="ghost" onClick={() => trialMut.mutate()}>End trial</Button>
+          <Button size="sm" variant="ghost" onClick={onEndTrial}>End trial</Button>
         )}
       </td>
     </tr>
