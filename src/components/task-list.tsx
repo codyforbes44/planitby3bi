@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTasks, upsertTask, toggleTask, deleteTask, bulkDelete } from "@/lib/data.functions";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
+import { VirtualList } from "@/components/virtual-list";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -81,12 +82,14 @@ export function TaskList({ area }: { area: Area }) {
     return arr;
   }, [tasks, status, q, sort]);
 
-  function toggleSelect(id: string, v: boolean) {
-    const next = new Set(selected);
-    if (v) next.add(id); else next.delete(id);
-    setSelected(next);
-    if (next.size === 0) setSelectMode(false);
-  }
+  const toggleSelect = useCallback((id: string, v: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (v) next.add(id); else next.delete(id);
+      if (next.size === 0) setSelectMode(false);
+      return next;
+    });
+  }, []);
 
   async function deleteOne(t: any) {
     const ok = await confirm({
@@ -144,8 +147,12 @@ export function TaskList({ area }: { area: Area }) {
           ) : undefined}
         />
       ) : (
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper">
-          {filtered.map((t) => {
+        <VirtualList
+          items={filtered}
+          ariaLabel="Tasks"
+          estimateSize={64}
+          className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper"
+          renderItem={(t) => {
             const leading = t.done
               ? <Check className="h-5 w-5 text-primary" />
               : <Circle className="h-5 w-5 text-muted-foreground/50" />;
@@ -160,7 +167,6 @@ export function TaskList({ area }: { area: Area }) {
             );
             return (
               <ListItem
-                key={t.id}
                 id={t.id}
                 leading={leading}
                 title={t.title}
@@ -187,8 +193,8 @@ export function TaskList({ area }: { area: Area }) {
                 }
               />
             );
-          })}
-        </ul>
+          }}
+        />
       )}
 
       <BulkBar
