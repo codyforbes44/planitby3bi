@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { seedInitial, getDashboard } from "@/lib/data.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useReminders } from "@/hooks/use-reminders";
+import { useReminders, type Reminder } from "@/hooks/use-reminders";
 import { ExportMenu } from "@/components/export-menu";
 import { BottomNav } from "@/components/bottom-nav";
 import { ConfirmProvider } from "@/components/confirm-dialog";
@@ -33,23 +33,23 @@ function AuthenticatedLayout() {
   useReminders(() => {
     if (!data) return [];
     const today = new Date();
-    const due: { id: string; title: string; when: string }[] = [];
+    const due: Reminder[] = [];
     const isAlertable = (date: string | null | undefined) => {
       if (!date) return false;
       const d = differenceInCalendarDays(parseISO(date), today);
       return d <= 0;
     };
     for (const t of data.tasks ?? []) {
-      if (!t.done && isAlertable(t.due_date)) due.push({ id: `task-${t.id}`, title: `Task due: ${t.title}`, when: t.due_date ?? "" });
+      if (!t.done && isAlertable(t.due_date)) due.push({ section: "tasks", id: `task-${t.id}`, title: `Task due: ${t.title}`, when: t.due_date ?? "" });
     }
     for (const p of data.priorities ?? []) {
-      if (!p.done && isAlertable(p.due_date)) due.push({ id: `prio-${p.id}`, title: `Priority due: ${p.title}`, when: p.due_date ?? "" });
+      if (!p.done && isAlertable(p.due_date)) due.push({ section: "priorities", id: `prio-${p.id}`, title: `Priority due: ${p.title}`, when: p.due_date ?? "" });
     }
     for (const e of data.expenses ?? []) {
-      if (!e.paid && isAlertable(e.due_date)) due.push({ id: `exp-${e.id}`, title: `Bill due: ${e.name}`, when: `$${Number(e.amount).toFixed(0)} on ${e.due_date}` });
+      if (!e.paid && isAlertable(e.due_date)) due.push({ section: "expenses", id: `exp-${e.id}`, title: `Bill due: ${e.name}`, when: `$${Number(e.amount).toFixed(0)} on ${e.due_date}` });
     }
     for (const p of data.pawn ?? []) {
-      if (p.status === "active" && isAlertable(p.deadline)) due.push({ id: `pawn-${p.id}`, title: `Pawn deadline: ${p.item}`, when: p.deadline ?? "" });
+      if (p.status === "active" && isAlertable(p.deadline)) due.push({ section: "pawn", id: `pawn-${p.id}`, title: `Pawn deadline: ${p.item}`, when: p.deadline ?? "" });
     }
     return due;
   });

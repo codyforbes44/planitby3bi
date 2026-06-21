@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut,
+  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut, Settings as SettingsIcon,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -18,6 +18,7 @@ const sections = [
   { title: "Business", url: "/business", icon: Briefcase },
   { title: "To-do", url: "/todo", icon: ListChecks },
   { title: "Assistant", url: "/assistant", icon: Sparkles },
+  { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];
 
 export function AppSidebar() {
