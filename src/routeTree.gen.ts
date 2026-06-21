@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
+import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authenticated/priorities'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
 import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
 
@@ -27,6 +28,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthenticatedTodoRoute = AuthenticatedTodoRouteImport.update({
   id: '/todo',
   path: '/todo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPrioritiesRoute = AuthenticatedPrioritiesRouteImport.update({
+  id: '/priorities',
+  path: '/priorities',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHouseRoute = AuthenticatedHouseRouteImport.update({
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/priorities': typeof AuthenticatedPrioritiesRoute
   '/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRoutesByTo {
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/priorities': typeof AuthenticatedPrioritiesRoute
   '/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRoutesById {
@@ -60,19 +68,21 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/business': typeof AuthenticatedBusinessRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
+  '/_authenticated/priorities': typeof AuthenticatedPrioritiesRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/business' | '/house' | '/todo'
+  fullPaths: '/' | '/auth' | '/business' | '/house' | '/priorities' | '/todo'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/business' | '/house' | '/todo'
+  to: '/' | '/auth' | '/business' | '/house' | '/priorities' | '/todo'
   id:
     | '__root__'
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/business'
     | '/_authenticated/house'
+    | '/_authenticated/priorities'
     | '/_authenticated/todo'
   fileRoutesById: FileRoutesById
 }
@@ -104,6 +114,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTodoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/priorities': {
+      id: '/_authenticated/priorities'
+      path: '/priorities'
+      fullPath: '/priorities'
+      preLoaderRoute: typeof AuthenticatedPrioritiesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/house': {
       id: '/_authenticated/house'
       path: '/house'
@@ -124,12 +141,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBusinessRoute: typeof AuthenticatedBusinessRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
+  AuthenticatedPrioritiesRoute: typeof AuthenticatedPrioritiesRoute
   AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBusinessRoute: AuthenticatedBusinessRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
+  AuthenticatedPrioritiesRoute: AuthenticatedPrioritiesRoute,
   AuthenticatedTodoRoute: AuthenticatedTodoRoute,
 }
 
