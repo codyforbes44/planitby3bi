@@ -25,6 +25,7 @@ import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
 import { Route as LegalAcceptableUseRouteImport } from './routes/legal.acceptable-use'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
+import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/today'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authenticated/priorities'
 import { Route as AuthenticatedPawnRouteImport } from './routes/_authenticated/pawn'
@@ -117,6 +118,11 @@ const AuthenticatedTodoRoute = AuthenticatedTodoRouteImport.update({
   path: '/todo',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTodayRoute = AuthenticatedTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByTo {
   '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
@@ -257,6 +265,7 @@ export interface FileRoutesById {
   '/_authenticated/pawn': typeof AuthenticatedPawnRoute
   '/_authenticated/priorities': typeof AuthenticatedPrioritiesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/today': typeof AuthenticatedTodayRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/pawn'
     | '/priorities'
     | '/settings'
+    | '/today'
     | '/todo'
     | '/api/chat'
     | '/legal/acceptable-use'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/pawn'
     | '/priorities'
     | '/settings'
+    | '/today'
     | '/todo'
     | '/api/chat'
     | '/legal/acceptable-use'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pawn'
     | '/_authenticated/priorities'
     | '/_authenticated/settings'
+    | '/_authenticated/today'
     | '/_authenticated/todo'
     | '/api/chat'
     | '/legal/acceptable-use'
@@ -490,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTodoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/today': {
+      id: '/_authenticated/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AuthenticatedTodayRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -589,6 +608,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPawnRoute: typeof AuthenticatedPawnRoute
   AuthenticatedPrioritiesRoute: typeof AuthenticatedPrioritiesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
   AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
   AuthenticatedAreaSlugRoute: typeof AuthenticatedAreaSlugRoute
 }
@@ -605,6 +625,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPawnRoute: AuthenticatedPawnRoute,
   AuthenticatedPrioritiesRoute: AuthenticatedPrioritiesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedTodayRoute: AuthenticatedTodayRoute,
   AuthenticatedTodoRoute: AuthenticatedTodoRoute,
   AuthenticatedAreaSlugRoute: AuthenticatedAreaSlugRoute,
 }
