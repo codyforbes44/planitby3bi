@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPawn, upsertPawn, deletePawn, bulkDelete } from "@/lib/data.functions";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
+import { VirtualList } from "@/components/virtual-list";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -80,12 +81,14 @@ function Page() {
     return arr;
   }, [items, status, q, sort]);
 
-  function toggleSelect(id: string, v: boolean) {
-    const next = new Set(selected);
-    if (v) next.add(id); else next.delete(id);
-    setSelected(next);
-    if (next.size === 0) setSelectMode(false);
-  }
+  const toggleSelect = useCallback((id: string, v: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (v) next.add(id); else next.delete(id);
+      if (next.size === 0) setSelectMode(false);
+      return next;
+    });
+  }, []);
 
   async function deleteOne(p: any) {
     const ok = await confirm({
@@ -149,8 +152,12 @@ function Page() {
           }
         />
       ) : (
-        <ul className="space-y-2">
-          {filtered.map((p) => {
+        <VirtualList
+          items={filtered}
+          ariaLabel="Pawn items"
+          estimateSize={80}
+          className="space-y-2"
+          renderItem={(p) => {
             const inactive = p.status !== "active";
             const leading = (
               <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
@@ -169,7 +176,7 @@ function Page() {
               </>
             );
             return (
-              <li key={p.id} className={`overflow-hidden rounded-lg border border-border/60 bg-card/70 paper ${inactive ? "opacity-60" : ""}`}>
+              <div className={`overflow-hidden rounded-lg border border-border/60 bg-card/70 paper ${inactive ? "opacity-60" : ""}`}>
                 <ListItem
                   id={p.id}
                   leading={leading}
@@ -207,10 +214,10 @@ function Page() {
                     </>
                   }
                 />
-              </li>
+              </div>
             );
-          })}
-        </ul>
+          }}
+        />
       )}
 
       <BulkBar

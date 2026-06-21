@@ -337,7 +337,7 @@ function PriorityRow({
             <GripVertical className="h-5 w-5" />
           </button>
         )}
-        <ul className="flex-1">
+        <div className="flex-1">
           <ListItem
             id={p.id}
             leading={leading}
@@ -361,7 +361,7 @@ function PriorityRow({
               </>
             }
           />
-        </ul>
+        </div>
       </div>
     </li>
   );

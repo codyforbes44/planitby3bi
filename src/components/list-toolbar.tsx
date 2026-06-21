@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { memo, ReactNode, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 
 export type SortOption = { value: string; label: string };
 
-export function ListToolbar({
+function ListToolbarImpl({
   q, onQ, sort, onSort, sortOptions, status, onStatus, statusOptions, extras,
 }: {
   q: string;
@@ -137,7 +137,9 @@ export function ListToolbar({
   );
 }
 
-export function BulkBar({
+export const ListToolbar = memo(ListToolbarImpl) as typeof ListToolbarImpl;
+
+function BulkBarImpl({
   count, onClear, onDelete, extra,
 }: {
   count: number;
@@ -166,3 +168,5 @@ export function BulkBar({
     </div>
   );
 }
+
+export const BulkBar = memo(BulkBarImpl);

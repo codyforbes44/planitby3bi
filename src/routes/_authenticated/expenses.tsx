@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listExpenses, upsertExpense, togglePaid, deleteExpense, bulkDelete } from "@/lib/data.functions";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ListToolbar, BulkBar } from "@/components/list-toolbar";
 import { ListItem } from "@/components/list-item";
+import { VirtualList } from "@/components/virtual-list";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
@@ -117,12 +118,14 @@ function Page() {
   const total = filtered.reduce((s, e) => s + Number(e.amount), 0);
   const unpaid = filtered.filter((e) => !e.paid).reduce((s, e) => s + Number(e.amount), 0);
 
-  function toggleSelect(id: string, v: boolean) {
-    const next = new Set(selected);
-    if (v) next.add(id); else next.delete(id);
-    setSelected(next);
-    if (next.size === 0) setSelectMode(false);
-  }
+  const toggleSelect = useCallback((id: string, v: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (v) next.add(id); else next.delete(id);
+      if (next.size === 0) setSelectMode(false);
+      return next;
+    });
+  }, []);
 
   async function deleteOne(e: any) {
     const ok = await confirm({
@@ -212,8 +215,12 @@ function Page() {
           }
         />
       ) : (
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper">
-          {filtered.map((e) => {
+        <VirtualList
+          items={filtered}
+          ariaLabel="Expenses"
+          estimateSize={68}
+          className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper"
+          renderItem={(e) => {
             const leading = e.paid
               ? <Check className="h-5 w-5 text-primary" />
               : <Circle className="h-5 w-5 text-muted-foreground/50" />;
@@ -230,7 +237,6 @@ function Page() {
             );
             return (
               <ListItem
-                key={e.id}
                 id={e.id}
                 leading={leading}
                 title={e.name}
@@ -275,8 +281,8 @@ function Page() {
                 }
               />
             );
-          })}
-        </ul>
+          }}
+        />
       )}
 
       <BulkBar

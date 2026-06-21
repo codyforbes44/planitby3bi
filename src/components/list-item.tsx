@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { MoreVertical } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ export type ListItemProps = {
  * - Tap on body fires onActivate (toggle done/paid).
  * - Long-press fires onLongPress (usually enters selectMode + selects).
  */
-export function ListItem({
+function ListItemImpl({
   leading, title, meta, trailing, done, selectMode, selected,
   onSelectChange, onActivate, onLongPress, menu, className,
 }: ListItemProps) {
@@ -42,7 +42,8 @@ export function ListItem({
   };
 
   return (
-    <li
+    <div
+      role="listitem"
       className={`group flex items-stretch gap-2 ${
         selectMode && selected ? "bg-primary/5" : ""
       } ${className ?? ""}`}
@@ -100,6 +101,11 @@ export function ListItem({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </li>
+    </div>
   );
 }
+
+// Memoized so a single row toggle does not rerender every other row.
+// Parent stays cheap as long as it passes stable callbacks (or accepts
+// the small per-row diff cost for ones that change).
+export const ListItem = memo(ListItemImpl);
