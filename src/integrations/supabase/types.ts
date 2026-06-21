@@ -114,9 +114,11 @@ export type Database = {
         Row: {
           created_at: string
           done: boolean
+          due_date: string | null
           id: string
           note: string | null
           position: number
+          recurrence: string
           title: string
           updated_at: string
           user_id: string
@@ -124,9 +126,11 @@ export type Database = {
         Insert: {
           created_at?: string
           done?: boolean
+          due_date?: string | null
           id?: string
           note?: string | null
           position?: number
+          recurrence?: string
           title: string
           updated_at?: string
           user_id: string
@@ -134,9 +138,11 @@ export type Database = {
         Update: {
           created_at?: string
           done?: boolean
+          due_date?: string | null
           id?: string
           note?: string | null
           position?: number
+          recurrence?: string
           title?: string
           updated_at?: string
           user_id?: string
@@ -151,6 +157,7 @@ export type Database = {
           due_date: string | null
           id: string
           project: string | null
+          recurrence: string
           title: string
           updated_at: string
           user_id: string
@@ -162,6 +169,7 @@ export type Database = {
           due_date?: string | null
           id?: string
           project?: string | null
+          recurrence?: string
           title: string
           updated_at?: string
           user_id: string
@@ -173,6 +181,7 @@ export type Database = {
           due_date?: string | null
           id?: string
           project?: string | null
+          recurrence?: string
           title?: string
           updated_at?: string
           user_id?: string

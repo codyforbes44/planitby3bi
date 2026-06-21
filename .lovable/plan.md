@@ -1,91 +1,105 @@
-# Personal Organization Platform
 
-A warm, paper-feeling command center for everything you're tracking — priorities, expenses, pawn redemptions, house, business, and to-dos — with a Today dashboard, cloud sync across devices, and an AI assistant that helps you capture and organize fast.
+## Scope
 
-## Visual direction
+Eight related upgrades across Priorities, Expenses, Pawn, House, Business, To-do, Today dashboard, and a new Export action.
 
-- "Warm paper" palette: cream background (#FBF7EE), deep ink text (#1F1B16), muted clay (#8A7E6A), terracotta accent (#B4541A).
-- Typography: Fraunces (serif headings, slightly editorial) + Inter (clean body). Generous line-height, calm density.
-- Subtle paper texture on surfaces, soft warm shadows, rounded-md corners, no harsh blue/purple "SaaS" feel.
-- Light mode primary; quiet dark mode included.
+---
 
-## Information architecture
+## 1. Full create dialogs (parity with edit)
 
-Sidebar (collapsible) with these sections:
+Replace today's inline "name + amount" mini-forms with a "+ New" button that opens the same dialog as edit, just with empty defaults.
 
-1. **Today** (dashboard) — default landing
-2. **Priorities**
-3. **Expenses**
-4. **Pawn**
-5. **House**
-6. **Business**
-7. **To-do**
-8. **Assistant** (AI chat)
-9. **Settings**
+- **Priorities**: title, note
+- **Expenses**: name, amount, category, due_date, recurrence, paid
+- **Pawn**: item, amount, deadline, status
+- **House / Business / To-do (tasks)**: title, due_date, project, recurrence
 
-Top header has a global "quick add" input and the sidebar toggle.
+## 2. Bulk select & delete
 
-## Today dashboard
+Each list gets a checkbox column on the left (separate from the "done/paid" checkbox, placed at row start). Selecting one or more rows shows a sticky action bar with count + "Delete selected" + "Clear". Confirm before delete.
 
-Hero card: date (June 21, 2026), greeting, count of what's due today + total $ due this week.
+Server side: new `bulkDelete{Priorities|Expenses|Pawn|Tasks}` server functions taking `{ ids: string[] }`.
 
-Cards/sections:
-- **Priorities** — your 5 starred items, drag to reorder, click to open.
-- **Pawn — redeem soon** — items sorted by deadline with countdown chips (Overdue / Today / Tomorrow / In N days), redemption $ shown.
-- **Expenses this month** — total + per-bill list with paid checkbox.
-- **Tasks for today** — combined house/business/to-do items due today.
-- **AI nudge** — one-line suggestion from the assistant ("3 pawn items expire this week — want to triage?").
+## 3. Sorting & filtering
 
-## Modules (each is a clean list page)
+A compact toolbar above each list (filter chips + sort dropdown).
 
-- **Priorities**: title, optional note, reorderable.
-- **Expenses**: name, amount, category, due date / recurrence (monthly default), paid toggle, monthly total.
-- **Pawn**: item, redemption $, deadline date, status (active / redeemed / forfeited), days-left chip.
-- **House**: task, optional due date, done toggle.
-- **Business**: task, optional project tag, due date, done toggle.
-- **To-do**: task, optional due date, done toggle.
+- **Priorities**: filter by status (open/done/all); sort by position, created, alpha
+- **Expenses**: filter by category (multi), paid status, recurrence; sort by amount, due date, name; min/max amount range
+- **Pawn**: filter by status (active/redeemed/forfeited); sort by deadline, amount, item
+- **Tasks (House/Business/To-do)**: filter by status (open/done), has-due-date; sort by due date, created, alpha
 
-All modules support: add, edit inline, complete/archive, delete, search, filter by status.
+State held in URL search params via TanStack Router `validateSearch` so views are shareable and survive refresh.
 
-## Initial data seed
+## 4. Drag-and-drop & category moves
 
-On first sign-in, your June 20, 2026 list is seeded exactly:
-- Priorities: Jagar car, Jagar driving tests, Car window, Alignment, Trustee
-- Expenses: eBay $35, Ally $525, Storage $60, T-Mobile $105, Health Ins $35, Car insurance $175
-- Pawn: Flashlight $12 (06/30), Oculus $60 (06/20), Shoes $36 (06/21)
-- House: Linoleum, Paint, Trash day
-- Business: Email campaign, Buyer ZIP Codes, GoDaddy, V – Auto, Tekion
-- To-do: Change address, Lease agreement, Vehicle registration, License, Amazon, Facebook, Loom, 11 labs, Wallpaper
+- **Priorities**: drag-to-reorder using `@dnd-kit/core` + `@dnd-kit/sortable`. Persist new `position` values in a single `reorderPriorities({ ids: string[] })` server fn.
+- **Expenses**: each row gets a category dropdown (inline `Select`) editable in place; saves via existing `upsertExpense`. Edit dialog also gets the field. Categories are free-form text with quick presets (utility, insurance, loan, subscription, other).
+- **Pawn**: status dropdown inline on each row (active/redeemed/forfeited) — replaces the Redeem button with a Select. Edit dialog already supports it.
 
-## AI assistant
+## 5. Recurring support
 
-Persistent chat panel (Assistant route + slide-over from anywhere) that can:
-- Capture: paste a brain-dump, it parses and files items into the right modules with dates/amounts.
-- Triage: "what should I do today?", "which pawn items are urgent?", "summarize my expenses".
-- Reschedule / mark done / add via natural language.
-- Daily summary on the Today card.
+Add `recurrence` text column (`none|daily|weekly|monthly|yearly`, default `none`) to `tasks` and `priorities`; `expenses` already has `recurrence` (default `monthly`).
 
-Streaming chat with message history saved per user.
+UI: recurrence Select in the create/edit dialog for Expenses, Priorities (car-related or any), and Tasks.
 
-## Auth & data
+Server: when an item is marked done/paid and `recurrence != none`, automatically insert a fresh copy with `due_date` advanced by the interval and the original archived/kept-done. Helper `rollRecurrence(row)` shared across functions.
 
-- Lovable Cloud sign-in: email/password + Google.
-- All data scoped to the signed-in user with row-level security.
-- Tables: `priorities`, `expenses`, `pawn_items`, `tasks` (with `area` = house/business/todo), `chat_messages`.
+## 6. Reminders & notifications
 
-## Technical notes
+In-app reminders (web push not in scope). Two layers:
 
-- TanStack Start routes: `/` (Today), `/priorities`, `/expenses`, `/pawn`, `/house`, `/business`, `/todo`, `/assistant`, `/settings`, plus `/auth` and `_authenticated` layout.
-- Shadcn sidebar, dialogs, inputs, checkboxes, date picker, sonner toasts.
-- Server functions for CRUD; AI assistant via Lovable AI Gateway (`google/gemini-3-flash-preview`) with tool-calling to mutate items.
-- Migrations create tables with GRANTs, RLS, and a trigger to seed the initial data for the first user.
-- Fonts via @fontsource (Fraunces, Inter).
+- **Visual**: a `<DueBadge dueDate />` component shows "today / tomorrow / in N days / Nd overdue" with color tone (already exists for Pawn — extract and reuse for Expenses + Tasks).
+- **Browser notifications**: a `useReminders()` hook runs on the authenticated layout. On mount it requests `Notification.permission`, then every 60s checks loader data for items due today or overdue (and not yet alerted this session) and fires `new Notification(...)`. Stored "alerted" ids in `sessionStorage` to dedupe.
 
-## Out of scope (for v1)
+Specific seed items the user mentioned (driving tests, car window, alignment, all To-do tasks) are not special-cased — they just need a `due_date`. The create dialog will encourage setting one. As part of this change we'll add default due dates to the seeded priorities for "Jagar driving tests", "Car window", and "Alignment" via a small migration update.
 
-- Mobile native app (responsive web works on phone).
-- Notifications / email reminders.
-- Sharing or multi-user collaboration.
-- File attachments.
+## 7. Today dashboard summary cards
 
-Say "build it" and I'll start.
+Rework `/` (Today) into three new cards alongside the existing lists:
+
+- **What changed (last 24h)**: items created/updated/completed in last day, grouped by section. Reads `created_at` / `updated_at` server-side.
+- **Upcoming (next 7 days)**: union of expenses.due_date, pawn.deadline, tasks.due_date sorted ascending, with section badge.
+- **Suggested next actions**: deterministic rules (no AI call) — overdue pawn first, then today's expenses, then top open priority, then any task overdue. Each row has a one-click "Mark done / paid / redeemed" action.
+
+New server fn `getDashboard()` returns `{ changed, upcoming, suggestions }` in one round-trip.
+
+## 8. Export to CSV and PDF
+
+Header button "Export" opens a small menu: **CSV (.zip)** or **PDF**.
+
+- **CSV**: server fn `exportCsvBundle()` returns `{ files: { name, content }[] }` for priorities/expenses/pawn/tasks. Client zips with `jszip` and triggers download as `organization-YYYY-MM-DD.zip`.
+- **PDF**: client-side render with `jspdf` + `jspdf-autotable`, one section per page, header with date + greeting. Single button, no server call needed.
+
+---
+
+## Technical details
+
+### Files changed/created
+
+- `supabase/migrations/<ts>_extras.sql` — add `recurrence text default 'none'` to `priorities` and `tasks`; add default `due_date` for seeded driving tests / car window / alignment priorities (update seed function).
+- `src/lib/data.functions.ts` — add `bulkDelete*`, `reorderPriorities`, `getDashboard`, `exportCsvBundle`; extend upsert validators with `recurrence`; add recurrence rollover helper.
+- `src/lib/recurrence.ts` — pure date math (`advance(date, recurrence)`).
+- `src/components/list-toolbar.tsx` — filter chips + sort dropdown + bulk action bar.
+- `src/components/due-badge.tsx` — extracted from pawn.
+- `src/components/sortable-list.tsx` — dnd-kit wrapper used by Priorities.
+- `src/components/export-menu.tsx` — header dropdown (CSV/PDF).
+- `src/hooks/use-reminders.ts` — Notification API loop on `_authenticated/route.tsx`.
+- `src/routes/_authenticated/{priorities,expenses,pawn,house,business,todo}.tsx` — rewire to use shared toolbar, bulk select, new dialogs, sort/filter via `Route.useSearch()`.
+- `src/routes/_authenticated/index.tsx` — three new cards driven by `getDashboard`.
+- `src/components/task-list.tsx` — accept `recurrence` field, bulk-select API, sort/filter props.
+- `package.json` — add `@dnd-kit/core`, `@dnd-kit/sortable`, `jszip`, `jspdf`, `jspdf-autotable`.
+
+### Search-param shape (per route)
+
+```ts
+{ q?: string; status?: 'open'|'done'|'all'; sort?: string; category?: string[]; min?: number; max?: number }
+```
+
+### Out of scope (v1)
+
+- Server-scheduled email/SMS reminders (browser notifications only).
+- Cross-device push (requires service worker + VAPID).
+- Per-user notification preferences UI (uses browser permission only).
+- Encrypted exports / cloud backup destinations.
+- Calendar (.ics) export — can add later if useful.
