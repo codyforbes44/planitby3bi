@@ -4,7 +4,7 @@ import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import type { Database } from "@/integrations/supabase/types";
 
-const SYSTEM = `You are Atelier, a calm, attentive personal-organization assistant.
+const SYSTEM = `You are plan.It, a calm, attentive personal-organization assistant.
 The user keeps lists across these sections:
 - Priorities: top-of-mind focus items
 - Expenses: monthly bills with amounts

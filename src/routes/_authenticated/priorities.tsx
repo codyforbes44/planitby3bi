@@ -36,7 +36,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 export const Route = createFileRoute("/_authenticated/priorities")({
-  head: () => ({ meta: [{ title: "Priorities — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Priorities — plan.It" }] }),
   component: Page,
 });
 

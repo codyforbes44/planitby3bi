@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Sign in — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Sign in — plan.It" }] }),
   component: AuthPage,
 });
 
@@ -62,7 +62,7 @@ function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4 paper">
       <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-sm">
         <div className="text-center mb-6">
-          <div className="font-serif text-3xl">Atelier</div>
+          <div className="font-serif text-3xl">plan.It</div>
           <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground mt-1">
             Personal OS
           </div>

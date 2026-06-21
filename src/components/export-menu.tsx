@@ -25,7 +25,7 @@ export function ExportMenu() {
     const autoTable = (await import("jspdf-autotable")).default;
     const doc = new jsPDF();
     const today = format(new Date(), "EEEE, MMMM d, yyyy");
-    doc.setFontSize(20); doc.text("Atelier — Personal Organization", 14, 18);
+    doc.setFontSize(20); doc.text("plan.It — Personal Organization", 14, 18);
     doc.setFontSize(10); doc.setTextColor(120); doc.text(today, 14, 26);
     doc.setTextColor(0);
 

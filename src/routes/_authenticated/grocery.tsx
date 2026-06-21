@@ -5,7 +5,7 @@ import { GroceryList } from "@/components/grocery-list";
 export const Route = createFileRoute("/_authenticated/grocery")({
   head: () => ({
     meta: [
-      { title: "Grocery — Atelier" },
+      { title: "Grocery — plan.It" },
       { name: "description", content: "Smart grocery list grouped by store sections." },
     ],
   }),

@@ -27,7 +27,7 @@ import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
 import { inRange } from "@/lib/date-range";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
-  head: () => ({ meta: [{ title: "Expenses — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Expenses — plan.It" }] }),
   component: Page,
 });
 

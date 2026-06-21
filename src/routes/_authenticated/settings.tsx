@@ -12,7 +12,7 @@ import { useReminders } from "@/hooks/use-reminders";
 import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Settings — plan.It" }] }),
   component: SettingsPage,
 });
 

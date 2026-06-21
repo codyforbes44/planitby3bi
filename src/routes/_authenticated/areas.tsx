@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/areas")({
-  head: () => ({ meta: [{ title: "Categories — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Categories — plan.It" }] }),
   errorComponent: ({ error }) => (
     <PageShell title="Categories"><p role="alert" className="text-sm text-destructive">{error.message}</p></PageShell>
   ),

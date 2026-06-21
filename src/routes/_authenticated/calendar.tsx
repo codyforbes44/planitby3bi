@@ -46,7 +46,7 @@ const Search = z.object({
 });
 
 export const Route = createFileRoute("/_authenticated/calendar")({
-  head: () => ({ meta: [{ title: "Calendar — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Calendar — plan.It" }] }),
   validateSearch: zodValidator(Search),
   component: CalendarPage,
 });

@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sparkles, ArrowUp, Square } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/assistant")({
-  head: () => ({ meta: [{ title: "Assistant — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Assistant — plan.It" }] }),
   component: AssistantPage,
 });
 
