@@ -11,7 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/")({
-  head: () => ({ meta: [{ title: "Today — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Today — plan.It" }] }),
   component: Today,
 });
 

@@ -26,7 +26,7 @@ import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 
 export const Route = createFileRoute("/_authenticated/pawn")({
-  head: () => ({ meta: [{ title: "Pawn — Atelier" }] }),
+  head: () => ({ meta: [{ title: "Pawn — plan.It" }] }),
   component: Page,
 });
 

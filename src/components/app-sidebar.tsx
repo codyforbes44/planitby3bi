@@ -45,7 +45,7 @@ export function AppSidebar() {
           </div>
           {!collapsed && (
             <div className="leading-tight">
-              <div className="font-serif text-base">Atelier</div>
+              <div className="font-serif text-base">plan.It</div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Personal OS
               </div>

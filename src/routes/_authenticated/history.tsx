@@ -31,7 +31,7 @@ const Search = z.object({
 });
 
 export const Route = createFileRoute("/_authenticated/history")({
-  head: () => ({ meta: [{ title: "History — Atelier" }] }),
+  head: () => ({ meta: [{ title: "History — plan.It" }] }),
   validateSearch: zodValidator(Search),
   component: HistoryPage,
 });

@@ -7,7 +7,7 @@ import { listAreas } from "@/lib/data.functions";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/area/$slug")({
-  head: ({ params }) => ({ meta: [{ title: `${params.slug} — Atelier` }] }),
+  head: ({ params }) => ({ meta: [{ title: `${params.slug} — plan.It` }] }),
   errorComponent: ({ error }) => (
     <PageShell title="Category"><p role="alert" className="text-sm text-destructive">{error.message}</p></PageShell>
   ),
