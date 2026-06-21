@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Check, Minus } from "lucide-react";
 import { PLAN_COMPARISON, PLANS, type PlanCellValue, type PlanId } from "@/lib/plans";
 
@@ -28,8 +29,8 @@ export function PlanComparison({ highlight = "pro" as PlanId }: { highlight?: Pl
         </thead>
         <tbody>
           {PLAN_COMPARISON.map((group) => (
-            <>
-              <tr key={`${group.title}-hdr`} className="border-b border-border bg-muted/30">
+            <Fragment key={group.title}>
+              <tr className="border-b border-border bg-muted/30">
                 <td colSpan={1 + PLANS.length} className="px-5 py-2 text-xs uppercase tracking-widest text-muted-foreground">
                   {group.title}
                 </td>
@@ -47,7 +48,7 @@ export function PlanComparison({ highlight = "pro" as PlanId }: { highlight?: Pl
                   ))}
                 </tr>
               ))}
-            </>
+            </Fragment>
           ))}
         </tbody>
       </table>
