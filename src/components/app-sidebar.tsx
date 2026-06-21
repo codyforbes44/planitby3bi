@@ -1,8 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut,
-  Settings as SettingsIcon, CalendarDays, Archive,
+  Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listAreas } from "@/lib/data.functions";
+import { iconFor } from "@/routes/_authenticated/areas";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
@@ -16,18 +20,21 @@ const sections = [
   { title: "Priorities", url: "/priorities", icon: Star },
   { title: "Expenses", url: "/expenses", icon: Receipt },
   { title: "Pawn", url: "/pawn", icon: Coins },
-  { title: "House", url: "/house", icon: Hammer },
-  { title: "Business", url: "/business", icon: Briefcase },
-  { title: "To-do", url: "/todo", icon: ListChecks },
+  { title: "Grocery", url: "/grocery", icon: ShoppingBasket },
   { title: "History", url: "/history", icon: Archive },
   { title: "Assistant", url: "/assistant", icon: Sparkles },
   { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];
+// Suppress unused warnings on previously-imported icons that still serve as
+// fallbacks for user-defined area icons.
+void Hammer; void Briefcase; void ListChecks;
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const list = useServerFn(listAreas);
+  const { data: areas = [] } = useQuery({ queryKey: ["areas"], queryFn: () => list({}) });
 
   return (
     <Sidebar collapsible="icon">
@@ -64,6 +71,36 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Categories</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {areas.map((a) => {
+                const Icon = iconFor(a.icon);
+                const active = pathname === `/area/${a.slug}`;
+                return (
+                  <SidebarMenuItem key={a.id}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={a.name}>
+                      <Link to="/area/$slug" params={{ slug: a.slug }} className="flex items-center gap-2">
+                        <Icon className="h-4 w-4" />
+                        <span>{a.name}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Manage categories" isActive={pathname === "/areas"}>
+                  <Link to="/areas" className="flex items-center gap-2 text-muted-foreground">
+                    <FolderCog className="h-4 w-4" />
+                    <span>Manage</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

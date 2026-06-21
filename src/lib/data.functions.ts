@@ -194,7 +194,12 @@ export const deletePawn = createServerFn({ method: "POST" })
   });
 
 // ---------- Tasks (house/business/todo) ----------
-const Area = z.enum(["house", "business", "todo"]);
+/**
+ * Areas are now user-defined (see `task_areas`). The slug is just a string
+ * — the unique constraint and reassignment logic live in the area helpers
+ * below, not in this enum.
+ */
+const Area = z.string().min(1).max(64);
 
 export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -510,4 +515,240 @@ export const listHistory = createServerFn({ method: "GET" })
       pawn: pw.data ?? [],
       tasks: t.data ?? [],
     };
+  });
+
+// ---------- Grocery list ----------
+const GroceryCategoryEnum = z.enum([
+  "Produce", "Bakery", "Dairy", "Meat", "Frozen", "Pantry", "Beverages", "Household", "Other",
+]);
+
+export const listGrocery = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("grocery_items")
+      .select("*")
+      .order("checked", { ascending: true })
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const addGroceryItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    name: z.string().min(1).max(120),
+    qty: z.number().positive().optional(),
+    unit: z.string().max(16).nullable().optional(),
+    category: GroceryCategoryEnum.optional(),
+    note: z.string().max(280).nullable().optional(),
+    aisle: z.string().max(32).nullable().optional(),
+    est_price: z.number().nonnegative().nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: max } = await context.supabase
+      .from("grocery_items").select("position")
+      .order("position", { ascending: false }).limit(1).maybeSingle();
+    const position = (max?.position ?? -1) + 1;
+    const { data: row, error } = await context.supabase
+      .from("grocery_items")
+      .insert({
+        user_id: context.userId,
+        name: data.name,
+        qty: data.qty ?? 1,
+        unit: data.unit ?? null,
+        category: data.category ?? "Other",
+        note: data.note ?? null,
+        aisle: data.aisle ?? null,
+        est_price: data.est_price ?? null,
+        position,
+      })
+      .select().single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const updateGroceryItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    name: z.string().min(1).max(120).optional(),
+    qty: z.number().positive().optional(),
+    unit: z.string().max(16).nullable().optional(),
+    category: GroceryCategoryEnum.optional(),
+    note: z.string().max(280).nullable().optional(),
+    aisle: z.string().max(32).nullable().optional(),
+    est_price: z.number().nonnegative().nullable().optional(),
+    checked: z.boolean().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { id, ...patch } = data;
+    const update = {
+      ...patch,
+      ...(patch.checked !== undefined
+        ? { checked_at: patch.checked ? new Date().toISOString() : null }
+        : {}),
+    };
+    const { error } = await context.supabase.from("grocery_items").update(update).eq("id", id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteGroceryItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("grocery_items").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const clearCheckedGrocery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { error, count } = await context.supabase
+      .from("grocery_items").delete({ count: "exact" }).eq("checked", true);
+    if (error) throw new Error(error.message);
+    return { ok: true, count: count ?? 0 };
+  });
+
+export const recentGroceryNames = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("grocery_items")
+      .select("name, category, unit, qty, checked_at")
+      .order("checked_at", { ascending: false, nullsFirst: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    // De-dupe by lowercase name, keep most recent.
+    const seen = new Map<string, { name: string; category: string; unit: string | null; qty: number }>();
+    for (const r of data ?? []) {
+      const k = r.name.toLowerCase();
+      if (!seen.has(k)) seen.set(k, { name: r.name, category: r.category, unit: r.unit, qty: Number(r.qty) });
+    }
+    return [...seen.values()].slice(0, 20);
+  });
+
+// ---------- Task areas (user-defined nav categories) ----------
+const SlugRegex = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
+
+function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 32)
+    .replace(/^-+|-+$/g, "");
+}
+
+export const listAreas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("task_areas")
+      .select("*")
+      .eq("archived", false)
+      .order("position", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const createArea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    name: z.string().min(1).max(40),
+    icon: z.string().min(1).max(40).optional(),
+    color: z.string().max(40).nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const base = slugify(data.name) || "area";
+    // Try base, then base-2, base-3, ... if taken.
+    const { data: existing } = await context.supabase
+      .from("task_areas").select("slug").like("slug", `${base}%`);
+    const taken = new Set((existing ?? []).map((r) => r.slug));
+    let slug = base;
+    let n = 2;
+    while (taken.has(slug)) { slug = `${base}-${n++}`; }
+    if (!SlugRegex.test(slug)) throw new Error("Invalid slug");
+
+    const { data: max } = await context.supabase
+      .from("task_areas").select("position")
+      .order("position", { ascending: false }).limit(1).maybeSingle();
+    const position = (max?.position ?? -1) + 1;
+
+    const { data: row, error } = await context.supabase
+      .from("task_areas")
+      .insert({
+        user_id: context.userId,
+        slug,
+        name: data.name.trim(),
+        icon: data.icon ?? "ListChecks",
+        color: data.color ?? null,
+        position,
+      })
+      .select().single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const renameArea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    name: z.string().min(1).max(40),
+    icon: z.string().min(1).max(40).optional(),
+    color: z.string().max(40).nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const patch = {
+      name: data.name.trim(),
+      ...(data.icon !== undefined ? { icon: data.icon } : {}),
+      ...(data.color !== undefined ? { color: data.color } : {}),
+    };
+    const { error } = await context.supabase.from("task_areas").update(patch).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteArea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    /** When provided, tasks move to this slug instead of being deleted. */
+    reassignToSlug: z.string().min(1).nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: area, error: aErr } = await context.supabase
+      .from("task_areas").select("slug").eq("id", data.id).maybeSingle();
+    if (aErr) throw new Error(aErr.message);
+    if (!area) throw new Error("Area not found");
+
+    if (data.reassignToSlug) {
+      const { error: mvErr } = await context.supabase
+        .from("tasks").update({ area: data.reassignToSlug }).eq("area", area.slug);
+      if (mvErr) throw new Error(mvErr.message);
+    } else {
+      const { error: rmErr } = await context.supabase
+        .from("tasks").delete().eq("area", area.slug);
+      if (rmErr) throw new Error(rmErr.message);
+    }
+    const { error: delErr } = await context.supabase.from("task_areas").delete().eq("id", data.id);
+    if (delErr) throw new Error(delErr.message);
+    return { ok: true };
+  });
+
+export const reorderAreas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await Promise.all(
+      data.ids.map((id, idx) =>
+        context.supabase.from("task_areas").update({ position: idx }).eq("id", id)
+      )
+    );
+    return { ok: true };
   });

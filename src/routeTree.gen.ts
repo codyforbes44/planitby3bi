@@ -19,10 +19,13 @@ import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPawnRouteImport } from './routes/_authenticated/pawn'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
+import { Route as AuthenticatedGroceryRouteImport } from './routes/_authenticated/grocery'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
+import { Route as AuthenticatedAreasRouteImport } from './routes/_authenticated/areas'
+import { Route as AuthenticatedAreaSlugRouteImport } from './routes/_authenticated/area.$slug'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -73,6 +76,11 @@ const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedGroceryRoute = AuthenticatedGroceryRouteImport.update({
+  id: '/grocery',
+  path: '/grocery',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
   id: '/expenses',
   path: '/expenses',
@@ -93,14 +101,26 @@ const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
   path: '/assistant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAreasRoute = AuthenticatedAreasRouteImport.update({
+  id: '/areas',
+  path: '/areas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAreaSlugRoute = AuthenticatedAreaSlugRouteImport.update({
+  id: '/area/$slug',
+  path: '/area/$slug',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
+  '/areas': typeof AuthenticatedAreasRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
@@ -108,13 +128,16 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
+  '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
+  '/areas': typeof AuthenticatedAreasRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
@@ -123,15 +146,18 @@ export interface FileRoutesByTo {
   '/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/': typeof AuthenticatedIndexRoute
+  '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/areas': typeof AuthenticatedAreasRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/business': typeof AuthenticatedBusinessRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
+  '/_authenticated/grocery': typeof AuthenticatedGroceryRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
   '/_authenticated/pawn': typeof AuthenticatedPawnRoute
@@ -140,16 +166,19 @@ export interface FileRoutesById {
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
+    | '/areas'
     | '/assistant'
     | '/business'
     | '/calendar'
     | '/expenses'
+    | '/grocery'
     | '/history'
     | '/house'
     | '/pawn'
@@ -157,13 +186,16 @@ export interface FileRouteTypes {
     | '/settings'
     | '/todo'
     | '/api/chat'
+    | '/area/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
+    | '/areas'
     | '/assistant'
     | '/business'
     | '/calendar'
     | '/expenses'
+    | '/grocery'
     | '/history'
     | '/house'
     | '/pawn'
@@ -172,14 +204,17 @@ export interface FileRouteTypes {
     | '/todo'
     | '/api/chat'
     | '/'
+    | '/area/$slug'
   id:
     | '__root__'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/areas'
     | '/_authenticated/assistant'
     | '/_authenticated/business'
     | '/_authenticated/calendar'
     | '/_authenticated/expenses'
+    | '/_authenticated/grocery'
     | '/_authenticated/history'
     | '/_authenticated/house'
     | '/_authenticated/pawn'
@@ -188,6 +223,7 @@ export interface FileRouteTypes {
     | '/_authenticated/todo'
     | '/api/chat'
     | '/_authenticated/'
+    | '/_authenticated/area/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -268,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/grocery': {
+      id: '/_authenticated/grocery'
+      path: '/grocery'
+      fullPath: '/grocery'
+      preLoaderRoute: typeof AuthenticatedGroceryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/expenses': {
       id: '/_authenticated/expenses'
       path: '/expenses'
@@ -296,14 +339,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAssistantRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/areas': {
+      id: '/_authenticated/areas'
+      path: '/areas'
+      fullPath: '/areas'
+      preLoaderRoute: typeof AuthenticatedAreasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/area/$slug': {
+      id: '/_authenticated/area/$slug'
+      path: '/area/$slug'
+      fullPath: '/area/$slug'
+      preLoaderRoute: typeof AuthenticatedAreaSlugRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAreasRoute: typeof AuthenticatedAreasRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedBusinessRoute: typeof AuthenticatedBusinessRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
+  AuthenticatedGroceryRoute: typeof AuthenticatedGroceryRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
   AuthenticatedPawnRoute: typeof AuthenticatedPawnRoute
@@ -311,13 +370,16 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedAreaSlugRoute: typeof AuthenticatedAreaSlugRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAreasRoute: AuthenticatedAreasRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedBusinessRoute: AuthenticatedBusinessRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
+  AuthenticatedGroceryRoute: AuthenticatedGroceryRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
   AuthenticatedPawnRoute: AuthenticatedPawnRoute,
@@ -325,6 +387,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTodoRoute: AuthenticatedTodoRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAreaSlugRoute: AuthenticatedAreaSlugRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

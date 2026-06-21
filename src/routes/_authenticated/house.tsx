@@ -1,12 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PageShell } from "@/components/page-shell";
-import { TaskList } from "@/components/task-list";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Legacy URL — categories are now user-managed under /area/$slug. */
 export const Route = createFileRoute("/_authenticated/house")({
-  head: () => ({ meta: [{ title: "House — Atelier" }] }),
-  component: () => (
-    <PageShell title="House" subtitle="Around the home.">
-      <TaskList area="house" />
-    </PageShell>
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: "/area/$slug", params: { slug: "house" }, replace: true });
+  },
+  component: () => null,
 });

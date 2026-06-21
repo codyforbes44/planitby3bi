@@ -21,7 +21,7 @@ import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 
-type Area = "house" | "business" | "todo";
+type Area = string;
 type Draft = { id?: string; title: string; due_date: string; project: string; recurrence: Recurrence };
 function emptyDraft(): Draft { return { title: "", due_date: "", project: "", recurrence: "none" }; }
 

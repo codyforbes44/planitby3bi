@@ -77,6 +77,57 @@ export type Database = {
         }
         Relationships: []
       }
+      grocery_items: {
+        Row: {
+          aisle: string | null
+          category: string
+          checked: boolean
+          checked_at: string | null
+          created_at: string
+          est_price: number | null
+          id: string
+          name: string
+          note: string | null
+          position: number
+          qty: number
+          unit: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          aisle?: string | null
+          category?: string
+          checked?: boolean
+          checked_at?: string | null
+          created_at?: string
+          est_price?: number | null
+          id?: string
+          name: string
+          note?: string | null
+          position?: number
+          qty?: number
+          unit?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          aisle?: string | null
+          category?: string
+          checked?: boolean
+          checked_at?: string | null
+          created_at?: string
+          est_price?: number | null
+          id?: string
+          name?: string
+          note?: string | null
+          position?: number
+          qty?: number
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pawn_items: {
         Row: {
           amount: number
@@ -144,6 +195,45 @@ export type Database = {
           position?: number
           recurrence?: string
           title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      task_areas: {
+        Row: {
+          archived: boolean
+          color: string | null
+          created_at: string
+          icon: string
+          id: string
+          name: string
+          position: number
+          slug: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived?: boolean
+          color?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          name: string
+          position?: number
+          slug: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived?: boolean
+          color?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          name?: string
+          position?: number
+          slug?: string
           updated_at?: string
           user_id?: string
         }
