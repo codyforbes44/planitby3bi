@@ -65,10 +65,13 @@ function Page() {
     onSuccess: inv,
   });
   const save = useMutation({
-    mutationFn: (d: Draft & { id?: string }) =>
-      d.id
-        ? update({ data: { id: d.id, title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } })
-        : create({ data: { title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } }),
+    mutationFn: async (d: Draft & { id?: string }) => {
+      if (d.id) {
+        await update({ data: { id: d.id, title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } });
+      } else {
+        await create({ data: { title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } });
+      }
+    },
     onSuccess: () => { inv(); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
@@ -175,9 +178,18 @@ function Page() {
   );
 }
 
-function Row({
-  p, idx, selected, onSelect, onToggleDone, onEdit, onDelete, draggable,
-}: any) {
+type RowProps = {
+  p: any;
+  idx: number;
+  selected: boolean;
+  onSelect: (v: boolean) => void;
+  onToggleDone: (v: boolean) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  draggable: boolean;
+};
+
+function Row({ p, idx, selected, onSelect, onToggleDone, onEdit, onDelete, draggable }: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: p.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
   return (
