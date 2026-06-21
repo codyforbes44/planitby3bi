@@ -298,14 +298,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      delete_task_area: {
-        Args: { _reassign_to: string; _slug: string }
-        Returns: undefined
-      }
-      rename_task_area: {
-        Args: { _new_name: string; _new_slug: string; _old_slug: string }
-        Returns: undefined
-      }
       seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
