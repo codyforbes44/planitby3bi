@@ -584,10 +584,12 @@ export const updateGroceryItem = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
-    const update: Record<string, unknown> = { ...patch };
-    if (patch.checked !== undefined) {
-      update.checked_at = patch.checked ? new Date().toISOString() : null;
-    }
+    const update = {
+      ...patch,
+      ...(patch.checked !== undefined
+        ? { checked_at: patch.checked ? new Date().toISOString() : null }
+        : {}),
+    };
     const { error } = await context.supabase.from("grocery_items").update(update).eq("id", id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -702,9 +704,11 @@ export const renameArea = createServerFn({ method: "POST" })
     color: z.string().max(40).nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const patch: Record<string, unknown> = { name: data.name.trim() };
-    if (data.icon !== undefined) patch.icon = data.icon;
-    if (data.color !== undefined) patch.color = data.color;
+    const patch = {
+      name: data.name.trim(),
+      ...(data.icon !== undefined ? { icon: data.icon } : {}),
+      ...(data.color !== undefined ? { color: data.color } : {}),
+    };
     const { error } = await context.supabase.from("task_areas").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
