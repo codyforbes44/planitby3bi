@@ -25,6 +25,7 @@ const moreLinks = [
   { label: "History", to: "/history" as const, icon: Archive },
   { label: "Assistant", to: "/assistant" as const, icon: Sparkles },
   { label: "Manage categories", to: "/areas" as const, icon: FolderCog },
+  { label: "Billing", to: "/billing" as const, icon: SettingsIcon },
   { label: "Settings", to: "/settings" as const, icon: SettingsIcon },
 ];
 
