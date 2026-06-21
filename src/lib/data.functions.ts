@@ -378,3 +378,136 @@ export const exportBundle = createServerFn({ method: "GET" })
       },
     };
   });
+
+// ---------- Range queries (calendar / per-list range filters) ----------
+const KindEnum = z.enum(["priorities", "expenses", "pawn", "tasks"]);
+const RangeInput = z.object({
+  /** ISO date YYYY-MM-DD inclusive */
+  from: z.string(),
+  /** ISO date YYYY-MM-DD inclusive */
+  to: z.string(),
+  /** Restrict response to these kinds; omit for all. */
+  kinds: z.array(KindEnum).optional(),
+  /** When true, also include rows whose `updated_at` falls in range (for "completed" overlays). */
+  includeCompleted: z.boolean().optional(),
+});
+
+export const listByRange = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => RangeInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { from, to, kinds, includeCompleted } = data;
+    const wantsAll = !kinds || kinds.length === 0;
+    const want = (k: z.infer<typeof KindEnum>) => wantsAll || kinds!.includes(k);
+    // Inclusive end-of-day for updated_at comparisons.
+    const fromTs = `${from}T00:00:00`;
+    const toTs = `${to}T23:59:59`;
+
+    const tasks = [
+      want("priorities")
+        ? context.supabase
+            .from("priorities")
+            .select("*")
+            .or(
+              includeCompleted
+                ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
+                : `and(due_date.gte.${from},due_date.lte.${to})`,
+            )
+        : Promise.resolve({ data: [] as any[] }),
+      want("expenses")
+        ? context.supabase
+            .from("expenses")
+            .select("*")
+            .or(
+              includeCompleted
+                ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
+                : `and(due_date.gte.${from},due_date.lte.${to})`,
+            )
+        : Promise.resolve({ data: [] as any[] }),
+      want("pawn")
+        ? context.supabase
+            .from("pawn_items")
+            .select("*")
+            .or(
+              includeCompleted
+                ? `and(deadline.gte.${from},deadline.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
+                : `and(deadline.gte.${from},deadline.lte.${to})`,
+            )
+        : Promise.resolve({ data: [] as any[] }),
+      want("tasks")
+        ? context.supabase
+            .from("tasks")
+            .select("*")
+            .or(
+              includeCompleted
+                ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
+                : `and(due_date.gte.${from},due_date.lte.${to})`,
+            )
+        : Promise.resolve({ data: [] as any[] }),
+    ] as const;
+    const [p, e, pw, t] = await Promise.all(tasks);
+    return {
+      priorities: p.data ?? [],
+      expenses: e.data ?? [],
+      pawn: pw.data ?? [],
+      tasks: t.data ?? [],
+    };
+  });
+
+export const listHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ from: z.string(), to: z.string(), kinds: z.array(KindEnum).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { from, to, kinds } = data;
+    const wantsAll = !kinds || kinds.length === 0;
+    const want = (k: z.infer<typeof KindEnum>) => wantsAll || kinds!.includes(k);
+    const fromTs = `${from}T00:00:00`;
+    const toTs = `${to}T23:59:59`;
+
+    const [p, e, pw, t] = await Promise.all([
+      want("priorities")
+        ? context.supabase
+            .from("priorities")
+            .select("*")
+            .eq("done", true)
+            .gte("updated_at", fromTs)
+            .lte("updated_at", toTs)
+            .order("updated_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+      want("expenses")
+        ? context.supabase
+            .from("expenses")
+            .select("*")
+            .eq("paid", true)
+            .gte("updated_at", fromTs)
+            .lte("updated_at", toTs)
+            .order("updated_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+      want("pawn")
+        ? context.supabase
+            .from("pawn_items")
+            .select("*")
+            .neq("status", "active")
+            .gte("updated_at", fromTs)
+            .lte("updated_at", toTs)
+            .order("updated_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+      want("tasks")
+        ? context.supabase
+            .from("tasks")
+            .select("*")
+            .eq("done", true)
+            .gte("updated_at", fromTs)
+            .lte("updated_at", toTs)
+            .order("updated_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    return {
+      priorities: p.data ?? [],
+      expenses: e.data ?? [],
+      pawn: pw.data ?? [],
+      tasks: t.data ?? [],
+    };
+  });
