@@ -83,18 +83,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Your Personal Hub organizes tasks, expenses, pawn items, house projects, business items, and priorities." },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Your Personal Hub organizes tasks, expenses, pawn items, house projects, business items, and priorities." },
+      { title: "plan.It — Your calm operating system for daily life." },
+      { name: "description", content: "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card." },
+      { property: "og:site_name", content: "plan.It" },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "Lovable App" },
-      { name: "twitter:description", content: "Your Personal Hub organizes tasks, expenses, pawn items, house projects, business items, and priorities." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9e888cef-bc79-4663-a8c1-c9eb8daac737/id-preview-156aced9--87a96a46-2fc0-4633-9eec-1a605771c53a.lovable.app-1782011793573.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9e888cef-bc79-4663-a8c1-c9eb8daac737/id-preview-156aced9--87a96a46-2fc0-4633-9eec-1a605771c53a.lovable.app-1782011793573.png" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       {
