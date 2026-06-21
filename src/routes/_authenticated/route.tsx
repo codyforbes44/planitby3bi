@@ -11,6 +11,7 @@ import { useReminders, type Reminder } from "@/hooks/use-reminders";
 import { ExportMenu } from "@/components/export-menu";
 import { BottomNav } from "@/components/bottom-nav";
 import { ConfirmProvider } from "@/components/confirm-dialog";
+import { TrialBanner } from "@/components/paywall-banner";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -69,6 +70,7 @@ function AuthenticatedLayout() {
           <AppSidebar />
           <div className="flex flex-1 flex-col min-w-0">
             <AppHeader />
+            <TrialBanner />
             <main className="flex-1 pb-16 md:pb-0">
               <Outlet />
             </main>
@@ -82,7 +84,7 @@ function AuthenticatedLayout() {
 }
 
 const SECTION_TITLES: Record<string, string> = {
-  "/": "Today",
+  "/today": "Today",
   "/calendar": "Calendar",
   "/priorities": "Priorities",
   "/expenses": "Expenses",
@@ -90,6 +92,7 @@ const SECTION_TITLES: Record<string, string> = {
   "/grocery": "Grocery",
   "/history": "History",
   "/areas": "Categories",
+  "/billing": "Billing",
   "/settings": "Settings",
   "/assistant": "Assistant",
 };
