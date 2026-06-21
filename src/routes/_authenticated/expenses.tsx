@@ -1,0 +1,374 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listExpenses, upsertExpense, togglePaid, deleteExpense, bulkDelete } from "@/lib/data.functions";
+import { PageShell } from "@/components/page-shell";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Receipt, Trash2, Plus, Pencil, Check, Circle } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { ListToolbar, BulkBar } from "@/components/list-toolbar";
+import { ListItem } from "@/components/list-item";
+import { ListSkeleton } from "@/components/list-skeleton";
+import { EmptyState } from "@/components/empty-state";
+import { DueBadge } from "@/components/due-badge";
+import { useConfirm } from "@/components/confirm-dialog";
+import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
+
+export const Route = createFileRoute("/_authenticated/expenses")({
+  head: () => ({ meta: [{ title: "Expenses — Atelier" }] }),
+  component: Page,
+});
+
+const CATEGORIES = ["utility", "insurance", "loan", "subscription", "other"];
+
+function fmt(n: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+}
+
+type Draft = {
+  id?: string;
+  name: string;
+  amount: string;
+  category: string;
+  due_date: string;
+  recurrence: Recurrence;
+  paid: boolean;
+};
+function emptyDraft(): Draft {
+  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false };
+}
+
+function Page() {
+  const qc = useQueryClient();
+  const confirm = useConfirm();
+  const list = useServerFn(listExpenses);
+  const up = useServerFn(upsertExpense);
+  const toggle = useServerFn(togglePaid);
+  const del = useServerFn(deleteExpense);
+  const bulk = useServerFn(bulkDelete);
+
+  const { data: items = [], isLoading } = useQuery({ queryKey: ["expenses"], queryFn: () => list({}) });
+  const inv = () => qc.invalidateQueries({ queryKey: ["expenses"] });
+
+  const flip = useMutation({
+    mutationFn: (v: { id: string; paid: boolean }) => toggle({ data: v }),
+    onMutate: async (v) => {
+      qc.setQueryData<any[]>(["expenses"], (prev = []) =>
+        prev.map((e) => (e.id === v.id ? { ...e, paid: v.paid } : e)),
+      );
+    },
+    onSuccess: inv,
+  });
+  const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
+  const removeMany = useMutation({
+    mutationFn: (ids: string[]) => bulk({ data: { kind: "expenses", ids } }),
+    onSuccess: () => { inv(); setSelected(new Set()); setSelectMode(false); },
+  });
+  const quickCat = useMutation({
+    mutationFn: (v: { id: string; row: any; category: string }) =>
+      up({ data: { id: v.id, name: v.row.name, amount: Number(v.row.amount), category: v.category } }),
+    onSuccess: inv,
+  });
+  const save = useMutation({
+    mutationFn: async (d: Draft) => {
+      await up({ data: {
+        id: d.id, name: d.name, amount: Number(d.amount),
+        category: d.category || null, due_date: d.due_date || null,
+        recurrence: d.recurrence, paid: d.paid,
+      } });
+    },
+    onSuccess: () => { inv(); setEditing(null); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const [editing, setEditing] = useState<Draft | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("due");
+  const [cat, setCat] = useState("all");
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
+
+  const filtered = useMemo(() => {
+    let arr = items
+      .filter((e) => status === "all" ? true : status === "unpaid" ? !e.paid : e.paid)
+      .filter((e) => cat === "all" ? true : (e.category ?? "other") === cat)
+      .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true);
+    const minN = Number(min); const maxN = Number(max);
+    if (Number.isFinite(minN) && min !== "") arr = arr.filter((e) => Number(e.amount) >= minN);
+    if (Number.isFinite(maxN) && max !== "") arr = arr.filter((e) => Number(e.amount) <= maxN);
+    if (sort === "amount") arr = [...arr].sort((a, b) => Number(b.amount) - Number(a.amount));
+    else if (sort === "name") arr = [...arr].sort((a, b) => a.name.localeCompare(b.name));
+    else arr = [...arr].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+    return arr;
+  }, [items, status, cat, q, min, max, sort]);
+
+  const total = filtered.reduce((s, e) => s + Number(e.amount), 0);
+  const unpaid = filtered.filter((e) => !e.paid).reduce((s, e) => s + Number(e.amount), 0);
+
+  function toggleSelect(id: string, v: boolean) {
+    const next = new Set(selected);
+    if (v) next.add(id); else next.delete(id);
+    setSelected(next);
+    if (next.size === 0) setSelectMode(false);
+  }
+
+  async function deleteOne(e: any) {
+    const ok = await confirm({
+      title: `Delete "${e.name}"?`,
+      description: "This expense will be permanently removed.",
+      confirmLabel: "Delete", destructive: true,
+    });
+    if (ok) remove.mutate(e.id);
+  }
+
+  return (
+    <PageShell
+      title="Expenses"
+      subtitle="What goes out, every month."
+      action={
+        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New expense">
+          <Plus className="h-4 w-4" />
+        </Button>
+      }
+    >
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <Stat label="Total shown" value={fmt(total)} />
+        <Stat label="Still due" value={fmt(unpaid)} accent />
+      </div>
+
+      <div className="mb-3 flex justify-end">
+        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+          <Plus className="h-4 w-4" />New
+        </Button>
+      </div>
+
+      <ListToolbar
+        q={q} onQ={setQ}
+        sort={sort} onSort={setSort}
+        sortOptions={[
+          { value: "due", label: "due date" },
+          { value: "amount", label: "amount" },
+          { value: "name", label: "name" },
+        ]}
+        status={status} onStatus={setStatus}
+        statusOptions={[
+          { value: "all", label: "All" },
+          { value: "unpaid", label: "Unpaid" },
+          { value: "paid", label: "Paid" },
+        ]}
+        extras={
+          <>
+            <Select value={cat} onValueChange={setCat}>
+              <SelectTrigger className="h-10 w-[140px] bg-card"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
+                {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Input
+              value={min} onChange={(e) => setMin(e.target.value)}
+              placeholder="min $" inputMode="decimal"
+              className="h-10 w-24 bg-card"
+            />
+            <Input
+              value={max} onChange={(e) => setMax(e.target.value)}
+              placeholder="max $" inputMode="decimal"
+              className="h-10 w-24 bg-card"
+            />
+          </>
+        }
+      />
+
+      {selectMode && (
+        <div className="mb-2 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-xs">
+          <span>Select mode</span>
+          <Button variant="ghost" size="sm" onClick={() => { setSelectMode(false); setSelected(new Set()); }}>Done</Button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <ListSkeleton />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<Receipt className="h-5 w-5" />}
+          title="No matches"
+          description="Adjust your filters or add a new expense."
+          action={
+            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+              <Plus className="h-4 w-4" />New expense
+            </Button>
+          }
+        />
+      ) : (
+        <ul className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card/70 paper">
+          {filtered.map((e) => {
+            const leading = e.paid
+              ? <Check className="h-5 w-5 text-primary" />
+              : <Circle className="h-5 w-5 text-muted-foreground/50" />;
+            const meta = (
+              <>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                  {e.category ?? "other"}
+                </span>
+                <DueBadge date={e.due_date} />
+                {e.recurrence && e.recurrence !== "none" && (
+                  <span className="uppercase tracking-wider">{e.recurrence}</span>
+                )}
+              </>
+            );
+            return (
+              <ListItem
+                key={e.id}
+                id={e.id}
+                leading={leading}
+                title={e.name}
+                meta={meta}
+                done={e.paid}
+                selectMode={selectMode}
+                selected={selected.has(e.id)}
+                onSelectChange={(v) => toggleSelect(e.id, v)}
+                onActivate={() => flip.mutate({ id: e.id, paid: !e.paid })}
+                onLongPress={() => { setSelectMode(true); toggleSelect(e.id, true); }}
+                trailing={
+                  <span className={`font-serif text-base sm:text-lg ${e.paid ? "text-muted-foreground line-through" : ""}`}>
+                    {fmt(Number(e.amount))}
+                  </span>
+                }
+                menu={
+                  <>
+                    <DropdownMenuItem onSelect={() => setEditing({
+                      id: e.id, name: e.name, amount: String(e.amount),
+                      category: e.category ?? "other", due_date: e.due_date ?? "",
+                      recurrence: (e.recurrence as Recurrence) ?? "monthly", paid: e.paid,
+                    })}>
+                      <Pencil className="h-4 w-4 mr-2" />Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Category
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={e.category ?? "other"}
+                      onValueChange={(v) => quickCat.mutate({ id: e.id, row: e, category: v })}
+                    >
+                      {CATEGORIES.map((c) => (
+                        <DropdownMenuRadioItem key={c} value={c}>{c}</DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => deleteOne(e)} className="text-destructive focus:text-destructive">
+                      <Trash2 className="h-4 w-4 mr-2" />Delete
+                    </DropdownMenuItem>
+                  </>
+                }
+              />
+            );
+          })}
+        </ul>
+      )}
+
+      <BulkBar
+        count={selected.size}
+        onClear={() => { setSelected(new Set()); setSelectMode(false); }}
+        onDelete={async () => {
+          const ok = await confirm({
+            title: `Delete ${selected.size} expense${selected.size === 1 ? "" : "s"}?`,
+            confirmLabel: "Delete", destructive: true,
+          });
+          if (ok) removeMany.mutate([...selected]);
+        }}
+      />
+
+      <Button
+        onClick={() => setEditing(emptyDraft())}
+        className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
+        size="icon"
+        aria-label="New expense"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <Plus className="h-5 w-5" />
+      </Button>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{editing?.id ? "Edit expense" : "New expense"}</DialogTitle></DialogHeader>
+          {editing && <ExpenseForm initial={editing} onSave={(d) => save.mutate(d)} onCancel={() => setEditing(null)} />}
+        </DialogContent>
+      </Dialog>
+    </PageShell>
+  );
+}
+
+function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: Draft) => void; onCancel: () => void }) {
+  const [d, setD] = useState<Draft>(initial);
+  const canSave = d.name.trim().length > 0 && Number.isFinite(Number(d.amount));
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (canSave) onSave({ ...d, name: d.name.trim() }); }}
+      className="space-y-3"
+    >
+      <div>
+        <Label htmlFor="exp-name">Name</Label>
+        <Input id="exp-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} className="h-11" />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="exp-amt">Amount</Label>
+          <Input id="exp-amt" inputMode="decimal" value={d.amount} onChange={(e) => setD({ ...d, amount: e.target.value })} className="h-11" />
+        </div>
+        <div>
+          <Label htmlFor="exp-due">Due date</Label>
+          <Input id="exp-due" type="date" value={d.due_date} onChange={(e) => setD({ ...d, due_date: e.target.value })} className="h-11" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <Label>Category</Label>
+          <Select value={d.category} onValueChange={(v) => setD({ ...d, category: v })}>
+            <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Recurrence</Label>
+          <Select value={d.recurrence} onValueChange={(v) => setD({ ...d, recurrence: v as Recurrence })}>
+            <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
+      </label>
+      <DialogFooter className="gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={!canSave}>Save</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className={`rounded-lg border p-3 paper sm:p-4 ${accent ? "border-primary/30 bg-primary/5" : "border-border/60 bg-card/70"}`}>
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground sm:text-xs">{label}</div>
+      <div className={`mt-1 font-serif text-xl sm:text-3xl ${accent ? "text-primary" : ""}`}>{value}</div>
+    </div>
+  );
+}
