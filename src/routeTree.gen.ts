@@ -18,6 +18,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LegalTermsRouteImport } from './routes/legal.terms'
+import { Route as LegalRefundRouteImport } from './routes/legal.refund'
 import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -77,6 +78,11 @@ const IndexRoute = IndexRouteImport.update({
 const LegalTermsRoute = LegalTermsRouteImport.update({
   id: '/legal/terms',
   path: '/legal/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalRefundRoute = LegalRefundRouteImport.update({
+  id: '/legal/refund',
+  path: '/legal/refund',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/refund': typeof LegalRefundRoute
   '/legal/terms': typeof LegalTermsRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/refund': typeof LegalRefundRoute
   '/legal/terms': typeof LegalTermsRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
+  '/legal/refund': typeof LegalRefundRoute
   '/legal/terms': typeof LegalTermsRoute
   '/_authenticated/area/$slug': typeof AuthenticatedAreaSlugRoute
 }
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/legal/cookies'
     | '/legal/privacy'
+    | '/legal/refund'
     | '/legal/terms'
     | '/area/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/legal/cookies'
     | '/legal/privacy'
+    | '/legal/refund'
     | '/legal/terms'
     | '/area/$slug'
   id:
@@ -318,6 +329,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/legal/cookies'
     | '/legal/privacy'
+    | '/legal/refund'
     | '/legal/terms'
     | '/_authenticated/area/$slug'
   fileRoutesById: FileRoutesById
@@ -334,6 +346,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
+  LegalRefundRoute: typeof LegalRefundRoute
   LegalTermsRoute: typeof LegalTermsRoute
 }
 
@@ -400,6 +413,13 @@ declare module '@tanstack/react-router' {
       path: '/legal/terms'
       fullPath: '/legal/terms'
       preLoaderRoute: typeof LegalTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal/refund': {
+      id: '/legal/refund'
+      path: '/legal/refund'
+      fullPath: '/legal/refund'
+      preLoaderRoute: typeof LegalRefundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/privacy': {
@@ -564,6 +584,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   LegalCookiesRoute: LegalCookiesRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
+  LegalRefundRoute: LegalRefundRoute,
   LegalTermsRoute: LegalTermsRoute,
 }
 export const routeTree = rootRouteImport
