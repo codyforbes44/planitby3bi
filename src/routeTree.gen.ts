@@ -18,6 +18,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authenticated/priorities'
 import { Route as AuthenticatedPawnRouteImport } from './routes/_authenticated/pawn'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
+import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
@@ -67,6 +68,11 @@ const AuthenticatedHouseRoute = AuthenticatedHouseRouteImport.update({
   path: '/house',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
   id: '/expenses',
   path: '/expenses',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
   '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/_authenticated/business': typeof AuthenticatedBusinessRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
+  '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
   '/_authenticated/pawn': typeof AuthenticatedPawnRoute
   '/_authenticated/priorities': typeof AuthenticatedPrioritiesRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/business'
     | '/calendar'
     | '/expenses'
+    | '/history'
     | '/house'
     | '/pawn'
     | '/priorities'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
     | '/business'
     | '/calendar'
     | '/expenses'
+    | '/history'
     | '/house'
     | '/pawn'
     | '/priorities'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/_authenticated/business'
     | '/_authenticated/calendar'
     | '/_authenticated/expenses'
+    | '/_authenticated/history'
     | '/_authenticated/house'
     | '/_authenticated/pawn'
     | '/_authenticated/priorities'
@@ -249,6 +261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHouseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/history': {
+      id: '/_authenticated/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof AuthenticatedHistoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/expenses': {
       id: '/_authenticated/expenses'
       path: '/expenses'
@@ -285,6 +304,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBusinessRoute: typeof AuthenticatedBusinessRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
+  AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
   AuthenticatedPawnRoute: typeof AuthenticatedPawnRoute
   AuthenticatedPrioritiesRoute: typeof AuthenticatedPrioritiesRoute
@@ -298,6 +318,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBusinessRoute: AuthenticatedBusinessRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
+  AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
   AuthenticatedPawnRoute: AuthenticatedPawnRoute,
   AuthenticatedPrioritiesRoute: AuthenticatedPrioritiesRoute,
