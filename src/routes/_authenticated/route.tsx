@@ -83,12 +83,14 @@ function AuthenticatedLayout() {
 
 const SECTION_TITLES: Record<string, string> = {
   "/": "Today",
+  "/calendar": "Calendar",
   "/priorities": "Priorities",
   "/expenses": "Expenses",
   "/pawn": "Pawn",
-  "/house": "House",
-  "/business": "Business",
-  "/todo": "To-do",
+  "/grocery": "Grocery",
+  "/history": "History",
+  "/areas": "Categories",
+  "/settings": "Settings",
   "/assistant": "Assistant",
 };
 
