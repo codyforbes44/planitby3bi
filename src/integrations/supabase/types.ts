@@ -14,13 +14,192 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chat_messages: {
+        Row: {
+          content: Json
+          created_at: string
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: Json
+          created_at?: string
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          amount: number
+          category: string | null
+          created_at: string
+          due_date: string | null
+          id: string
+          name: string
+          paid: boolean
+          recurrence: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          category?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          name: string
+          paid?: boolean
+          recurrence?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          name?: string
+          paid?: boolean
+          recurrence?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pawn_items: {
+        Row: {
+          amount: number
+          created_at: string
+          deadline: string | null
+          id: string
+          item: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          item: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          item?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      priorities: {
+        Row: {
+          created_at: string
+          done: boolean
+          id: string
+          note: string | null
+          position: number
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          position?: number
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          position?: number
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tasks: {
+        Row: {
+          area: string
+          created_at: string
+          done: boolean
+          due_date: string | null
+          id: string
+          project: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          project?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          project?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_seeded: {
+        Row: {
+          seeded_at: string
+          user_id: string
+        }
+        Insert: {
+          seeded_at?: string
+          user_id: string
+        }
+        Update: {
+          seeded_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
