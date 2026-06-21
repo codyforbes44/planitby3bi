@@ -18,6 +18,13 @@ export const Route = createFileRoute("/contact")({
       { property: "og:title", content: "Contact — plan.It" },
       { property: "og:description", content: "Reach the plan.It team." },
       { property: "og:type", content: "website" },
+    
+      { property: "og:url", content: "https://happy-life-manager.lovable.app/contact" },
+      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://happy-life-manager.lovable.app/contact" },
     ],
   }),
   component: Contact,

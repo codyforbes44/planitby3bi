@@ -10,6 +10,13 @@ export const Route = createFileRoute("/legal/cookies")({
       { property: "og:title", content: "Cookies Policy — plan.It" },
       { property: "og:description", content: "How plan.It uses cookies and local storage." },
       { property: "og:type", content: "website" },
+    
+      { property: "og:url", content: "https://happy-life-manager.lovable.app/legal/cookies" },
+      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://happy-life-manager.lovable.app/legal/cookies" },
     ],
   }),
   component: Cookies,
