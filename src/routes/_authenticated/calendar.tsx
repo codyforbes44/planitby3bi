@@ -74,7 +74,7 @@ function CalendarPage() {
     return { from: toIso(addDays(focus, -7)), to: toIso(addDays(focus, 53)) };
   }, [view, focus]);
 
-  const serverKinds = kinds.map((k) => SERVER_KIND[KIND_MAP[k]]);
+  const serverKinds = kinds.map((k: z.infer<typeof KIND_KEY>) => SERVER_KIND[KIND_MAP[k]]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["calendar", range.from, range.to, [...serverKinds].sort().join(","), completed],
@@ -91,7 +91,7 @@ function CalendarPage() {
   const dayEvents = day ? events.filter((e) => e.date === day) : [];
 
   function setSearch(patch: Record<string, unknown>) {
-    navigate({ search: (prev) => ({ ...prev, ...patch }) });
+    navigate({ search: (prev: any) => ({ ...prev, ...patch }) });
   }
 
   function shift(delta: -1 | 1) {
@@ -121,7 +121,9 @@ function CalendarPage() {
       : "Upcoming";
 
   function toggleKind(k: z.infer<typeof KIND_KEY>) {
-    const next = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
+    const next = kinds.includes(k)
+      ? kinds.filter((x: z.infer<typeof KIND_KEY>) => x !== k)
+      : [...kinds, k];
     setSearch({ kinds: next.length === 0 ? ["prio", "exp", "pawn", "task"] : next });
   }
 
