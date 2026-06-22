@@ -12,6 +12,7 @@ export const listPriorities = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("priorities")
       .select("*")
+      .eq("is_private", false)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
     if (error) throw new Error(error.message);
@@ -91,7 +92,7 @@ export const deletePriority = createServerFn({ method: "POST" })
 export const listExpenses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("expenses").select("*").order("created_at");
+    const { data, error } = await context.supabase.from("expenses").select("*").eq("is_private", false).order("created_at");
     if (error) throw new Error(error.message);
     return data ?? [];
   });
@@ -158,7 +159,7 @@ export const listPawn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
-      .from("pawn_items").select("*").order("deadline", { ascending: true, nullsFirst: false });
+      .from("pawn_items").select("*").eq("is_private", false).order("deadline", { ascending: true, nullsFirst: false });
     if (error) throw new Error(error.message);
     return data ?? [];
   });
@@ -205,7 +206,7 @@ export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ area: Area.optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    let q = context.supabase.from("tasks").select("*").order("done").order("created_at");
+    let q = context.supabase.from("tasks").select("*").eq("is_private", false).order("done").order("created_at");
     if (data.area) q = q.eq("area", data.area);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -282,10 +283,10 @@ export const getTodaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const [priorities, pawn, expenses, tasks] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("done", false).order("position"),
-      context.supabase.from("pawn_items").select("*").eq("status", "active").order("deadline"),
-      context.supabase.from("expenses").select("*").order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("done", false),
+      context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).order("deadline"),
+      context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
+      context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false),
     ]);
     return {
       priorities: priorities.data ?? [],
@@ -326,14 +327,14 @@ export const getDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const [priorities, pawn, expenses, tasks, changedP, changedE, changedPw, changedT] = await Promise.all([
-      context.supabase.from("priorities").select("*").order("position"),
-      context.supabase.from("pawn_items").select("*").order("deadline", { nullsFirst: false }),
-      context.supabase.from("expenses").select("*").order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").order("created_at", { ascending: false }),
-      context.supabase.from("priorities").select("id,title,updated_at,done").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("expenses").select("id,name,updated_at,paid").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("pawn_items").select("id,item,updated_at,status").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("tasks").select("id,title,area,updated_at,done").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("priorities").select("*").eq("is_private", false).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", false).order("deadline", { nullsFirst: false }),
+      context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
+      context.supabase.from("tasks").select("*").eq("is_private", false).order("created_at", { ascending: false }),
+      context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("expenses").select("id,name,updated_at,paid").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
     ]);
     return {
       priorities: priorities.data ?? [],
@@ -528,6 +529,7 @@ export const listGrocery = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("grocery_items")
       .select("*")
+      .eq("is_private", false)
       .order("checked", { ascending: true })
       .order("position", { ascending: true })
       .order("created_at", { ascending: true });
