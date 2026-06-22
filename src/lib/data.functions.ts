@@ -414,6 +414,7 @@ export const listByRange = createServerFn({ method: "GET" })
         ? context.supabase
             .from("priorities")
             .select("*")
+            .eq("is_private", false)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -424,6 +425,7 @@ export const listByRange = createServerFn({ method: "GET" })
         ? context.supabase
             .from("expenses")
             .select("*")
+            .eq("is_private", false)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -434,6 +436,7 @@ export const listByRange = createServerFn({ method: "GET" })
         ? context.supabase
             .from("pawn_items")
             .select("*")
+            .eq("is_private", false)
             .or(
               includeCompleted
                 ? `and(deadline.gte.${from},deadline.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -444,6 +447,7 @@ export const listByRange = createServerFn({ method: "GET" })
         ? context.supabase
             .from("tasks")
             .select("*")
+            .eq("is_private", false)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -478,6 +482,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .from("priorities")
             .select("*")
             .eq("done", true)
+            .eq("is_private", false)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -487,6 +492,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .from("expenses")
             .select("*")
             .eq("paid", true)
+            .eq("is_private", false)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -496,6 +502,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .from("pawn_items")
             .select("*")
             .neq("status", "active")
+            .eq("is_private", false)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -505,6 +512,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .from("tasks")
             .select("*")
             .eq("done", true)
+            .eq("is_private", false)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
