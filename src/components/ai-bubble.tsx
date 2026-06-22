@@ -88,8 +88,7 @@ export function AiBubble() {
   }, [conversation]);
 
   useEffect(() => {
-    if (muted) conversation.setVolume({ volume: 0 } as any).catch(() => {});
-    else conversation.setVolume({ volume: 1 } as any).catch(() => {});
+    try { void (conversation.setVolume({ volume: muted ? 0 : 1 } as any) as any); } catch {}
   }, [muted, conversation]);
 
   const recent = transcript.slice(-6);
