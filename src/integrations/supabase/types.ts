@@ -102,6 +102,7 @@ export type Database = {
           created_at: string
           due_date: string | null
           id: string
+          is_private: boolean
           name: string
           paid: boolean
           recurrence: string
@@ -114,6 +115,7 @@ export type Database = {
           created_at?: string
           due_date?: string | null
           id?: string
+          is_private?: boolean
           name: string
           paid?: boolean
           recurrence?: string
@@ -126,6 +128,7 @@ export type Database = {
           created_at?: string
           due_date?: string | null
           id?: string
+          is_private?: boolean
           name?: string
           paid?: boolean
           recurrence?: string
@@ -211,6 +214,7 @@ export type Database = {
           created_at: string
           est_price: number | null
           id: string
+          is_private: boolean
           name: string
           note: string | null
           position: number
@@ -227,6 +231,7 @@ export type Database = {
           created_at?: string
           est_price?: number | null
           id?: string
+          is_private?: boolean
           name: string
           note?: string | null
           position?: number
@@ -243,6 +248,7 @@ export type Database = {
           created_at?: string
           est_price?: number | null
           id?: string
+          is_private?: boolean
           name?: string
           note?: string | null
           position?: number
@@ -259,6 +265,7 @@ export type Database = {
           created_at: string
           deadline: string | null
           id: string
+          is_private: boolean
           item: string
           status: string
           updated_at: string
@@ -269,6 +276,7 @@ export type Database = {
           created_at?: string
           deadline?: string | null
           id?: string
+          is_private?: boolean
           item: string
           status?: string
           updated_at?: string
@@ -279,6 +287,7 @@ export type Database = {
           created_at?: string
           deadline?: string | null
           id?: string
+          is_private?: boolean
           item?: string
           status?: string
           updated_at?: string
@@ -292,6 +301,7 @@ export type Database = {
           done: boolean
           due_date: string | null
           id: string
+          is_private: boolean
           note: string | null
           position: number
           recurrence: string
@@ -304,6 +314,7 @@ export type Database = {
           done?: boolean
           due_date?: string | null
           id?: string
+          is_private?: boolean
           note?: string | null
           position?: number
           recurrence?: string
@@ -316,6 +327,7 @@ export type Database = {
           done?: boolean
           due_date?: string | null
           id?: string
+          is_private?: boolean
           note?: string | null
           position?: number
           recurrence?: string
@@ -340,6 +352,7 @@ export type Database = {
           trial_ends_at: string | null
           updated_at: string
           user_id: string
+          vault_pin_hash: string | null
         }
         Insert: {
           cancel_at_period_end?: boolean
@@ -355,6 +368,7 @@ export type Database = {
           trial_ends_at?: string | null
           updated_at?: string
           user_id: string
+          vault_pin_hash?: string | null
         }
         Update: {
           cancel_at_period_end?: boolean
@@ -370,6 +384,7 @@ export type Database = {
           trial_ends_at?: string | null
           updated_at?: string
           user_id?: string
+          vault_pin_hash?: string | null
         }
         Relationships: [
           {
@@ -427,6 +442,7 @@ export type Database = {
           done: boolean
           due_date: string | null
           id: string
+          is_private: boolean
           project: string | null
           recurrence: string
           title: string
@@ -439,6 +455,7 @@ export type Database = {
           done?: boolean
           due_date?: string | null
           id?: string
+          is_private?: boolean
           project?: string | null
           recurrence?: string
           title: string
@@ -451,6 +468,7 @@ export type Database = {
           done?: boolean
           due_date?: string | null
           id?: string
+          is_private?: boolean
           project?: string | null
           recurrence?: string
           title?: string
@@ -491,6 +509,33 @@ export type Database = {
         }
         Update: {
           seeded_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vault_notes: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
