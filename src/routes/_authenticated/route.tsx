@@ -12,6 +12,7 @@ import { ExportMenu } from "@/components/export-menu";
 import { BottomNav } from "@/components/bottom-nav";
 import { ConfirmProvider } from "@/components/confirm-dialog";
 import { TrialBanner } from "@/components/paywall-banner";
+import { AiBubbleSlot } from "@/components/ai-bubble";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -77,6 +78,7 @@ function AuthenticatedLayout() {
             <BottomNav />
           </div>
         </div>
+        <AiBubbleSlot />
         <Toaster richColors position="top-center" />
       </SidebarProvider>
     </ConfirmProvider>
@@ -94,7 +96,7 @@ const SECTION_TITLES: Record<string, string> = {
   "/areas": "Categories",
   "/billing": "Billing",
   "/settings": "Settings",
-  "/assistant": "Assistant",
+  "/vault": "Vault",
 };
 
 function AppHeader() {

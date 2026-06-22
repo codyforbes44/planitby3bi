@@ -1,8 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, Sparkles, LogOut,
+  Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog, CreditCard,
-  Shield,
+  Shield, Lock,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -24,7 +24,7 @@ const sections = [
   { title: "Pawn", url: "/pawn", icon: Coins },
   { title: "Grocery", url: "/grocery", icon: ShoppingBasket },
   { title: "History", url: "/history", icon: Archive },
-  { title: "Assistant", url: "/assistant", icon: Sparkles },
+  { title: "Vault", url: "/vault", icon: Lock },
   { title: "Billing", url: "/billing", icon: CreditCard },
   { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];

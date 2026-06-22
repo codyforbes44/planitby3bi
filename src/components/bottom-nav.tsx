@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, CalendarDays, Star, ShoppingBasket, MoreHorizontal,
-  Receipt, Coins, Archive, Sparkles, Settings as SettingsIcon, FolderCog,
+  Receipt, Coins, Archive, Lock, Settings as SettingsIcon, FolderCog,
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ const moreLinks = [
   { label: "Expenses", to: "/expenses" as const, icon: Receipt },
   { label: "Pawn", to: "/pawn" as const, icon: Coins },
   { label: "History", to: "/history" as const, icon: Archive },
-  { label: "Assistant", to: "/assistant" as const, icon: Sparkles },
+  { label: "Vault", to: "/vault" as const, icon: Lock },
   { label: "Manage categories", to: "/areas" as const, icon: FolderCog },
   { label: "Billing", to: "/billing" as const, icon: SettingsIcon },
   { label: "Settings", to: "/settings" as const, icon: SettingsIcon },
