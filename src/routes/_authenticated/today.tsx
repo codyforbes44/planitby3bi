@@ -6,7 +6,7 @@ import {
 } from "@/lib/data.functions";
 import { differenceInCalendarDays, format, parseISO, formatDistanceToNow } from "date-fns";
 import {
-  Star, Coins, Receipt, ListChecks, ArrowRight, Sparkles, Activity, CalendarClock, Wand2, Check,
+  Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -183,7 +183,7 @@ function Today() {
           )}
         </Card>
 
-        <Card title="Suggestions" icon={<Wand2 className="h-4 w-4" />} href="/assistant">
+        <Card title="Suggestions" icon={<Wand2 className="h-4 w-4" />} href="/today">
           {isLoading ? <CardSkeleton /> : suggestions.length === 0 ? (
             <Empty text="Nothing pressing." />
           ) : (
@@ -275,15 +275,6 @@ function Today() {
           })()}
         </Card>
       </div>
-
-      <Link to="/assistant" className="mt-6 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-4 paper transition hover:bg-primary/10 sm:mt-8 sm:px-5">
-        <Sparkles className="h-5 w-5 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <div className="font-serif text-base sm:text-lg">Ask the assistant</div>
-          <div className="text-xs text-muted-foreground sm:text-sm">Brain-dump, plan the day, or tidy lists.</div>
-        </div>
-        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </Link>
     </div>
   );
 }
