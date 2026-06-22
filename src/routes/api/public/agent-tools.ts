@@ -267,7 +267,7 @@ async function dispatch(
       const id = required(args.id);
       const date = required(args.date);
       const column = kind === "pawn_items" ? "deadline" : "due_date";
-      const { error } = await own(s.from(kind).update({ [column]: date }).eq("id", id));
+      const { error } = await own((s.from(kind) as any).update({ [column]: date }).eq("id", id));
       if (error) throw new Error(error.message);
       return { ok: true };
     }
@@ -283,7 +283,7 @@ async function dispatch(
     case "set_item_private": {
       const kind = required(args.kind) as "priorities" | "tasks" | "expenses" | "pawn_items" | "grocery_items";
       const { error } = await own(
-        s.from(kind).update({ is_private: !!args.is_private }).eq("id", required(args.id)),
+        (s.from(kind) as any).update({ is_private: !!args.is_private }).eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
