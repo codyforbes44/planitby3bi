@@ -366,10 +366,10 @@ export const exportBundle = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const [priorities, expenses, pawn, tasks] = await Promise.all([
-      context.supabase.from("priorities").select("*").order("position"),
-      context.supabase.from("expenses").select("*").order("created_at"),
-      context.supabase.from("pawn_items").select("*").order("deadline"),
-      context.supabase.from("tasks").select("*").order("area").order("created_at"),
+      context.supabase.from("priorities").select("*").eq("is_private", false).order("position"),
+      context.supabase.from("expenses").select("*").eq("is_private", false).order("created_at"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", false).order("deadline"),
+      context.supabase.from("tasks").select("*").eq("is_private", false).order("area").order("created_at"),
     ]);
     return {
       priorities: priorities.data ?? [],
