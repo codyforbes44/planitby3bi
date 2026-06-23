@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminOverview } from "@/lib/admin.functions";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  head: () => appMeta("Admin overview"),
   component: Overview,
 });
 

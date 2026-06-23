@@ -66,3 +66,16 @@ export const PUBLIC_ROUTES: Array<{
   { path: "/legal/acceptable-use", changefreq: "yearly", priority: "0.3" },
   { path: "/legal/dpa", changefreq: "yearly", priority: "0.3" },
 ];
+
+/**
+ * Lightweight head() for private app routes: sets tab title and noindex.
+ * Use for /_authenticated/* pages that should never be crawled.
+ */
+export function appMeta(title: string) {
+  return {
+    meta: [
+      { title: `${title} \u2014 plan.It` },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  };
+}
