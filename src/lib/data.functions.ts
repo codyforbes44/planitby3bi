@@ -297,7 +297,7 @@ export const getTodaySummary = createServerFn({ method: "GET" })
   });
 
 // ---------- Bulk delete ----------
-const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks"]);
+const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks", "calls"]);
 export const bulkDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
