@@ -416,6 +416,7 @@ function EditForm({
   const [aisle, setAisle] = useState(initial.aisle ?? "");
   const [price, setPrice] = useState(initial.est_price != null ? String(initial.est_price) : "");
   const [note, setNote] = useState(initial.note ?? "");
+  const [isPrivate, setIsPrivate] = useState(!!initial.is_private);
   const canSave = name.trim().length > 0;
   return (
     <form
@@ -432,6 +433,7 @@ function EditForm({
           aisle: aisle.trim() || null,
           est_price: priceNum != null && isFinite(priceNum) && priceNum >= 0 ? priceNum : null,
           note: note.trim() || null,
+          is_private: isPrivate,
         });
       }}
       className="space-y-3"
@@ -477,6 +479,11 @@ function EditForm({
         <Input id="g-note" value={note} onChange={(e) => setNote(e.target.value)} className="h-11"
           placeholder="optional" />
       </div>
+      <VaultToggle
+        idSuffix="grocery"
+        value={isPrivate}
+        onChange={setIsPrivate}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
