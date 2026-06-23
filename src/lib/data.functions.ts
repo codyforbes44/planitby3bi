@@ -95,10 +95,11 @@ export const deletePriority = createServerFn({ method: "POST" })
 // ---------- Expenses ----------
 export const listExpenses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("expenses").select("*").eq("is_private", false).order("created_at");
-    if (error) throw new Error(error.message);
-    return data ?? [];
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase.from("expenses").select("*").eq("is_private", !!data.private).order("created_at");
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertExpense = createServerFn({ method: "POST" })
@@ -111,6 +112,7 @@ export const upsertExpense = createServerFn({ method: "POST" })
     due_date: z.string().nullable().optional(),
     paid: z.boolean().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
