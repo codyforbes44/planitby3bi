@@ -381,6 +381,11 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
       </label>
+      <VaultToggle
+        idSuffix="expense"
+        value={d.is_private}
+        onChange={(v) => setD({ ...d, is_private: v })}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
