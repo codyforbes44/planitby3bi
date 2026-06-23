@@ -24,17 +24,22 @@ import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 export const Route = createFileRoute("/_authenticated/pawn")({
   head: () => ({ meta: [{ title: "One Off's — plan.It" }] }),
-  component: Page,
+  component: () => <PawnView />,
 });
 
 type Status = "active" | "redeemed" | "forfeited";
-type Draft = { id?: string; item: string; amount: string; deadline: string; status: Status };
-function emptyDraft(): Draft { return { item: "", amount: "", deadline: "", status: "active" }; }
+type Draft = { id?: string; item: string; amount: string; deadline: string; status: Status; is_private: boolean };
+function emptyDraft(isPrivate = false): Draft { return { item: "", amount: "", deadline: "", status: "active", is_private: isPrivate }; }
 
-function Page() {
+export function PawnView() {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
+  const baseKey = ["pawn", scope] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listPawn);
@@ -42,8 +47,8 @@ function Page() {
   const del = useServerFn(deletePawn);
   const bulk = useServerFn(bulkDelete);
 
-  const { data: items = [], isLoading } = useQuery({ queryKey: ["pawn"], queryFn: () => list({}) });
-  const inv = () => qc.invalidateQueries({ queryKey: ["pawn"] });
+  const { data: items = [], isLoading } = useQuery({ queryKey: baseKey, queryFn: () => list({ data: { private: isVault } }) });
+  const inv = () => qc.invalidateQueries({ queryKey: baseKey });
 
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
   const removeMany = useMutation({
@@ -59,10 +64,16 @@ function Page() {
     mutationFn: async (d: Draft) => {
       await up({ data: {
         id: d.id, item: d.item, amount: Number(d.amount),
-        deadline: d.deadline || null, status: d.status,
+        deadline: d.deadline || null, status: d.status, is_private: d.is_private,
       } });
     },
-    onSuccess: () => { inv(); setEditing(null); },
+    onSuccess: () => {
+      inv();
+      qc.invalidateQueries({ queryKey: ["pawn"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      setEditing(null);
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -107,13 +118,13 @@ function Page() {
       title="One Off's"
       subtitle="Items to redeem before their deadline."
       action={
-        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New one off item">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} size="icon" className="h-10 w-10 md:hidden" aria-label="New one off item">
           <Plus className="h-4 w-4" />
         </Button>
       }
     >
       <div className="mb-3 flex justify-end">
-        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New
         </Button>
       </div>
@@ -152,7 +163,7 @@ function Page() {
           title="Nothing here"
           description="Track one off items so you don't miss a redemption deadline."
           action={
-            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+            <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="gap-2">
               <Plus className="h-4 w-4" />New one off item
             </Button>
           }
@@ -198,6 +209,7 @@ function Page() {
                       <DropdownMenuItem onSelect={() => setEditing({
                         id: p.id, item: p.item, amount: String(p.amount),
                         deadline: p.deadline ?? "", status: (p.status as Status) ?? "active",
+                        is_private: !!p.is_private,
                       })}>
                         <Pencil className="h-4 w-4 mr-2" />Edit
                       </DropdownMenuItem>
@@ -239,7 +251,7 @@ function Page() {
       />
 
       <Button
-        onClick={() => setEditing(emptyDraft())}
+        onClick={() => setEditing(emptyDraft(defaultPrivate))}
         className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
         size="icon"
         aria-label="New pawn item"
