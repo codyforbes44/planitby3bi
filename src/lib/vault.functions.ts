@@ -108,7 +108,8 @@ export const setItemPrivate = createServerFn({ method: "POST" })
 export const getVaultLock = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
       .from("subscriptions")
       .select("vault_pin_hash")
       .eq("user_id", context.userId)
@@ -133,7 +134,8 @@ export const setVaultPin = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const hash = data.pin ? await hashPin(data.pin) : null;
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("subscriptions")
       .update({ vault_pin_hash: hash })
       .eq("user_id", context.userId);
@@ -145,7 +147,8 @@ export const verifyVaultPin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ pin: z.string() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: row } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
       .from("subscriptions")
       .select("vault_pin_hash")
       .eq("user_id", context.userId)
