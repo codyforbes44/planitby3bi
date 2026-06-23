@@ -1,4 +1,4 @@
-import { memo, useRef, type ReactNode } from "react";
+import { Fragment, memo, useRef, type ReactNode } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
 type Item = { id: string };
@@ -44,7 +44,9 @@ function VirtualListImpl<T extends Item>({
   if (!virtualize) {
     return (
       <div ref={ref} role="list" aria-label={ariaLabel} className={className}>
-        {items.map((it, i) => renderItem(it, i))}
+        {items.map((it, i) => (
+          <Fragment key={it.id}>{renderItem(it, i)}</Fragment>
+        ))}
       </div>
     );
   }
