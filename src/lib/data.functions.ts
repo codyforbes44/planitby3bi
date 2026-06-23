@@ -10,14 +10,14 @@ export const listPriorities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    const { data, error } = await context.supabase
+    const res = await context.supabase
       .from("priorities")
       .select("*")
       .eq("is_private", !!data.private)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const createPriority = createServerFn({ method: "POST" })
