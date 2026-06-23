@@ -330,10 +330,10 @@ export const getTodaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const [priorities, pawn, expenses, tasks] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).order("position"),
-      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).order("deadline"),
+      context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).is("deleted_at", null).order("deadline"),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false),
+      context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null),
     ]);
     return {
       priorities: priorities.data ?? [],
@@ -349,7 +349,11 @@ export const bulkDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from(data.kind).delete().in("id", data.ids);
+    // Soft-delete kinds that have a deleted_at column; hard-delete the rest.
+    const softKinds = new Set(["priorities", "tasks", "pawn_items"]);
+    const { error } = softKinds.has(data.kind)
+      ? await context.supabase.from(data.kind).update({ deleted_at: new Date().toISOString() }).in("id", data.ids)
+      : await context.supabase.from(data.kind).delete().in("id", data.ids);
     if (error) throw new Error(error.message);
     return { ok: true, count: data.ids.length };
   });
@@ -374,14 +378,14 @@ export const getDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const [priorities, pawn, expenses, tasks, changedP, changedE, changedPw, changedT] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("is_private", false).order("position"),
-      context.supabase.from("pawn_items").select("*").eq("is_private", false).order("deadline", { nullsFirst: false }),
+      context.supabase.from("priorities").select("*").eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", false).is("deleted_at", null).order("deadline", { nullsFirst: false }),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("is_private", false).order("created_at", { ascending: false }),
-      context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("*").eq("is_private", false).is("deleted_at", null).order("created_at", { ascending: false }),
+      context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
       context.supabase.from("expenses").select("id,name,updated_at,paid").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
     ]);
     return {
       priorities: priorities.data ?? [],
