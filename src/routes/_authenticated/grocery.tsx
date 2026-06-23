@@ -6,7 +6,7 @@ export const Route = createFileRoute("/_authenticated/grocery")({
   head: () => ({
     meta: [
       { title: "Grocery — plan.It" },
-      { name: "description", content: "Smart grocery list grouped by store sections." },
+      { name: "description", content: "Smart Grocery list grouped by store sections." },
     ],
   }),
   errorComponent: ({ error }) => (
