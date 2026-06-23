@@ -95,9 +95,16 @@ export const deletePriority = createServerFn({ method: "POST" })
 // ---------- Expenses ----------
 export const listExpenses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({
+    private: z.boolean().optional(),
+    view: z.enum(["active", "archived", "all"]).optional(),
+  }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    const res = await context.supabase.from("expenses").select("*").eq("is_private", !!data.private).order("created_at");
+    let q = context.supabase.from("expenses").select("*").eq("is_private", !!data.private);
+    const view = data.view ?? "active";
+    if (view === "active") q = q.is("archived_at", null);
+    else if (view === "archived") q = q.not("archived_at", "is", null);
+    const res = await q.order("created_at");
     if (res.error) throw new Error(res.error.message);
     return res.data ?? [];
   });
@@ -130,12 +137,15 @@ export const togglePaid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), paid: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("expenses").update({ paid: data.paid }).eq("id", data.id);
-    if (error) throw new Error(error.message);
-    // Recurrence rollover when marked paid
+    // Recurrence rollover when marked paid: archive the paid row and queue next interval.
     if (data.paid) {
       const { data: row } = await context.supabase.from("expenses").select("*").eq("id", data.id).maybeSingle();
-      if (row && row.recurrence && row.recurrence !== "none") {
+      const isRecurring = !!row && row.recurrence && row.recurrence !== "none";
+      const patch: Record<string, unknown> = { paid: true };
+      if (isRecurring) patch.archived_at = new Date().toISOString();
+      const { error } = await context.supabase.from("expenses").update(patch).eq("id", data.id);
+      if (error) throw new Error(error.message);
+      if (isRecurring && row) {
         const next = advance(row.due_date, row.recurrence as Recurrence);
         await context.supabase.from("expenses").insert({
           user_id: context.userId,
@@ -145,9 +155,17 @@ export const togglePaid = createServerFn({ method: "POST" })
           recurrence: row.recurrence,
           due_date: next,
           paid: false,
+          is_private: row.is_private,
         });
       }
+      return { ok: true };
     }
+    // Unpaying: clear paid and un-archive in case it was a recurring archive.
+    const { error } = await context.supabase
+      .from("expenses")
+      .update({ paid: false, archived_at: null })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
