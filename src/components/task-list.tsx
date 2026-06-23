@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTasks, upsertTask, toggleTask, deleteTask, bulkDelete } from "@/lib/data.functions";
+import { listTasks, upsertTask, toggleTask, deleteTask, bulkDelete, restoreItem } from "@/lib/data.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Trash2, Plus, Pencil, ListChecks, Circle, Check } from "lucide-react";
@@ -37,6 +37,7 @@ export function TaskList({ area }: { area: Area }) {
   const toggle = useServerFn(toggleTask);
   const del = useServerFn(deleteTask);
   const bulk = useServerFn(bulkDelete);
+  const restore = useServerFn(restoreItem);
   const key = ["tasks", area, scope] as const;
 
   const { data: tasks = [], isLoading } = useQuery({
@@ -53,7 +54,23 @@ export function TaskList({ area }: { area: Area }) {
     },
     onSuccess: invalidate,
   });
-  const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: invalidate });
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { id } }),
+    onSuccess: (_r, id) => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["trash"] });
+      toast("Task moved to Trash", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            await restore({ data: { kind: "tasks", id } });
+            invalidate();
+            qc.invalidateQueries({ queryKey: ["trash"] });
+          },
+        },
+      });
+    },
+  });
   const removeMany = useMutation({
     mutationFn: (ids: string[]) => bulk({ data: { kind: "tasks", ids } }),
     onSuccess: () => { invalidate(); setSelected(new Set()); setSelectMode(false); },
