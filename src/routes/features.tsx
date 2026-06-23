@@ -8,7 +8,7 @@ export const Route = createFileRoute("/features")({
   head: () => ({
     meta: [
       { title: "Features — plan.It" },
-      { name: "description", content: "A full tour of plan.It: today, calendar, grocery, priorities, expenses, one off's tracker, AI assistant, and reminders." },
+      { name: "description", content: "A full tour of plan.It: today, calendar, grocery, priorities, expenses, One Off's Tracker, AI Assistant, and reminders." },
       { property: "og:title", content: "Features — plan.It" },
       { property: "og:description", content: "A full tour of plan.It." },
       { property: "og:type", content: "website" },
