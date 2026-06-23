@@ -92,11 +92,24 @@ const SECTION_TITLES: Record<string, string> = {
   "/billing": "Billing",
   "/settings": "Settings",
   "/vault": "Vault",
+  "/calls": "Calls",
+  "/todo": "To-do",
+  "/house": "House",
+  "/business": "Business",
 };
 
 function AppHeader() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const title = SECTION_TITLES[pathname] ?? "";
+  let title = SECTION_TITLES[pathname] ?? "";
+  if (!title) {
+    const areaMatch = pathname.match(/^\/area\/([^/]+)/);
+    if (areaMatch) {
+      const slug = decodeURIComponent(areaMatch[1]);
+      title = slug.charAt(0).toUpperCase() + slug.slice(1);
+    } else if (pathname.startsWith("/admin")) {
+      title = "Admin";
+    }
+  }
   return (
     <header
       className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border/60 bg-background/85 px-3 backdrop-blur"
