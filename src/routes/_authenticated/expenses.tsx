@@ -26,6 +26,8 @@ import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
 import { inRange } from "@/lib/date-range";
 import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
+import { Switch } from "@/components/ui/switch";
+import { format, parseISO } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses — plan.It" }] }),
