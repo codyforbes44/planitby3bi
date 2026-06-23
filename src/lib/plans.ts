@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     ],
     notIncluded: [
       "Grocery list",
-      "AI assistant",
+      "AI Assistant",
       "Reminders & exports",
       "Unlimited calendar history",
     ],
