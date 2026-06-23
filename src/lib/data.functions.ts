@@ -8,11 +8,12 @@ const RecurrenceSchema = z.enum(["none", "daily", "weekly", "monthly", "yearly"]
 // ---------- Priorities ----------
 export const listPriorities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
     const { data, error } = await context.supabase
       .from("priorities")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
     if (error) throw new Error(error.message);
