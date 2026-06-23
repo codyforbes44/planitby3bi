@@ -41,6 +41,51 @@ export type Database = {
         }
         Relationships: []
       }
+      calls: {
+        Row: {
+          contact_name: string
+          created_at: string
+          disposition: string | null
+          follow_up_at: string | null
+          id: string
+          is_private: boolean
+          phone: string | null
+          purpose: string | null
+          scheduled_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          contact_name: string
+          created_at?: string
+          disposition?: string | null
+          follow_up_at?: string | null
+          id?: string
+          is_private?: boolean
+          phone?: string | null
+          purpose?: string | null
+          scheduled_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          contact_name?: string
+          created_at?: string
+          disposition?: string | null
+          follow_up_at?: string | null
+          id?: string
+          is_private?: boolean
+          phone?: string | null
+          purpose?: string | null
+          scheduled_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: Json
