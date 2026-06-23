@@ -34,6 +34,7 @@ import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedGroceryRouteImport } from './routes/_authenticated/grocery'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
+import { Route as AuthenticatedCallsRouteImport } from './routes/_authenticated/calls'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedBusinessRouteImport } from './routes/_authenticated/business'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
@@ -173,6 +174,11 @@ const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
   path: '/expenses',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCallsRoute = AuthenticatedCallsRouteImport.update({
+  id: '/calls',
+  path: '/calls',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/billing': typeof AuthenticatedBillingRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/calls': typeof AuthenticatedCallsRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/billing': typeof AuthenticatedBillingRoute
   '/business': typeof AuthenticatedBusinessRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/calls': typeof AuthenticatedCallsRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/business': typeof AuthenticatedBusinessRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
+  '/_authenticated/calls': typeof AuthenticatedCallsRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/grocery': typeof AuthenticatedGroceryRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/business'
     | '/calendar'
+    | '/calls'
     | '/expenses'
     | '/grocery'
     | '/history'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/business'
     | '/calendar'
+    | '/calls'
     | '/expenses'
     | '/grocery'
     | '/history'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/_authenticated/billing'
     | '/_authenticated/business'
     | '/_authenticated/calendar'
+    | '/_authenticated/calls'
     | '/_authenticated/expenses'
     | '/_authenticated/grocery'
     | '/_authenticated/history'
@@ -688,6 +700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/calls': {
+      id: '/_authenticated/calls'
+      path: '/calls'
+      fullPath: '/calls'
+      preLoaderRoute: typeof AuthenticatedCallsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/calendar': {
       id: '/_authenticated/calendar'
       path: '/calendar'
@@ -816,6 +835,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedBusinessRoute: typeof AuthenticatedBusinessRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
+  AuthenticatedCallsRoute: typeof AuthenticatedCallsRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedGroceryRoute: typeof AuthenticatedGroceryRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
@@ -836,6 +856,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedBusinessRoute: AuthenticatedBusinessRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
+  AuthenticatedCallsRoute: AuthenticatedCallsRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedGroceryRoute: AuthenticatedGroceryRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,

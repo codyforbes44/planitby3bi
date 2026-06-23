@@ -297,7 +297,7 @@ export const getTodaySummary = createServerFn({ method: "GET" })
   });
 
 // ---------- Bulk delete ----------
-const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks"]);
+const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks", "calls"]);
 export const bulkDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
@@ -770,5 +770,56 @@ export const reorderAreas = createServerFn({ method: "POST" })
         context.supabase.from("task_areas").update({ position: idx }).eq("id", id)
       )
     );
+    return { ok: true };
+  });
+
+// ---------- Calls ----------
+const CallStatus = z.enum([
+  "pending", "completed", "missed", "voicemail", "no_answer", "follow_up", "cancelled",
+]);
+
+export const listCalls = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("calls")
+      .select("*")
+      .eq("is_private", false)
+      .order("scheduled_at", { ascending: true, nullsFirst: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const upsertCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid().optional(),
+    contact_name: z.string().min(1),
+    phone: z.string().nullable().optional(),
+    purpose: z.string().nullable().optional(),
+    scheduled_at: z.string().nullable().optional(),
+    status: CallStatus.optional(),
+    disposition: z.string().nullable().optional(),
+    follow_up_at: z.string().nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.id) {
+      const { id, ...patch } = data;
+      const { error } = await context.supabase.from("calls").update(patch).eq("id", id);
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    const { error } = await context.supabase
+      .from("calls").insert({ ...data, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("calls").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
