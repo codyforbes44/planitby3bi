@@ -51,6 +51,10 @@ const KIND_META: Record<SearchHit["kind"], { label: string; icon: React.Componen
   note: { label: "Vault", icon: FileText },
 };
 
+export function openCommandPalette() {
+  window.dispatchEvent(new CustomEvent("planit:open-command-palette"));
+}
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -64,8 +68,13 @@ export function CommandPalette() {
         setOpen((v) => !v);
       }
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("planit:open-command-palette", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("planit:open-command-palette", onOpen);
+    };
   }, []);
 
   useEffect(() => {
