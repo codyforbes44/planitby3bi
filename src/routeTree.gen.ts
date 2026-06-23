@@ -27,6 +27,7 @@ import { Route as LegalDpaRouteImport } from './routes/legal.dpa'
 import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
 import { Route as LegalAcceptableUseRouteImport } from './routes/legal.acceptable-use'
 import { Route as AuthenticatedVaultRouteImport } from './routes/_authenticated/vault'
+import { Route as AuthenticatedTrashRouteImport } from './routes/_authenticated/trash'
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
 import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/today'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -139,6 +140,11 @@ const LegalAcceptableUseRoute = LegalAcceptableUseRouteImport.update({
 const AuthenticatedVaultRoute = AuthenticatedVaultRouteImport.update({
   id: '/vault',
   path: '/vault',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTrashRoute = AuthenticatedTrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedTodoRoute = AuthenticatedTodoRouteImport.update({
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/today': typeof AuthenticatedTodayRoute
   '/todo': typeof AuthenticatedTodoRoute
+  '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -334,6 +341,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/today': typeof AuthenticatedTodayRoute
   '/todo': typeof AuthenticatedTodoRoute
+  '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -379,6 +387,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/today': typeof AuthenticatedTodayRoute
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
+  '/_authenticated/trash': typeof AuthenticatedTrashRoute
   '/_authenticated/vault': typeof AuthenticatedVaultRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -424,6 +433,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/today'
     | '/todo'
+    | '/trash'
     | '/vault'
     | '/legal/acceptable-use'
     | '/legal/cookies'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/today'
     | '/todo'
+    | '/trash'
     | '/vault'
     | '/legal/acceptable-use'
     | '/legal/cookies'
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/today'
     | '/_authenticated/todo'
+    | '/_authenticated/trash'
     | '/_authenticated/vault'
     | '/legal/acceptable-use'
     | '/legal/cookies'
@@ -675,6 +687,13 @@ declare module '@tanstack/react-router' {
       path: '/vault'
       fullPath: '/vault'
       preLoaderRoute: typeof AuthenticatedVaultRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/trash': {
+      id: '/_authenticated/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof AuthenticatedTrashRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/todo': {
@@ -885,6 +904,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
   AuthenticatedTodoRoute: typeof AuthenticatedTodoRoute
+  AuthenticatedTrashRoute: typeof AuthenticatedTrashRoute
   AuthenticatedVaultRoute: typeof AuthenticatedVaultRoute
   AuthenticatedAreaSlugRoute: typeof AuthenticatedAreaSlugRoute
   AuthenticatedInviteTokenRoute: typeof AuthenticatedInviteTokenRoute
@@ -906,6 +926,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTodayRoute: AuthenticatedTodayRoute,
   AuthenticatedTodoRoute: AuthenticatedTodoRoute,
+  AuthenticatedTrashRoute: AuthenticatedTrashRoute,
   AuthenticatedVaultRoute: AuthenticatedVaultRoute,
   AuthenticatedAreaSlugRoute: AuthenticatedAreaSlugRoute,
   AuthenticatedInviteTokenRoute: AuthenticatedInviteTokenRoute,

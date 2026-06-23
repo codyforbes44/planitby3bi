@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listPriorities, createPriority, updatePriority, deletePriority,
-  bulkDelete, reorderPriorities,
+  bulkDelete, reorderPriorities, restoreItem,
 } from "@/lib/data.functions";
 import { PageShell } from "@/components/page-shell";
 import { Input } from "@/components/ui/input";
@@ -71,6 +71,7 @@ export function PrioritiesView() {
   const del = useServerFn(deletePriority);
   const bulk = useServerFn(bulkDelete);
   const reorder = useServerFn(reorderPriorities);
+  const restore = useServerFn(restoreItem);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: baseKey, queryFn: () => list({ data: { private: isVault } }),
@@ -86,7 +87,23 @@ export function PrioritiesView() {
     },
     onSuccess: inv,
   });
-  const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { id } }),
+    onSuccess: (_r, id) => {
+      inv();
+      qc.invalidateQueries({ queryKey: ["trash"] });
+      toast("Priority moved to Trash", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            await restore({ data: { kind: "priorities", id } });
+            inv();
+            qc.invalidateQueries({ queryKey: ["trash"] });
+          },
+        },
+      });
+    },
+  });
   const removeMany = useMutation({
     mutationFn: (ids: string[]) => bulk({ data: { kind: "priorities", ids } }),
     onSuccess: () => { inv(); setSelected(new Set()); setSelectMode(false); },

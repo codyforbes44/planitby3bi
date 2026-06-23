@@ -312,6 +312,7 @@ export type Database = {
           amount: number
           created_at: string
           deadline: string | null
+          deleted_at: string | null
           id: string
           is_private: boolean
           item: string
@@ -323,6 +324,7 @@ export type Database = {
           amount?: number
           created_at?: string
           deadline?: string | null
+          deleted_at?: string | null
           id?: string
           is_private?: boolean
           item: string
@@ -334,6 +336,7 @@ export type Database = {
           amount?: number
           created_at?: string
           deadline?: string | null
+          deleted_at?: string | null
           id?: string
           is_private?: boolean
           item?: string
@@ -346,6 +349,7 @@ export type Database = {
       priorities: {
         Row: {
           created_at: string
+          deleted_at: string | null
           done: boolean
           due_date: string | null
           id: string
@@ -359,6 +363,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           done?: boolean
           due_date?: string | null
           id?: string
@@ -372,6 +377,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           done?: boolean
           due_date?: string | null
           id?: string
@@ -487,6 +493,7 @@ export type Database = {
         Row: {
           area: string
           created_at: string
+          deleted_at: string | null
           done: boolean
           due_date: string | null
           id: string
@@ -500,6 +507,7 @@ export type Database = {
         Insert: {
           area: string
           created_at?: string
+          deleted_at?: string | null
           done?: boolean
           due_date?: string | null
           id?: string
@@ -513,6 +521,7 @@ export type Database = {
         Update: {
           area?: string
           created_at?: string
+          deleted_at?: string | null
           done?: boolean
           due_date?: string | null
           id?: string
@@ -565,6 +574,7 @@ export type Database = {
         Row: {
           body: string
           created_at: string
+          deleted_at: string | null
           id: string
           title: string
           updated_at: string
@@ -573,6 +583,7 @@ export type Database = {
         Insert: {
           body?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           title?: string
           updated_at?: string
@@ -581,6 +592,7 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           title?: string
           updated_at?: string

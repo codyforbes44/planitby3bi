@@ -14,6 +14,7 @@ export const listPriorities = createServerFn({ method: "GET" })
       .from("priorities")
       .select("*")
       .eq("is_private", !!data.private)
+      .is("deleted_at", null)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
     if (res.error) throw new Error(res.error.message);
@@ -87,7 +88,10 @@ export const deletePriority = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("priorities").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("priorities")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -184,7 +188,11 @@ export const listPawn = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const res = await context.supabase
-      .from("pawn_items").select("*").eq("is_private", !!data.private).order("deadline", { ascending: true, nullsFirst: false });
+      .from("pawn_items")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("deadline", { ascending: true, nullsFirst: false });
     if (res.error) throw new Error(res.error.message);
     return res.data ?? [];
   });
@@ -215,7 +223,10 @@ export const deletePawn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("pawn_items").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("pawn_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -232,7 +243,13 @@ export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ area: Area.optional(), private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    let q = context.supabase.from("tasks").select("*").eq("is_private", !!data.private).order("done").order("created_at");
+    let q = context.supabase
+      .from("tasks")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("done")
+      .order("created_at");
     if (data.area) q = q.eq("area", data.area);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -291,7 +308,10 @@ export const deleteTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("tasks").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("tasks")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -310,10 +330,10 @@ export const getTodaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const [priorities, pawn, expenses, tasks] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).order("position"),
-      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).order("deadline"),
+      context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).is("deleted_at", null).order("deadline"),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false),
+      context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null),
     ]);
     return {
       priorities: priorities.data ?? [],
@@ -329,7 +349,15 @@ export const bulkDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from(data.kind).delete().in("id", data.ids);
+    // Soft-delete kinds that have a deleted_at column; hard-delete the rest.
+    const softKinds = new Set(["priorities", "tasks", "pawn_items"]);
+    const table = context.supabase.from(data.kind) as unknown as {
+      update: (p: Record<string, unknown>) => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
+      delete: () => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
+    };
+    const { error } = softKinds.has(data.kind)
+      ? await table.update({ deleted_at: new Date().toISOString() }).in("id", data.ids)
+      : await table.delete().in("id", data.ids);
     if (error) throw new Error(error.message);
     return { ok: true, count: data.ids.length };
   });
@@ -354,14 +382,14 @@ export const getDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const [priorities, pawn, expenses, tasks, changedP, changedE, changedPw, changedT] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("is_private", false).order("position"),
-      context.supabase.from("pawn_items").select("*").eq("is_private", false).order("deadline", { nullsFirst: false }),
+      context.supabase.from("priorities").select("*").eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", false).is("deleted_at", null).order("deadline", { nullsFirst: false }),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("is_private", false).order("created_at", { ascending: false }),
-      context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("*").eq("is_private", false).is("deleted_at", null).order("created_at", { ascending: false }),
+      context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
       context.supabase.from("expenses").select("id,name,updated_at,paid").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
-      context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
     ]);
     return {
       priorities: priorities.data ?? [],
@@ -452,6 +480,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("priorities")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -474,6 +503,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("pawn_items")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(deadline.gte.${from},deadline.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -485,6 +515,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("tasks")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -520,6 +551,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .eq("done", true)
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -540,6 +572,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .neq("status", "active")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -550,6 +583,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .eq("done", true)
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -855,4 +889,76 @@ export const deleteCall = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("calls").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+// ---------- Trash (soft-deleted items) ----------
+const TrashKind = z.enum(["priorities", "tasks", "pawn_items", "vault_notes"]);
+export type TrashKind = z.infer<typeof TrashKind>;
+
+export interface TrashRow {
+  kind: TrashKind;
+  id: string;
+  label: string;
+  deleted_at: string;
+}
+
+export const listTrash = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [p, t, pw, v] = await Promise.all([
+      context.supabase.from("priorities").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("tasks").select("id, title, area, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("pawn_items").select("id, item, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("vault_notes").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+    ]);
+    const rows: TrashRow[] = [];
+    for (const r of p.data ?? []) rows.push({ kind: "priorities", id: r.id, label: r.title, deleted_at: r.deleted_at as string });
+    for (const r of t.data ?? []) rows.push({ kind: "tasks", id: r.id, label: `${r.title}${r.area ? ` · ${r.area}` : ""}`, deleted_at: r.deleted_at as string });
+    for (const r of pw.data ?? []) rows.push({ kind: "pawn_items", id: r.id, label: r.item, deleted_at: r.deleted_at as string });
+    for (const r of v.data ?? []) rows.push({ kind: "vault_notes", id: r.id, label: r.title || "Untitled note", deleted_at: r.deleted_at as string });
+    return rows.sort((a, b) => (b.deleted_at ?? "").localeCompare(a.deleted_at ?? ""));
+  });
+
+function trashTable(supabase: any, kind: TrashKind) {
+  return supabase.from(kind) as {
+    update: (p: Record<string, unknown>) => { eq: (col: string, val: string) => Promise<{ error: { message: string } | null }> } & { not: (col: string, op: string, val: null) => Promise<{ error: { message: string } | null }> };
+    delete: () => { eq: (col: string, val: string) => Promise<{ error: { message: string } | null }> } & { not: (col: string, op: string, val: null) => Promise<{ error: { message: string } | null }> };
+  };
+}
+
+export const restoreItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: TrashKind, id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await trashTable(context.supabase, data.kind)
+      .update({ deleted_at: null })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const purgeItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: TrashKind, id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await trashTable(context.supabase, data.kind)
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const emptyTrash = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const kinds: TrashKind[] = ["priorities", "tasks", "pawn_items", "vault_notes"];
+    let total = 0;
+    for (const k of kinds) {
+      const { error, count } = await (context.supabase.from(k) as any)
+        .delete({ count: "exact" })
+        .not("deleted_at", "is", null);
+      if (error) throw new Error(error.message);
+      total += count ?? 0;
+    }
+    return { ok: true, count: total };
   });
