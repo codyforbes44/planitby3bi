@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     ],
     notIncluded: [
       "Grocery list",
-      "AI assistant",
+      "AI Assistant",
       "Reminders & exports",
       "Unlimited calendar history",
     ],
@@ -49,8 +49,8 @@ export const PLANS: Plan[] = [
     features: [
       "Unlimited tasks & categories",
       "Full calendar + unlimited history",
-      "Smart grocery list with price tracking",
-      "AI assistant & brain-dump",
+      "Smart Grocery list with price tracking",
+      "AI Assistant & brain-dump",
       "Reminders, recurring items, exports",
       "Priority support",
     ],
@@ -123,9 +123,9 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
   {
     title: "Premium features",
     rows: [
-      { label: "Smart grocery list", values: { free: false, pro: true, family: true } },
+      { label: "Smart Grocery list", values: { free: false, pro: true, family: true } },
       { label: "Price tracking", values: { free: false, pro: true, family: true } },
-      { label: "AI assistant & brain-dump", values: { free: false, pro: true, family: true } },
+      { label: "AI Assistant & brain-dump", values: { free: false, pro: true, family: true } },
       { label: "Reminders & recurring items", values: { free: false, pro: true, family: true } },
       { label: "CSV & calendar exports", values: { free: false, pro: true, family: true } },
     ],

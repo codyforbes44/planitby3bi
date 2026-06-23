@@ -70,7 +70,7 @@ function Terms() {
         to you. You can export or delete Your Content at any time from inside the app.
       </p>
 
-      <h2>7. AI assistant</h2>
+      <h2>7. AI Assistant</h2>
       <p>
         Some features (for example, brain-dump and the assistant) send your prompts and selected
         content to a third-party AI provider to generate suggestions. Output may be inaccurate; do

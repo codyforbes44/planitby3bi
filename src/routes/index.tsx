@@ -33,11 +33,11 @@ export const Route = createFileRoute("/")({
 const features = [
   { icon: ListChecks, title: "Today", body: "One calm screen with the few things that move the day." },
   { icon: CalendarDays, title: "Calendar", body: "Tasks, bills, and deadlines on a single timeline you can search." },
-  { icon: ShoppingBasket, title: "Smart grocery", body: "Quick add with quantity, aisle, and running price total." },
+  { icon: ShoppingBasket, title: "Smart Grocery", body: "Quick add with quantity, aisle, and running price total." },
   { icon: Star, title: "Priorities", body: "Rank what matters. Re-rank with a drag. Never lose the thread." },
   { icon: Receipt, title: "Expenses", body: "Bills, due dates, paid history. Plain and honest." },
-  { icon: Coins, title: "One Off's tracker", body: "Track redeem deadlines so you never lose a thing." },
-  { icon: Sparkles, title: "AI assistant", body: "Brain-dump and let it sort tasks into the right list." },
+  { icon: Coins, title: "One Off's Tracker", body: "Track redeem deadlines so you never lose a thing." },
+  { icon: Sparkles, title: "AI Assistant", body: "Brain-dump and let it sort tasks into the right list." },
   { icon: Check, title: "Reminders", body: "Notify you the moment something needs doing." },
 ];
 
