@@ -301,6 +301,19 @@ function Today() {
         </Card>
 
         <Card title="Rolling forward overnight" icon={<RefreshCw className="h-4 w-4" />} href="/calendar">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="text-[10px] uppercase tracking-widest text-muted-foreground shrink-0">Timezone</span>
+            <Select value={tz} onValueChange={setTz}>
+              <SelectTrigger className="h-7 text-xs">
+                <SelectValue placeholder="Timezone" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {tzOptions.map((z) => (
+                  <SelectItem key={z} value={z} className="text-xs">{z}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {(() => {
             const items: { id: string; section: string; title: string; from: string; to: string; cadence: string }[] = [];
             for (const r of roll?.priorities ?? []) items.push({ id: `rp-${r.id}`, section: "Priority", title: r.title, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
@@ -308,10 +321,20 @@ function Today() {
             for (const r of roll?.expenses ?? []) items.push({ id: `re-${r.id}`, section: "Expense", title: `${r.name} · ${fmt(Number(r.amount))}`, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
             if (!roll) return <CardSkeleton />;
             if (items.length === 0) return <Empty text="Nothing to roll forward." />;
+            const localCron = (() => {
+              try {
+                // 00:10 UTC today, rendered in the chosen tz.
+                const d = new Date();
+                d.setUTCHours(0, 10, 0, 0);
+                return new Intl.DateTimeFormat(undefined, {
+                  timeZone: tz, hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+                }).format(d);
+              } catch { return "00:10 UTC"; }
+            })();
             return (
               <>
                 <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                  {items.length} item{items.length === 1 ? "" : "s"} · advances at 00:10 UTC
+                  {items.length} item{items.length === 1 ? "" : "s"} · advances at {localCron}
                 </div>
                 <ul className="space-y-1.5 text-sm">
                   {items.slice(0, 6).map((it) => (
