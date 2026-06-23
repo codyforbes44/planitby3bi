@@ -1,8 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listAdminAudit } from "@/lib/admin.functions";
+import { listAdminAudit, type AdminAuditRow } from "@/lib/admin.functions";
 import { format } from "date-fns";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
+} from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/_authenticated/admin/audit")({
   component: AuditPage,
@@ -14,34 +21,109 @@ function AuditPage() {
     queryKey: ["admin-audit"], queryFn: () => list({}),
   });
 
+  const [actionFilter, setActionFilter] = useState<string>("all");
+  const [actorSearch, setActorSearch] = useState("");
+  const [selected, setSelected] = useState<AdminAuditRow | null>(null);
+
+  const actions = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.action))).sort(),
+    [rows],
+  );
+
+  const filtered = useMemo(() => {
+    const q = actorSearch.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (actionFilter !== "all" && r.action !== actionFilter) return false;
+      if (q) {
+        const hay = `${r.actor_email ?? ""} ${r.target_email ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, actionFilter, actorSearch]);
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={actorSearch}
+          onChange={(e) => setActorSearch(e.target.value)}
+          placeholder="Filter by email…"
+          className="max-w-sm"
+        />
+        <select
+          value={actionFilter}
+          onChange={(e) => setActionFilter(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+        >
+          <option value="all">All actions</option>
+          {actions.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        <span className="ml-auto text-xs text-muted-foreground">{filtered.length} of {rows.length}</span>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">When</th>
             <th className="px-3 py-2 text-left">Actor</th>
             <th className="px-3 py-2 text-left">Action</th>
             <th className="px-3 py-2 text-left">Target</th>
-            <th className="px-3 py-2 text-left">Details</th>
+            <th className="px-3 py-2 text-right">Details</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {isLoading ? (
             <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Loading…</td></tr>
-          ) : rows.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">No admin actions yet.</td></tr>
-          ) : rows.map((r) => (
-            <tr key={r.id}>
+          ) : filtered.map((r) => (
+            <tr key={r.id} className="hover:bg-muted/30">
               <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{format(new Date(r.created_at), "MMM d, h:mm a")}</td>
               <td className="px-3 py-2">{r.actor_email ?? r.actor.slice(0, 8)}</td>
-              <td className="px-3 py-2 font-mono text-xs">{r.action}</td>
+              <td className="px-3 py-2"><Badge variant="outline" className="font-mono text-[10px]">{r.action}</Badge></td>
               <td className="px-3 py-2">{r.target_email ?? r.target_user?.slice(0, 8) ?? "—"}</td>
-              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{JSON.stringify(r.details)}</td>
+              <td className="px-3 py-2 text-right">
+                <Button size="sm" variant="ghost" onClick={() => setSelected(r)}>View</Button>
+              </td>
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
+
+      <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <SheetContent className="w-full sm:max-w-lg">
+          {selected && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="font-mono text-base">{selected.action}</SheetTitle>
+                <SheetDescription>
+                  {format(new Date(selected.created_at), "MMM d, yyyy 'at' h:mm a")}
+                </SheetDescription>
+              </SheetHeader>
+              <dl className="mt-4 space-y-3 text-sm">
+                <div>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Actor</dt>
+                  <dd>{selected.actor_email ?? selected.actor}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Target</dt>
+                  <dd>{selected.target_email ?? selected.target_user ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Details</dt>
+                  <dd>
+                    <pre className="mt-1 max-h-96 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs">
+{JSON.stringify(selected.details, null, 2)}
+                    </pre>
+                  </dd>
+                </div>
+              </dl>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
