@@ -10,12 +10,12 @@ export const Route = createFileRoute("/about")({
       { property: "og:description", content: "plan.It is built to feel like a quiet shelf in a noisy life." },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/about" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/about" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/about" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/about" },
     ],
   }),
   component: About,

@@ -11,12 +11,12 @@ export const Route = createFileRoute("/legal/refund")({
       { property: "og:description", content: "When and how refunds work at plan.It." },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/legal/refund" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/legal/refund" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/legal/refund" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/legal/refund" },
     ],
   }),
   component: Refund,

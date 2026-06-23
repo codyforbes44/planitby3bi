@@ -19,12 +19,12 @@ export const Route = createFileRoute("/contact")({
       { property: "og:description", content: "Reach the plan.It team." },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/contact" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/contact" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/contact" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/contact" },
     ],
   }),
   component: Contact,
