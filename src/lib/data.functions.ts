@@ -1022,3 +1022,63 @@ export const searchAll = createServerFn({ method: "GET" })
     for (const r of nts.data ?? []) hits.push({ kind: "note", id: r.id, title: r.title, subtitle: (r as { body?: string }).body?.slice(0, 80) ?? null, to: "/vault" });
     return hits;
   });
+
+// ---------- Recurring rollover preview ----------
+// Lists overdue, still-open recurring items the daily cron will roll forward.
+export const getRolloverPreview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const [pri, tsk, exp] = await Promise.all([
+      context.supabase
+        .from("priorities")
+        .select("id,title,due_date,recurrence")
+        .neq("recurrence", "none")
+        .eq("done", false)
+        .is("deleted_at", null)
+        .not("due_date", "is", null)
+        .lt("due_date", today)
+        .order("due_date", { ascending: true }),
+      context.supabase
+        .from("tasks")
+        .select("id,title,area,due_date,recurrence")
+        .neq("recurrence", "none")
+        .eq("done", false)
+        .is("deleted_at", null)
+        .not("due_date", "is", null)
+        .lt("due_date", today)
+        .order("due_date", { ascending: true }),
+      context.supabase
+        .from("expenses")
+        .select("id,name,amount,due_date,recurrence")
+        .neq("recurrence", "none")
+        .eq("paid", false)
+        .is("archived_at", null)
+        .not("due_date", "is", null)
+        .lt("due_date", today)
+        .order("due_date", { ascending: true }),
+    ]);
+    if (pri.error) throw new Error(pri.error.message);
+    if (tsk.error) throw new Error(tsk.error.message);
+    if (exp.error) throw new Error(exp.error.message);
+
+    const advanceTo = (d: string, r: string): string => {
+      const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+      const out = new Date(d + "T00:00:00Z");
+      const bump = () => {
+        if (r === "daily") out.setUTCDate(out.getUTCDate() + 1);
+        else if (r === "weekly") out.setUTCDate(out.getUTCDate() + 7);
+        else if (r === "monthly") out.setUTCMonth(out.getUTCMonth() + 1);
+        else if (r === "yearly") out.setUTCFullYear(out.getUTCFullYear() + 1);
+      };
+      let guard = 0;
+      while (out < today && guard++ < 5000) bump();
+      return out.toISOString().slice(0, 10);
+    };
+
+    return {
+      priorities: (pri.data ?? []).map((r) => ({ ...r, next_due: advanceTo(r.due_date as string, r.recurrence as string) })),
+      tasks: (tsk.data ?? []).map((r) => ({ ...r, next_due: advanceTo(r.due_date as string, r.recurrence as string) })),
+      expenses: (exp.data ?? []).map((r) => ({ ...r, next_due: advanceTo(r.due_date as string, r.recurrence as string) })),
+    };
+  });
