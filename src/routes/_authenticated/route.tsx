@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -27,7 +27,6 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const seed = useServerFn(seedInitial);
-  const router = useRouter();
   const dash = useServerFn(getDashboard);
 
   const { data } = useQuery({ queryKey: ["dashboard"], queryFn: () => dash({}), refetchInterval: 60_000 });
@@ -58,10 +57,6 @@ function AuthenticatedLayout() {
 
   useEffect(() => {
     seed({}).catch(() => {});
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") router.navigate({ to: "/auth" });
-    });
-    return () => sub.subscription.unsubscribe();
   }, []);
 
   return (

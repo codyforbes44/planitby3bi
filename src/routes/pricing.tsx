@@ -13,12 +13,12 @@ export const Route = createFileRoute("/pricing")({
       { property: "og:description", content: `Simple plans. Try Pro free for ${TRIAL_DAYS} days. No credit card required.` },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/pricing" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/pricing" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/pricing" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/pricing" },
     ],
   }),
   component: Pricing,

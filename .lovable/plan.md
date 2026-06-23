@@ -1,130 +1,70 @@
-# Plan
+## Goal
 
-Three coordinated workstreams.
+Make Google sign-in reliably land users on `/today`, fix broken canonical/OG URLs across the marketing routes, and align auth wiring with TanStack Start + Lovable Cloud best practices before publish.
 
----
+## Findings
 
-## 1. ElevenLabs voice agent (replaces text assistant)
+1. **Google sign-in "doesn't log in" symptom** — The OAuth call itself succeeds (auth logs show a 200 `/token` exchange via `provider: google` at 03:15:30Z), but `src/routes/auth.tsx` only checks for an existing session inside a one-shot `useEffect(getSession)`. After the broker popup sets the session in the iframe, nothing re-runs, so the page sits on `/auth` until a manual refresh. Same gap exists for password sign-in race conditions.
 
-### Connection
-- Agent ID `agent_8301kvp6xaayemebqz9bnwevrq56` stored as `VITE_ELEVENLABS_AGENT_ID` env (publishable) and referenced from the client.
-- `ELEVENLABS_API_KEY` already present — used server-side only to mint a conversation token.
-- Server route `/api/elevenlabs/token` (POST, auth-gated via `requireSupabaseAuth`) returns `{ token }` from `https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=...` so the key never reaches the browser.
-- Client uses `@elevenlabs/react`'s `useConversation` with `connectionType: "webrtc"` and `conversationToken`.
+2. **No root-level auth listener** — `src/routes/__root.tsx` never subscribes to `supabase.auth.onAuthStateChange`. The Lovable/TanStack Supabase guide requires a single root subscriber that filters to `SIGNED_IN | SIGNED_OUT | USER_UPDATED` and calls `router.invalidate()` + `queryClient.invalidateQueries()` (skipping invalidate on SIGNED_OUT). The current sign-out listener inside `_authenticated/route.tsx` is a duplicate that only handles one event and competes with the gate.
 
-### Tool-calling bridge
-The ElevenLabs agent does not have direct DB access. We expose **server-side webhook tools** the agent can call (configured in the ElevenLabs dashboard) plus **client tools** for in-app navigation.
+3. **Wrong public hostname in metadata** — `__root.tsx` and `routes/index.tsx` hard-code `happy-life-manager.lovable.app` for canonical, `og:url`, JSON-LD, and twitter/og images. The real published URL is `planit-me.lovable.app`. This breaks share previews and SEO canonicalization.
 
-**Server tool endpoint** — `POST /api/public/agent-tools` (under `/api/public/*` so ElevenLabs can reach it without Lovable auth). Security model:
-- HMAC-signed: ElevenLabs dashboard configures a shared `ELEVENLABS_TOOL_SECRET`; every request carries `X-Tool-Signature` (HMAC-SHA256 of body). Reject mismatched signatures.
-- Caller passes `user_id` in tool args; the handler loads that user, fetches their roles, and dispatches to one of these tools:
-  - `list_priorities`, `list_tasks`, `list_expenses`, `list_pawn`, `list_grocery`, `list_calendar`, `list_vault_notes`
-  - `create_task`, `update_task`, `complete_task`, `delete_task`
-  - `create_priority`, `update_priority`, `complete_priority`
-  - `create_expense`, `mark_expense_paid`
-  - `create_pawn_item`, `update_pawn_status`
-  - `add_grocery_item`, `mark_grocery_bought`
-  - `schedule_item` (sets `due_date` on any owned item or creates a calendar entry)
-  - `add_vault_note`, `list_vault_notes`, `set_item_private` (toggles `is_private`)
-  - Admin tools (gated by `has_role(user_id, 'admin')`): `admin_list_users`, `admin_grant_role`, `admin_revoke_role`, `admin_resolve_message`, `admin_force_signout`, `admin_list_audit`
-- All writes use the service role client AFTER verifying the acting user owns the row (or is admin), and write an `admin_audit_log` row for any admin action.
+4. **Auth page ignores redirect-back** — `signIn` and `signUp` hardcode `navigate({ to: "/today" })`. TanStack guidance is to honor a `redirect` search param so deep links into protected routes resume after sign-in.
 
-**Client tools** registered on `useConversation`:
-- `navigate({ to })` — router.navigate to any app route
-- `open_vault()`, `close_vault()`
-- `show_toast({ title, message })`
-- `refresh_data()` — invalidates TanStack Query caches
+5. **`emailRedirectTo` uses `window.location.origin`** — fine in production, but on the editor preview origin this bounces users to the iframe shell. Use the canonical published origin when available, fall back to `window.location.origin`.
 
-### Voice surface
-- Delete `src/routes/_authenticated/assistant.tsx` and `/api/chat.ts`.
-- The voice agent lives inside the new floating bubble (see §3) — no dedicated page. Bubble expands into a panel with mic visualizer, live transcript, agent-speaking indicator, mute/end controls.
+6. **Sign-out hygiene missing** — `app-sidebar.tsx` (and other sign-out call sites) likely call `supabase.auth.signOut()` directly without `queryClient.cancelQueries()` + `clear()` first, causing 401 toast storms after sign-out. Will audit and wrap in a shared `handleSignOut()` helper.
 
-### Verification
-After build: open bubble → start session → speak "what's due today" (read), "add buy milk to grocery" (write), "make me an admin" (denied for non-admin, allowed for codyforbes@gmail.com), confirm audit row appears. Screenshot via Playwright.
+7. **`_authenticated/route.tsx` is supposed to be integration-managed** — current file adds dashboard prefetch, sidebar shell, reminders, AI bubble, header. That extra UI is correct but the auth gate + onAuthStateChange duplication should be removed; the `beforeLoad` `getUser()` call stays (it's the managed shape).
 
----
+8. **Public route audit** — confirmed no public route loader calls a `requireSupabaseAuth` server fn. `seedInitial` runs from the authenticated layout effect, which is correct.
 
-## 2. Vault feature
+## Changes
 
-### Schema migration
-- New table `vault_notes(id, user_id, title, body, created_at, updated_at)` — RLS scoped to `auth.uid()`, GRANTs to authenticated + service_role.
-- Add `is_private boolean default false` to: `priorities`, `tasks`, `expenses`, `pawn_items`, `grocery_items`.
-- No schema change to `calendar` (calendar derives from tasks/expenses/pawn).
+### Auth flow
 
-### Visibility rule ("only integrated when Vault is visible")
-Single source of truth: a `useVaultVisible()` Zustand store (`src/stores/vault.ts`) — `true` only while the user is on `/vault` route AND the vault is unlocked in this session.
+- **`src/routes/auth.tsx`**
+  - Replace single `getSession()` effect with `supabase.auth.onAuthStateChange` subscription that navigates on `SIGNED_IN`.
+  - Read `redirect` from `Route.useSearch()` (validated via `zod`), default `/today`, and navigate there after both Google + password sign-in.
+  - Add `validateSearch` for the `redirect` param on the route.
+  - Compute `emailRedirectTo` from `window.location.origin` but prefer `import.meta.env.VITE_SITE_URL` when set.
+  - Keep the `lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin })` call exactly as required by the broker; do not add iframe detection or alt routes.
 
-Every list query, total, Today view, AI agent context, and export uses:
-```ts
-const vaultVisible = useVaultVisible();
-.from('tasks').select('*').match(vaultVisible ? {} : { is_private: false })
-```
-- Wrap existing queries in `src/routes/_authenticated/*.tsx` (today, priorities, tasks, expenses, pawn, grocery, calendar, history) to filter `is_private = false` when vault hidden.
-- Expense totals, pawn deadlines, priority counts: recomputed from the filtered set, so private rows literally don't exist to the rest of the app.
-- Server tool endpoint (§1) inspects an `include_vault` arg — only set when the voice agent is invoked from the `/vault` route (client tools pass current route).
+- **`src/routes/__root.tsx`**
+  - Inside `RootComponent`, add a single `useEffect` that subscribes to `supabase.auth.onAuthStateChange`, filters to identity events, calls `router.invalidate()`, and calls `queryClient.invalidateQueries()` only when the event isn't `SIGNED_OUT`. Unsubscribe on cleanup.
 
-### Vault route
-- New `/vault` route, gated by a session-only PIN/passphrase prompt (stored hashed in `profiles.vault_pin_hash`, optional — first visit lets user set one; "Skip lock" allowed).
-- Page sections: **Private Notes** (CRUD on `vault_notes`), **Private Items** (cross-section list of all `is_private = true` rows grouped by type with totals).
-- Add "Mark private" toggle on every existing item editor (task/priority/expense/pawn/grocery) — moves it into Vault scope.
-- Leaving `/vault` flips `useVaultVisible()` to `false` and invalidates all queries so private rows disappear immediately.
+- **`src/routes/_authenticated/route.tsx`**
+  - Remove the local `onAuthStateChange` sign-out listener (root handles it via invalidate → gate redirect).
+  - Keep `beforeLoad` `getUser()` gate, dashboard query, reminders, sidebar shell, AI bubble — all unchanged.
 
-### Sidebar
-Add `/vault` entry with lock icon, sits below Settings.
+- **Sign-out helper**
+  - Add `src/lib/auth.ts` exporting `signOutAndRedirect(router, queryClient)` that runs `cancelQueries → clear → signOut → navigate({ to: "/auth", replace: true })`.
+  - Update every sign-out call site (`src/components/app-sidebar.tsx`, settings, anywhere else found via `rg "auth.signOut"`) to use it.
 
----
+### URLs / SEO
 
-## 3. Floating AI bubble (global)
+- Add `src/lib/site.ts` exporting `SITE_URL = "https://planit-me.lovable.app"` (single source of truth).
+- Update `__root.tsx` JSON-LD `url`/`logo` and any default `og:image` host to `SITE_URL`.
+- Sweep every route file under `src/routes/` and replace `happy-life-manager.lovable.app` references in `canonical`, `og:url`, `og:image`, `twitter:image` with `SITE_URL`-based URLs. Drop the default `og:image` from the root `head()` so leaf routes own their share images (per TanStack route guidance).
+- Verify each marketing route (`index`, `about`, `features`, `pricing`, `changelog`, `contact`, `legal.*`) has a unique title, description, og:title/description, and canonical.
 
-### Component
-`src/components/ai-bubble.tsx` — fixed bottom-right (above mobile bottom-nav), 56px circular button with mic icon (generated brand mark, not Sparkles). Mounts inside `_authenticated/route.tsx` so it appears on every authed page, hidden on `/auth` and public marketing routes.
+### Production polish
 
-### States
-- **Closed**: bubble with subtle pulse when agent has a notification.
-- **Open**: 380×520 panel anchored to bubble (full-sheet on mobile <640px) with:
-  - Header: agent name + live status ("Connected · Listening", "Speaking…", "Disconnected")
-  - Big mic button (start/stop session)
-  - Live partial transcript + last 6 turns (user/agent bubbles)
-  - Mute, volume, end-call controls
-  - Tool-call activity feed (collapsed, expandable) — shows "Created task: Buy milk" etc.
+- `npm`/`bunx` typecheck + build (harness runs it) — fix any fallout.
+- Confirm `_authenticated/admin*` routes are only reachable when `has_role('admin')` — the SQL gate already protects via `admin_*` functions; add a client-side `useIsAdmin` redirect to `/today` on the `admin` layout for nicer UX (already present per file list; verify).
+- Verify `AiBubbleSlot`, `BottomNav`, `TrialBanner` render only inside `_authenticated` (they already do).
 
-### Nav cleanup
-- Remove "Assistant" link from `src/components/app-sidebar.tsx` and `src/components/bottom-nav.tsx`.
-- Delete `assistant.tsx` route.
+## Verification
 
----
+1. Drive Playwright against `http://localhost:8080`: load `/auth`, restore the pre-minted Supabase session into localStorage, navigate to `/today`, screenshot to confirm the authenticated shell renders.
+2. Visit `/`, `/pricing`, `/about` and grep returned HTML for `happy-life-manager` → expect zero matches; expect `planit-me.lovable.app` in canonical/og tags.
+3. Sign-out flow: from `/today`, click Sign out → expect navigation to `/auth` with no 401 toasts in console.
+4. Re-run the build (harness) and confirm zero TypeScript / route errors.
 
-## Technical details
+## Out of scope
 
-### New files
-- `src/lib/elevenlabs.functions.ts` — `getConversationToken` server fn
-- `src/routes/api/public/agent-tools.ts` — HMAC-verified tool dispatcher
-- `src/lib/agent-tools/{read,write,admin}.ts` — tool implementations using `supabaseAdmin`
-- `src/components/ai-bubble.tsx` + `src/components/voice-panel.tsx`
-- `src/stores/vault.ts` — Zustand visibility flag
-- `src/routes/_authenticated/vault.tsx` + `src/components/vault/{notes-list,private-items.tsx,pin-prompt.tsx}`
-- `src/hooks/use-vault-filter.ts` — wraps queries with `is_private` filter
-- Migration: `vault_notes` table + `is_private` columns + GRANTs + RLS
-
-### Edits
-- `src/routes/_authenticated/route.tsx` — mount `<AiBubble />`
-- `src/components/app-sidebar.tsx`, `bottom-nav.tsx` — remove Assistant, add Vault
-- All list routes (today, priorities, tasks, expenses, pawn, grocery, calendar, history) — apply vault filter
-- Item editors — add "Private" toggle
-
-### Deletes
-- `src/routes/_authenticated/assistant.tsx`
-- `src/routes/api/chat.ts`
-
-### Secrets
-- `VITE_ELEVENLABS_AGENT_ID` — publishable, hardcoded constant fine (or env)
-- `ELEVENLABS_TOOL_SECRET` — will request via `add_secret` after you confirm; you'll paste the same value into the ElevenLabs dashboard for each webhook tool
-
-### Out of scope
-- I will NOT auto-configure tools in the ElevenLabs dashboard — that requires manual setup in your ElevenLabs UI. I'll provide the exact tool schemas (JSON), endpoint URL, and signing instructions in a `docs/elevenlabs-setup.md` file you paste in.
-- No Resend wiring this turn (still pending your earlier approval).
-
----
-
-## Open question I'll need at build time
-The `ELEVENLABS_TOOL_SECRET` value — I'll request via `add_secret` after the plan is approved, and you'll mirror it into each ElevenLabs webhook tool's "Secret" field.
+- ElevenLabs agent webhook contract changes (already implemented in prior turn).
+- Vault feature changes (already implemented).
+- Stripe/payment wiring.
+- Custom domain setup.

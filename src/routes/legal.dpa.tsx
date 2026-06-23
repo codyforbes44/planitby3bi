@@ -11,12 +11,12 @@ export const Route = createFileRoute("/legal/dpa")({
       { property: "og:description", content: "DPA for plan.It customers with GDPR obligations." },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/legal/dpa" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/legal/dpa" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/legal/dpa" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/legal/dpa" },
     ],
   }),
   component: DPA,

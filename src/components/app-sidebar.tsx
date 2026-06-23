@@ -1,10 +1,10 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog, CreditCard,
   Shield, Lock,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listAreas } from "@/lib/data.functions";
 import { iconFor } from "@/routes/_authenticated/areas";
@@ -12,9 +12,9 @@ import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { signOutAndRedirect } from "@/lib/auth";
 
 const sections = [
   { title: "Today", url: "/today", icon: Home },
@@ -39,6 +39,8 @@ export function AppSidebar() {
   const list = useServerFn(listAreas);
   const { data: areas = [] } = useQuery({ queryKey: ["areas"], queryFn: () => list({}) });
   const { data: isAdmin } = useIsAdmin();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   return (
     <Sidebar collapsible="icon">
@@ -136,7 +138,7 @@ export function AppSidebar() {
           variant="ghost"
           size="sm"
           className="justify-start gap-2 text-muted-foreground"
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => signOutAndRedirect(router, queryClient)}
         >
           <LogOut className="h-4 w-4" />
           {!collapsed && <span>Sign out</span>}

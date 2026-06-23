@@ -11,12 +11,12 @@ export const Route = createFileRoute("/legal/privacy")({
       { property: "og:description", content: "How plan.It handles your data." },
       { property: "og:type", content: "website" },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/legal/privacy" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/legal/privacy" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/legal/privacy" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/legal/privacy" },
     ],
   }),
   component: Privacy,

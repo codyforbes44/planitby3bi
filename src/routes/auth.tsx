@@ -6,25 +6,44 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { z } from "zod";
+
+const searchSchema = z.object({
+  redirect: z.string().optional(),
+});
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({ meta: [{ title: "Sign in — plan.It" }] }),
+  validateSearch: (search) => searchSchema.parse(search),
   component: AuthPage,
 });
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
+  const target = (redirect && redirect.startsWith("/") ? redirect : "/today") as "/today";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/today" });
+      if (active && data.session) navigate({ to: target, replace: true });
     });
-  }, [navigate]);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session) {
+        navigate({ to: target, replace: true });
+      }
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [navigate, target]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,11 +56,11 @@ function AuthPage() {
         });
         if (error) throw error;
         toast.success("Account created");
-        navigate({ to: "/today" });
+        navigate({ to: target, replace: true });
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/today" });
+        navigate({ to: target, replace: true });
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sign in failed");
@@ -55,7 +74,7 @@ function AuthPage() {
       redirect_uri: window.location.origin,
     });
     if (result.error) toast.error("Google sign-in failed");
-    else if (!result.redirected) navigate({ to: "/today" });
+    else if (!result.redirected) navigate({ to: target, replace: true });
   };
 
   return (

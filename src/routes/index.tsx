@@ -19,12 +19,12 @@ export const Route = createFileRoute("/")({
       { name: "twitter:title", content: `${APP_NAME} — ${APP_TAGLINE}` },
       { name: "twitter:description", content: APP_DESCRIPTION },
     
-      { property: "og:url", content: "https://happy-life-manager.lovable.app/" },
-      { name: "twitter:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://happy-life-manager.lovable.app/og-default.jpg" },
+      { property: "og:url", content: "https://planit-me.lovable.app/" },
+      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
+      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
     ],
     links: [
-      { rel: "canonical", href: "https://happy-life-manager.lovable.app/" },
+      { rel: "canonical", href: "https://planit-me.lovable.app/" },
     ],
   }),
   component: Home,
