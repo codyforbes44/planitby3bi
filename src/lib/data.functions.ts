@@ -793,14 +793,15 @@ const CallStatus = z.enum([
 
 export const listCalls = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
       .from("calls")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("scheduled_at", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertCall = createServerFn({ method: "POST" })
@@ -814,6 +815,7 @@ export const upsertCall = createServerFn({ method: "POST" })
     status: CallStatus.optional(),
     disposition: z.string().nullable().optional(),
     follow_up_at: z.string().nullable().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
