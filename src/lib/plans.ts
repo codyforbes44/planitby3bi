@@ -123,9 +123,9 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
   {
     title: "Premium features",
     rows: [
-      { label: "Smart grocery list", values: { free: false, pro: true, family: true } },
+      { label: "Smart Grocery list", values: { free: false, pro: true, family: true } },
       { label: "Price tracking", values: { free: false, pro: true, family: true } },
-      { label: "AI assistant & brain-dump", values: { free: false, pro: true, family: true } },
+      { label: "AI Assistant & brain-dump", values: { free: false, pro: true, family: true } },
       { label: "Reminders & recurring items", values: { free: false, pro: true, family: true } },
       { label: "CSV & calendar exports", values: { free: false, pro: true, family: true } },
     ],
