@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -21,7 +21,6 @@ import { PawnView } from "@/routes/_authenticated/pawn";
 import { CallsView } from "@/routes/_authenticated/calls";
 import { TaskList } from "@/components/task-list";
 import { GroceryList } from "@/components/grocery-list";
-import { useQuery as useQ } from "@tanstack/react-query";
 import { listAreas } from "@/lib/data.functions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
