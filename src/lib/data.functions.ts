@@ -480,6 +480,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("priorities")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -502,6 +503,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("pawn_items")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(deadline.gte.${from},deadline.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -513,6 +515,7 @@ export const listByRange = createServerFn({ method: "GET" })
             .from("tasks")
             .select("*")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .or(
               includeCompleted
                 ? `and(due_date.gte.${from},due_date.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
@@ -548,6 +551,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .eq("done", true)
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -568,6 +572,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .neq("status", "active")
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
@@ -578,6 +583,7 @@ export const listHistory = createServerFn({ method: "GET" })
             .select("*")
             .eq("done", true)
             .eq("is_private", false)
+            .is("deleted_at", null)
             .gte("updated_at", fromTs)
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
