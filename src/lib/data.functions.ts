@@ -141,7 +141,7 @@ export const togglePaid = createServerFn({ method: "POST" })
     if (data.paid) {
       const { data: row } = await context.supabase.from("expenses").select("*").eq("id", data.id).maybeSingle();
       const isRecurring = !!row && row.recurrence && row.recurrence !== "none";
-      const patch: Record<string, unknown> = { paid: true };
+      const patch: { paid: boolean; archived_at?: string } = { paid: true };
       if (isRecurring) patch.archived_at = new Date().toISOString();
       const { error } = await context.supabase.from("expenses").update(patch).eq("id", data.id);
       if (error) throw new Error(error.message);
