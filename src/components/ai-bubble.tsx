@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useConversation } from "@elevenlabs/react";
+import { useConversation, ConversationProvider } from "@elevenlabs/react";
 import { useServerFn } from "@tanstack/react-start";
 import { getElevenLabsToken } from "@/lib/elevenlabs.functions";
 import { useVault } from "@/stores/vault";
@@ -15,6 +15,14 @@ import { cn } from "@/lib/utils";
  * Replaces the old text-only Assistant page.
  */
 export function AiBubble() {
+  return (
+    <ConversationProvider>
+      <AiBubbleBody />
+    </ConversationProvider>
+  );
+}
+
+function AiBubbleBody() {
   const [open, setOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [transcript, setTranscript] = useState<{ role: "user" | "agent"; text: string; id: string }[]>([]);
