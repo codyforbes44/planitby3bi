@@ -1027,8 +1027,24 @@ export const searchAll = createServerFn({ method: "GET" })
 // Lists overdue, still-open recurring items the daily cron will roll forward.
 export const getRolloverPreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const today = new Date().toISOString().slice(0, 10);
+  .inputValidator((d: unknown) => z.object({ tz: z.string().optional() }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    // Compute "today" as a YYYY-MM-DD in the caller's timezone (defaults to UTC).
+    const tz = data.tz || "UTC";
+    const todayFmt = (() => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+        }).formatToParts(new Date());
+        const y = parts.find((p) => p.type === "year")?.value;
+        const m = parts.find((p) => p.type === "month")?.value;
+        const day = parts.find((p) => p.type === "day")?.value;
+        return `${y}-${m}-${day}`;
+      } catch {
+        return new Date().toISOString().slice(0, 10);
+      }
+    })();
+    const today = todayFmt;
     const [pri, tsk, exp] = await Promise.all([
       context.supabase
         .from("priorities")
@@ -1063,7 +1079,7 @@ export const getRolloverPreview = createServerFn({ method: "GET" })
     if (exp.error) throw new Error(exp.error.message);
 
     const advanceTo = (d: string, r: string): string => {
-      const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+      const todayD = new Date(today + "T00:00:00Z");
       const out = new Date(d + "T00:00:00Z");
       const bump = () => {
         if (r === "daily") out.setUTCDate(out.getUTCDate() + 1);
@@ -1072,7 +1088,7 @@ export const getRolloverPreview = createServerFn({ method: "GET" })
         else if (r === "yearly") out.setUTCFullYear(out.getUTCFullYear() + 1);
       };
       let guard = 0;
-      while (out < today && guard++ < 5000) bump();
+      while (out < todayD && guard++ < 5000) bump();
       return out.toISOString().slice(0, 10);
     };
 
