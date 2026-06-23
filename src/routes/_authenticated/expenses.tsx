@@ -269,9 +269,19 @@ export function ExpensesView() {
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider">
                   {e.category ?? "other"}
                 </span>
+                {e.due_date && (
+                  <span className="font-medium text-foreground/80">
+                    {format(parseISO(e.due_date), "MMM d, yyyy")}
+                  </span>
+                )}
                 <DueBadge date={e.due_date} />
                 {e.recurrence && e.recurrence !== "none" && (
                   <span className="uppercase tracking-wider">{e.recurrence}</span>
+                )}
+                {e.archived_at && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                    archived
+                  </span>
                 )}
               </>
             );
