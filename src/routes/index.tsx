@@ -6,27 +6,15 @@ import {
 import { MarketingLayout, MarketingHero } from "@/components/marketing/marketing-layout";
 import { PricingTable } from "@/components/marketing/pricing-table";
 import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, TRIAL_DAYS } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: `${APP_NAME} — ${APP_TAGLINE}` },
-      { name: "description", content: APP_DESCRIPTION },
-      { property: "og:title", content: `${APP_NAME} — ${APP_TAGLINE}` },
-      { property: "og:description", content: APP_DESCRIPTION },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: `${APP_NAME} — ${APP_TAGLINE}` },
-      { name: "twitter:description", content: APP_DESCRIPTION },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: `${APP_NAME} — ${APP_TAGLINE}`,
+      description: APP_DESCRIPTION,
+      path: "/",
+    }),
   component: Home,
 });
 

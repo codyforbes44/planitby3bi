@@ -1,23 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketingLayout, MarketingPage } from "@/components/marketing/marketing-layout";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/about")({
-  head: () => ({
-    meta: [
-      { title: "About — plan.It" },
-      { name: "description", content: "plan.It is built to feel like a quiet shelf in a noisy life." },
-      { property: "og:title", content: "About — plan.It" },
-      { property: "og:description", content: "plan.It is built to feel like a quiet shelf in a noisy life." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/about" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/about" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "About — plan.It",
+      description: "plan.It is built to feel like a quiet shelf in a noisy life.",
+      path: "/about",
+    }),
   component: About,
 });
 

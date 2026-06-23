@@ -9,24 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { submitContactMessage } from "@/lib/billing.functions";
 import { SUPPORT_EMAIL } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [
-      { title: "Contact — plan.It" },
-      { name: "description", content: "Reach the plan.It team. We answer fast." },
-      { property: "og:title", content: "Contact — plan.It" },
-      { property: "og:description", content: "Reach the plan.It team." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/contact" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/contact" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Contact — plan.It",
+      description: "Reach the plan.It team. We answer fast.",
+      path: "/contact",
+    }),
   component: Contact,
 });
 

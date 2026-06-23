@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/cookies")({
-  head: () => ({
-    meta: [
-      { title: "Cookies Policy — plan.It" },
-      { name: "description", content: "How plan.It uses cookies and local storage." },
-      { property: "og:title", content: "Cookies Policy — plan.It" },
-      { property: "og:description", content: "How plan.It uses cookies and local storage." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/cookies" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/cookies" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Cookies Policy — plan.It",
+      description: "How plan.It uses cookies and local storage.",
+      path: "/legal/cookies",
+    }),
   component: Cookies,
 });
 

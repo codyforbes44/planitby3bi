@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { COMPANY_NAME, SUPPORT_EMAIL, JURISDICTION, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/terms")({
-  head: () => ({
-    meta: [
-      { title: "Terms of Service — plan.It" },
-      { name: "description", content: "The agreement between you and plan.It." },
-      { property: "og:title", content: "Terms of Service — plan.It" },
-      { property: "og:description", content: "The agreement between you and plan.It." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/terms" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/terms" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Terms of Service — plan.It",
+      description: "The agreement between you and plan.It.",
+      path: "/legal/terms",
+    }),
   component: Terms,
 });
 

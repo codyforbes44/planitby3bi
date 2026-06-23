@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { COMPANY_NAME, SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/acceptable-use")({
-  head: () => ({
-    meta: [
-      { title: "Acceptable Use — plan.It" },
-      { name: "description", content: "What you may not do with plan.It." },
-      { property: "og:title", content: "Acceptable Use — plan.It" },
-      { property: "og:description", content: "What you may not do with plan.It." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/acceptable-use" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/acceptable-use" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Acceptable Use — plan.It",
+      description: "What you may not do with plan.It.",
+      path: "/legal/acceptable-use",
+    }),
   component: AUP,
 });
 
