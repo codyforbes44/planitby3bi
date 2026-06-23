@@ -81,24 +81,24 @@ function TrashView() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Empty trash failed"),
   });
 
-  const onPurge = (kind: TrashKind, id: string, label: string) => {
-    confirm({
+  const onPurge = async (kind: TrashKind, id: string, label: string) => {
+    const ok = await confirm({
       title: "Delete forever?",
       description: `"${label}" will be permanently removed. This cannot be undone.`,
-      confirmText: "Delete forever",
+      confirmLabel: "Delete forever",
       destructive: true,
-      onConfirm: () => purgeMut.mutate({ kind, id }),
     });
+    if (ok) purgeMut.mutate({ kind, id });
   };
 
-  const onEmpty = () => {
-    confirm({
+  const onEmpty = async () => {
+    const ok = await confirm({
       title: "Empty trash?",
       description: `All ${rows.length} item${rows.length === 1 ? "" : "s"} in trash will be permanently removed.`,
-      confirmText: "Empty trash",
+      confirmLabel: "Empty trash",
       destructive: true,
-      onConfirm: () => emptyMut.mutate(),
     });
+    if (ok) emptyMut.mutate();
   };
 
   return (
@@ -118,7 +118,7 @@ function TrashView() {
         <ListSkeleton />
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={Trash2}
+          icon={<Trash2 className="h-5 w-5" />}
           title="Trash is empty"
           description="Deleted priorities, tasks, one-offs, and vault notes appear here."
         />
