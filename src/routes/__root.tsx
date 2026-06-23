@@ -90,10 +90,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:site_name", content: "plan.It" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/LQPr9z5dzLVzw8XP92diy1GjByo1/social-images/social-1782020756882-og-default.webp" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/LQPr9z5dzLVzw8XP92diy1GjByo1/social-images/social-1782020756882-og-default.webp" },
       { name: "theme-color", content: "#FAF7F2" },
       { property: "og:title", content: "plan.It — Your calm operating system for daily life." },
       { name: "twitter:title", content: "plan.It — Your calm operating system for daily life." },
@@ -109,6 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "alternate", type: "application/rss+xml", title: "plan.It Changelog", href: "/changelog.xml" },
     ],
     scripts: [
       {
