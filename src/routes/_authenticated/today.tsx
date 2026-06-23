@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  getDashboard, togglePaid, toggleTask, updatePriority, upsertPawn,
+  getDashboard, getRolloverPreview, togglePaid, toggleTask, updatePriority, upsertPawn,
 } from "@/lib/data.functions";
 import { differenceInCalendarDays, format, parseISO, formatDistanceToNow } from "date-fns";
 import {
-  Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check,
+  Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check, RefreshCw,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -23,6 +23,8 @@ function Today() {
   const qc = useQueryClient();
   const get = useServerFn(getDashboard);
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => get({}) });
+  const getRoll = useServerFn(getRolloverPreview);
+  const { data: roll } = useQuery({ queryKey: ["rollover-preview"], queryFn: () => getRoll() });
   const inv = () => {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["priorities"] });
@@ -271,6 +273,37 @@ function Today() {
                   </li>
                 ))}
               </ul>
+            );
+          })()}
+        </Card>
+
+        <Card title="Rolling forward overnight" icon={<RefreshCw className="h-4 w-4" />} href="/calendar">
+          {(() => {
+            const items: { id: string; section: string; title: string; from: string; to: string; cadence: string }[] = [];
+            for (const r of roll?.priorities ?? []) items.push({ id: `rp-${r.id}`, section: "Priority", title: r.title, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
+            for (const r of roll?.tasks ?? []) items.push({ id: `rt-${r.id}`, section: (r.area as string) ?? "Task", title: r.title, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
+            for (const r of roll?.expenses ?? []) items.push({ id: `re-${r.id}`, section: "Expense", title: `${r.name} · ${fmt(Number(r.amount))}`, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
+            if (!roll) return <CardSkeleton />;
+            if (items.length === 0) return <Empty text="Nothing to roll forward." />;
+            return (
+              <>
+                <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  {items.length} item{items.length === 1 ? "" : "s"} · advances at 00:10 UTC
+                </div>
+                <ul className="space-y-1.5 text-sm">
+                  {items.slice(0, 6).map((it) => (
+                    <li key={it.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground mr-2">{it.section}</span>
+                        {it.title}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {it.from} <ArrowRight className="inline h-3 w-3" /> {it.to}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             );
           })()}
         </Card>
