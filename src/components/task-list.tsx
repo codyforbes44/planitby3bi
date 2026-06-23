@@ -20,12 +20,16 @@ import { EmptyState } from "@/components/empty-state";
 import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 type Area = string;
-type Draft = { id?: string; title: string; due_date: string; project: string; recurrence: Recurrence };
-function emptyDraft(): Draft { return { title: "", due_date: "", project: "", recurrence: "none" }; }
+type Draft = { id?: string; title: string; due_date: string; project: string; recurrence: Recurrence; is_private: boolean };
+function emptyDraft(isPrivate = false): Draft { return { title: "", due_date: "", project: "", recurrence: "none", is_private: isPrivate }; }
 
 export function TaskList({ area }: { area: Area }) {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listTasks);
@@ -33,17 +37,17 @@ export function TaskList({ area }: { area: Area }) {
   const toggle = useServerFn(toggleTask);
   const del = useServerFn(deleteTask);
   const bulk = useServerFn(bulkDelete);
-  const key = ["tasks", area];
+  const key = ["tasks", area, scope] as const;
 
   const { data: tasks = [], isLoading } = useQuery({
-    queryKey: key, queryFn: () => list({ data: { area } }),
+    queryKey: key, queryFn: () => list({ data: { area, private: isVault } }),
   });
   const invalidate = () => qc.invalidateQueries({ queryKey: key });
 
   const flip = useMutation({
     mutationFn: (v: { id: string; done: boolean }) => toggle({ data: v }),
     onMutate: async (v) => {
-      qc.setQueryData<any[]>(key, (prev = []) =>
+      qc.setQueryData<any[]>(key as unknown as readonly unknown[], (prev = []) =>
         prev.map((t) => (t.id === v.id ? { ...t, done: v.done } : t)),
       );
     },
@@ -61,9 +65,16 @@ export function TaskList({ area }: { area: Area }) {
         due_date: d.due_date || null,
         project: d.project || null,
         recurrence: d.recurrence,
+        is_private: d.is_private,
       } });
     },
-    onSuccess: () => { invalidate(); setEditing(null); },
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      setEditing(null);
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -109,7 +120,7 @@ export function TaskList({ area }: { area: Area }) {
     <div className="space-y-2">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{openCount} open</p>
-        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New task
         </Button>
       </div>
@@ -147,7 +158,7 @@ export function TaskList({ area }: { area: Area }) {
           title={q ? "No matches" : "Nothing here yet"}
           description={q ? "Try a different search." : "Add a task to get started."}
           action={!q ? (
-            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+            <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="gap-2">
               <Plus className="h-4 w-4" />New task
             </Button>
           ) : undefined}
@@ -188,6 +199,7 @@ export function TaskList({ area }: { area: Area }) {
                     <DropdownMenuItem onSelect={() => setEditing({
                       id: t.id, title: t.title, due_date: t.due_date ?? "",
                       project: t.project ?? "", recurrence: (t.recurrence as Recurrence) ?? "none",
+                      is_private: !!t.is_private,
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
@@ -216,7 +228,7 @@ export function TaskList({ area }: { area: Area }) {
       />
 
       <Button
-        onClick={() => setEditing(emptyDraft())}
+        onClick={() => setEditing(emptyDraft(defaultPrivate))}
         className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
         size="icon"
         aria-label="New task"
@@ -266,6 +278,11 @@ function TaskForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: D
         <Label htmlFor="task-proj">Project / tag</Label>
         <Input id="task-proj" value={d.project} onChange={(e) => setD({ ...d, project: e.target.value })} placeholder="optional" className="h-11" />
       </div>
+      <VaultToggle
+        idSuffix="task"
+        value={d.is_private}
+        onChange={(v) => setD({ ...d, is_private: v })}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
