@@ -1,61 +1,61 @@
+## Goal
 
-## What's already confirmed (no code changes needed)
+Let the user tag any new entry (Priority, Task/To-do, Expense, One Off, Grocery item, Call) as a **Vault** item during entry, and make sure those tagged items behave exactly like normal entries — only they live under the private Vault and are hidden everywhere else until the Vault is unlocked.
 
-- **Auth → `/today` redirect**: working end-to-end.
-  - `/auth` validates `?redirect=` with the hardened `safeRedirect()` helper (external URLs, `//evil.com`, CRLF, and `/auth` self-loops all fall back to `/today`).
-  - Password sign-in, sign-up, and Google OAuth all `navigate({ to: target, replace: true })` on success.
-  - A page-level `onAuthStateChange` on `/auth` also pushes the user to `/today` the moment `SIGNED_IN` fires (covers the broker popup case).
-  - The root `__root.tsx` subscriber invalidates router + query cache on identity events, and `_authenticated/route.tsx` re-gates with `getUser()` and redirects to `/auth` when unauthenticated.
+The DB already supports this: every relevant table has an `is_private` column. What's missing is (a) UI to set the flag on entry/edit, (b) server functions accepting the flag, and (c) full-feature lists inside `/vault` instead of the current "move out" stub.
 
-- **Admin = codyforbes@gmail.com**: confirmed in the database.
-  - Trigger `grant_admin_on_signup` auto-grants the `admin` role on signup for `codyforbes@gmail.com`.
-  - DB check returned `is_admin: true` for that user.
-  - `/admin/*` is gated by `useIsAdmin()` (server-side `has_role` check); every admin RPC re-checks `has_role(auth.uid(), 'admin')` server-side; `admin_audit_log` records every privileged action; `/admin` pages set `noindex`.
+## Plan
 
-## Production audit — targeted fixes only
+### 1. Server functions — accept `is_private`
 
-Scope: mobile-first polish and a few hardening passes. No feature changes, no schema changes.
+In `src/lib/data.functions.ts`, extend the input validators and inserts/updates for:
 
-### 1. Mobile-first verification pass (no code changes unless a defect is found)
-Walk every authed route at 375×812 (iPhone SE) and 414×896 (iPhone 14 Pro) via Playwright:
-`/today`, `/calendar`, `/priorities`, `/expenses`, `/pawn`, `/grocery`, `/history`, `/areas`, `/area/$slug`, `/house`, `/business`, `/todo`, `/vault`, `/billing`, `/settings`, `/admin/*`.
-Capture screenshots, verify:
-- No horizontal scroll, no clipped controls.
-- Bottom nav + AI bubble don't overlap primary CTAs (respect `env(safe-area-inset-bottom)`).
-- Tap targets ≥ 44×44 on key actions (add task, complete, delete).
-- Sidebar `Sheet` opens correctly on mobile; trigger reachable in `AppHeader`.
-- Modals/`Drawer`s scroll inside the viewport, never trap focus off-screen.
+- `createPriority`, `updatePriority`
+- `upsertExpense`
+- `upsertPawn`
+- `upsertTask`
+- `upsertCall`
+- `upsertGroceryItem`
 
-Only patch screens that visibly fail one of those checks.
+Add an optional `is_private: boolean` field; default `false` on insert; pass through on update so a user can move an item into or out of the Vault by toggling it in the edit dialog.
 
-### 2. AI bubble polish
-- Confirm bubble sits above `BottomNav` on mobile and clears the iOS home-indicator inset.
-- Confirm `getUserMedia` failure shows a clear toast (already wired) and bubble returns to idle.
-- Hide bubble on `/auth` (already done via `AiBubbleSlot`).
+Also add `calls` to `listVaultItems` in `src/lib/vault.functions.ts` so private calls show up under the Vault page, and extend the `ItemKind` enum used by `setItemPrivate` to include `calls` and `grocery_items` (already there).
 
-### 3. SEO / share metadata sanity
-- Re-verify every public route (`/`, `/about`, `/features`, `/pricing`, `/contact`, `/changelog`, `/legal/*`) has unique `title`, `description`, `og:*`, canonical pointing at `https://planit-me.lovable.app`.
-- `/auth` and `/admin/*` keep `robots: noindex`.
-- `sitemap.xml` and `robots.txt` use the correct host (already fixed last turn — re-verify).
+### 2. Vault scope — let lists fetch private rows
 
-### 4. Auth UX hardening (small)
-- `/auth`: surface a "Forgot password?" link calling `supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password' })` and add a minimal `/reset-password` public route that handles the `type=recovery` flow with `supabase.auth.updateUser({ password })`. This is required for production password support; without it password-reset emails dead-end at the home page.
-- Confirm the existing `signOutAndRedirect` is used everywhere a sign-out button exists (sidebar + settings).
+Add a single optional `private?: boolean` argument to each existing list server fn (`listPriorities`, `listTasks`, `listExpenses`, `listPawn`, `listGroceryItems`, `listCalls`). When `true`, filter `eq("is_private", true)` instead of `false`. Default stays `false`, so every existing call site keeps current behavior — Vault items remain hidden from Today, Calendar, Dashboard, exports, totals, and AI agent reads.
 
-### 5. Production sanity
-- Run the Supabase linter; address any new ERROR-level finding only.
-- Confirm `attachSupabaseAuth` is registered in `src/start.ts` (required for `requireSupabaseAuth` server fns).
-- Spot-check console for runtime errors on each route after the mobile pass.
+### 3. UI toggle on every entry form
 
-## Out of scope
+Add a single shared "Save to Vault (private)" switch to the edit dialog of:
 
-- No new features, tables, columns, or business logic.
-- No visual redesign — only fixes for screens that demonstrably break on mobile.
-- No edge-function or webhook changes.
+- Priorities (`/priorities`)
+- Tasks (`/house`, `/business`, `/todo`, `/area/$slug`)
+- Expenses (`/expenses`)
+- One Off's (`/pawn`)
+- Grocery (`/grocery`)
+- Calls (`/calls`)
 
-## Deliverables
+The control is a small `Switch` with a `Lock` icon, wired into the existing `Draft` state. On save it sends `is_private` to the server fn. On edit it pre-fills from the row, so toggling off moves an item out of the Vault and toggling on moves it in.
 
-- A short before/after report with mobile screenshots per route.
-- Targeted patches only where a route failed the mobile pass.
-- New `/reset-password` route + "Forgot password?" link on `/auth`.
-- Confirmation that `auth → /today` and admin gating are unchanged and still pass.
+### 4. Vault page — full feature parity
+
+Replace the compact "ItemGroup" stub in `src/routes/_authenticated/vault.tsx` with the same rich list components used on the normal pages, mounted in "private mode":
+
+- Reuse `PrioritiesList`, `TasksList`, `ExpensesList`, `PawnList`, `GroceryList`, `CallsList` by extracting each page's body into a reusable component that takes a `scope: "main" | "vault"` prop. The prop selects the query key (`["priorities", "vault"]` vs `["priorities"]`) and the `private` argument passed to the list server fn.
+- Inside `/vault`, render those components in tabs (Priorities · Tasks · Expenses · One Off's · Grocery · Calls · Notes) so users get the same search, sort, filter, range, edit dialog, recurrence, bulk delete, drag-reorder, toggle done/paid, status menus, and tap-to-dial they have outside the Vault.
+- New items created from inside the Vault default `is_private = true` (scope-aware default in the edit dialog).
+- Keep the existing Notes section and the Lock/PIN gate untouched.
+
+### 5. Cache + visibility rules (unchanged invariants, re-verified)
+
+- Today, Calendar, Dashboard, Export, Range queries, AI agent tools already filter `is_private = false` — keep that.
+- `onAuthStateChange` and route invalidation already refresh queries; the new `["…","vault"]` keys piggyback on that.
+- Vault stays session-only: `useVault.unlock()` flips on mount of `/vault`, off on unmount, so navigating away re-hides everything.
+
+## Technical notes
+
+- No database migration needed — `is_private` already exists on `priorities`, `expenses`, `pawn_items`, `tasks`, `grocery_items`, `calls`.
+- `setItemPrivate` already supports moving any owned item in/out of the Vault, so the toggle on the edit dialog can reuse it for existing rows; for new rows the upsert/create fn carries `is_private` directly.
+- Bulk delete already includes `calls`; no change there.
+- Files touched: `src/lib/data.functions.ts`, `src/lib/vault.functions.ts`, `src/routes/_authenticated/{priorities,expenses,pawn,grocery,calls,house,business,todo,area.$slug,vault}.tsx`, plus small shared `VaultToggle` component under `src/components/`.
