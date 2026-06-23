@@ -143,6 +143,7 @@ export type Database = {
       expenses: {
         Row: {
           amount: number
+          archived_at: string | null
           category: string | null
           created_at: string
           due_date: string | null
@@ -156,6 +157,7 @@ export type Database = {
         }
         Insert: {
           amount?: number
+          archived_at?: string | null
           category?: string | null
           created_at?: string
           due_date?: string | null
@@ -169,6 +171,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          archived_at?: string | null
           category?: string | null
           created_at?: string
           due_date?: string | null
