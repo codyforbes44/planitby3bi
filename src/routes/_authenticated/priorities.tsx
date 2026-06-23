@@ -204,7 +204,7 @@ export function PrioritiesView() {
             <span className="hidden sm:inline">Reorder</span>
           </Toggle>
           <Button
-            onClick={() => setEditing(emptyDraft())}
+            onClick={() => setEditing(emptyDraft(defaultPrivate))}
             className="hidden h-10 gap-2 md:inline-flex"
           >
             <Plus className="h-4 w-4" />New
@@ -248,7 +248,7 @@ export function PrioritiesView() {
           title={q ? "No matches" : "Nothing here yet"}
           description={q ? "Try a different search." : "Add the few things that matter most right now."}
           action={!q ? (
-            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+            <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="gap-2">
               <Plus className="h-4 w-4" />New priority
             </Button>
           ) : undefined}
@@ -270,6 +270,7 @@ export function PrioritiesView() {
                   onEdit={() => setEditing({
                     id: p.id, title: p.title, note: p.note ?? "",
                     due_date: p.due_date ?? "", recurrence: (p.recurrence as Recurrence) ?? "none",
+                    is_private: !!p.is_private,
                   })}
                   onDelete={() => deleteOne(p)}
                   reorderMode={canReorder}
@@ -296,7 +297,7 @@ export function PrioritiesView() {
 
       {/* Mobile FAB */}
       <Button
-        onClick={() => setEditing(emptyDraft())}
+        onClick={() => setEditing(emptyDraft(defaultPrivate))}
         className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
         size="icon"
         aria-label="New priority"
