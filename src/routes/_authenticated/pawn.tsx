@@ -26,7 +26,7 @@ import { DueBadge } from "@/components/due-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 
 export const Route = createFileRoute("/_authenticated/pawn")({
-  head: () => ({ meta: [{ title: "Pawn — plan.It" }] }),
+  head: () => ({ meta: [{ title: "One Off's — plan.It" }] }),
   component: Page,
 });
 
@@ -104,10 +104,10 @@ function Page() {
 
   return (
     <PageShell
-      title="Pawn"
+      title="One Off's"
       subtitle="Items to redeem before their deadline."
       action={
-        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New pawn item">
+        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New one off item">
           <Plus className="h-4 w-4" />
         </Button>
       }
@@ -150,10 +150,10 @@ function Page() {
         <EmptyState
           icon={<Coins className="h-5 w-5" />}
           title="Nothing here"
-          description="Track pawned items so you don't miss a redemption deadline."
+          description="Track one off items so you don't miss a redemption deadline."
           action={
             <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
-              <Plus className="h-4 w-4" />New pawn item
+              <Plus className="h-4 w-4" />New one off item
             </Button>
           }
         />

@@ -129,7 +129,7 @@ export function ExportMenu() {
       ["Grocery items to buy", String(totals.groceryOpen)],
       ["Expenses outstanding", money(totals.expensesDue)],
       ["Expenses paid (tracked)", money(totals.expensesPaid)],
-      ["Pawn active value", money(totals.pawnActive)],
+      ["One Off's active value", money(totals.pawnActive)],
       ["Vault notes", String(data.vaultNotes.length)],
       ["Task areas", String(data.areas.length)],
     ];
@@ -157,7 +157,7 @@ export function ExportMenu() {
       "1. Priorities",
       "2. Tasks (by area)",
       "3. Expenses",
-      "4. Pawn items",
+      "4. One Off's items",
       "5. Grocery list",
       "6. Vault notes",
       data.vaultNotes.length || priv.priorities.length || priv.expenses.length || priv.tasks.length || priv.pawn.length || priv.grocery.length
@@ -302,10 +302,10 @@ export function ExportMenu() {
       });
     }
 
-    // ---------- 4. Pawn ----------
-    sectionStart("4. Pawn items", `Active value ${money(totals.pawnActive)}`);
+    // ---------- 4. One Off's ----------
+    sectionStart("4. One Off's items", `Active value ${money(totals.pawnActive)}`);
     if (pub.pawn.length === 0) {
-      emptyNote("No pawn items to report.", 100);
+      emptyNote("No one off items to report.", 100);
     } else {
       autoTable(doc, {
         ...tableOpts,
@@ -426,7 +426,7 @@ export function ExportMenu() {
         priv.expenses.map((e: any) => [dash(e.name), money(e.amount), dash(e.due_date), e.paid ? "Paid" : "Due"]),
       );
       privSection(
-        `Pawn (${priv.pawn.length})`,
+        `One Off's (${priv.pawn.length})`,
         ["Item", "Amount", "Deadline", "Status"],
         priv.pawn.map((p: any) => [dash(p.item), money(p.amount), dash(p.deadline), dash(p.status)]),
       );
@@ -457,7 +457,7 @@ export function ExportMenu() {
       subject: "Personal organization export",
       author: userLabel,
       creator: "plan.It",
-      keywords: "plan.It, export, priorities, tasks, expenses, pawn, grocery, vault",
+      keywords: "plan.It, export, priorities, tasks, expenses, one off's, grocery, vault",
     });
 
     doc.save(`planit-report-${fileStamp}.pdf`);

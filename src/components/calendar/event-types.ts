@@ -18,7 +18,7 @@ export type CalendarEvent = {
 export const KIND_LABEL: Record<EventKind, string> = {
   priority: "Priority",
   expense: "Expense",
-  pawn: "Pawn",
+  pawn: "One Off's",
   task: "Task",
 };
 

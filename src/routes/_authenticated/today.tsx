@@ -58,7 +58,7 @@ function Today() {
   const upcoming: UpItem[] = [];
   for (const e of expenses) if (e.due_date) upcoming.push({ id: `e-${e.id}`, section: "Expense", title: `${e.name} · ${fmt(Number(e.amount))}`, date: e.due_date, href: "/expenses" });
   for (const t of tasks) if (t.due_date) upcoming.push({ id: `t-${t.id}`, section: t.area, title: t.title, date: t.due_date, href: `/area/${t.area}` });
-  for (const p of pawn) if (p.deadline) upcoming.push({ id: `p-${p.id}`, section: "Pawn", title: p.item, date: p.deadline, href: "/pawn" });
+  for (const p of pawn) if (p.deadline) upcoming.push({ id: `p-${p.id}`, section: "One Off's", title: p.item, date: p.deadline, href: "/pawn" });
   for (const pr of priorities) if (pr.due_date) upcoming.push({ id: `pr-${pr.id}`, section: "Priority", title: pr.title, date: pr.due_date, href: "/priorities" });
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
   const upcoming7 = upcoming.filter((u) => {
@@ -93,7 +93,7 @@ function Today() {
   const changedItems: { id: string; label: string; when: string; section: string }[] = [];
   for (const r of changed?.priorities ?? []) changedItems.push({ id: `cp-${r.id}`, label: r.done ? `Completed "${r.title}"` : `Updated "${r.title}"`, when: r.updated_at, section: "Priority" });
   for (const r of changed?.expenses ?? []) changedItems.push({ id: `ce-${r.id}`, label: r.paid ? `Paid "${r.name}"` : `Updated "${r.name}"`, when: r.updated_at, section: "Expense" });
-  for (const r of changed?.pawn ?? []) changedItems.push({ id: `cw-${r.id}`, label: `${r.status === "redeemed" ? "Redeemed" : "Updated"} "${r.item}"`, when: r.updated_at, section: "Pawn" });
+  for (const r of changed?.pawn ?? []) changedItems.push({ id: `cw-${r.id}`, label: `${r.status === "redeemed" ? "Redeemed" : "Updated"} "${r.item}"`, when: r.updated_at, section: "One Off's" });
   for (const r of changed?.tasks ?? []) changedItems.push({ id: `ct-${r.id}`, label: r.done ? `Completed "${r.title}"` : `Updated "${r.title}"`, when: r.updated_at, section: r.area });
   changedItems.sort((a, b) => b.when.localeCompare(a.when));
 
@@ -215,9 +215,9 @@ function Today() {
           )}
         </Card>
 
-        <Card title="Pawn — redeem soon" icon={<Coins className="h-4 w-4" />} href="/pawn">
+        <Card title="One Off's — redeem soon" icon={<Coins className="h-4 w-4" />} href="/pawn">
           {isLoading ? <CardSkeleton /> : pawn.length === 0 ? (
-            <Empty text="Nothing pawned." />
+            <Empty text="No one off's yet." />
           ) : (
             <ul className="space-y-2">
               {pawn.slice(0, 4).map((p) => {
