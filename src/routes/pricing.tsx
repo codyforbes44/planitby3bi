@@ -3,24 +3,15 @@ import { MarketingLayout, MarketingPage } from "@/components/marketing/marketing
 import { PricingTable } from "@/components/marketing/pricing-table";
 import { PlanComparison } from "@/components/marketing/plan-comparison";
 import { TRIAL_DAYS } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({
-    meta: [
-      { title: "Pricing — plan.It" },
-      { name: "description", content: `Simple plans. Try Pro free for ${TRIAL_DAYS} days. No credit card required.` },
-      { property: "og:title", content: "Pricing — plan.It" },
-      { property: "og:description", content: `Simple plans. Try Pro free for ${TRIAL_DAYS} days. No credit card required.` },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/pricing" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/pricing" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Pricing — plan.It",
+      description: `Simple plans. Try Pro free for ${TRIAL_DAYS} days. No credit card required.`,
+      path: "/pricing",
+    }),
   component: Pricing,
 });
 
