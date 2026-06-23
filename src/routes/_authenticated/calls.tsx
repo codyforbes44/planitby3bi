@@ -22,10 +22,11 @@ import { VirtualList } from "@/components/virtual-list";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm-dialog";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 export const Route = createFileRoute("/_authenticated/calls")({
   head: () => ({ meta: [{ title: "Calls — plan.It" }] }),
-  component: Page,
+  component: () => <CallsView />,
 });
 
 type Status =
@@ -51,13 +52,14 @@ type Draft = {
   status: Status;
   disposition: string;
   follow_up_at: string;
+  is_private: boolean;
 };
 
-function emptyDraft(): Draft {
+function emptyDraft(isPrivate = false): Draft {
   return {
     contact_name: "", phone: "", purpose: "",
     scheduled_at: "", status: "pending",
-    disposition: "", follow_up_at: "",
+    disposition: "", follow_up_at: "", is_private: isPrivate,
   };
 }
 
@@ -75,7 +77,11 @@ function fromIso(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function Page() {
+export function CallsView() {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
+  const baseKey = ["calls", scope] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listCalls);
@@ -83,8 +89,8 @@ function Page() {
   const del = useServerFn(deleteCall);
   const bulk = useServerFn(bulkDelete);
 
-  const { data: items = [], isLoading } = useQuery({ queryKey: ["calls"], queryFn: () => list({}) });
-  const inv = () => qc.invalidateQueries({ queryKey: ["calls"] });
+  const { data: items = [], isLoading } = useQuery({ queryKey: baseKey, queryFn: () => list({ data: { private: isVault } }) });
+  const inv = () => qc.invalidateQueries({ queryKey: baseKey });
 
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
   const removeMany = useMutation({
@@ -116,9 +122,15 @@ function Page() {
         status: d.status,
         disposition: d.disposition.trim() || null,
         follow_up_at: toIso(d.follow_up_at),
+        is_private: d.is_private,
       } });
     },
-    onSuccess: () => { inv(); setEditing(null); },
+    onSuccess: () => {
+      inv();
+      qc.invalidateQueries({ queryKey: ["calls"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      setEditing(null);
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -169,13 +181,13 @@ function Page() {
       title="Calls"
       subtitle="Phone calls to make and their dispositions."
       action={
-        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New call">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} size="icon" className="h-10 w-10 md:hidden" aria-label="New call">
           <Plus className="h-4 w-4" />
         </Button>
       }
     >
       <div className="mb-3 flex justify-end">
-        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New
         </Button>
       </div>
@@ -217,7 +229,7 @@ function Page() {
           title="No calls"
           description="Track phone calls you need to make and log how each one went."
           action={
-            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+            <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="gap-2">
               <Plus className="h-4 w-4" />New call
             </Button>
           }
@@ -274,6 +286,7 @@ function Page() {
                         status: (c.status as Status) ?? "pending",
                         disposition: c.disposition ?? "",
                         follow_up_at: fromIso(c.follow_up_at),
+                        is_private: !!c.is_private,
                       })}>
                         <Pencil className="h-4 w-4 mr-2" />Edit
                       </DropdownMenuItem>
@@ -324,7 +337,7 @@ function Page() {
       />
 
       <Button
-        onClick={() => setEditing(emptyDraft())}
+        onClick={() => setEditing(emptyDraft(defaultPrivate))}
         className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
         size="icon"
         aria-label="New call"
