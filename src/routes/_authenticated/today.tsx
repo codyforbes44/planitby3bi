@@ -9,6 +9,8 @@ import {
   Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check, RefreshCw,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/today")({
   head: () => ({ meta: [{ title: "Today — plan.It" }] }),
@@ -24,7 +26,28 @@ function Today() {
   const get = useServerFn(getDashboard);
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => get({}) });
   const getRoll = useServerFn(getRolloverPreview);
-  const { data: roll } = useQuery({ queryKey: ["rollover-preview"], queryFn: () => getRoll() });
+  const browserTz = useMemo(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+  }, []);
+  const [tz, setTz] = useState<string>(browserTz);
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("rolloverTz") : null;
+    if (saved) setTz(saved);
+  }, []);
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem("rolloverTz", tz);
+  }, [tz]);
+  const tzOptions = useMemo(() => {
+    try {
+      const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
+      if (all && all.length) return all;
+    } catch { /* fall through */ }
+    return Array.from(new Set(["UTC", browserTz]));
+  }, [browserTz]);
+  const { data: roll } = useQuery({
+    queryKey: ["rollover-preview", tz],
+    queryFn: () => getRoll({ data: { tz } }),
+  });
   const inv = () => {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["priorities"] });
