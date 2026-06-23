@@ -10,8 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/audit")({
+  head: () => appMeta("Audit log"),
   component: AuditPage,
 });
 

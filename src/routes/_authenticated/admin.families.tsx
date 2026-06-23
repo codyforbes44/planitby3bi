@@ -3,8 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listAdminFamilies } from "@/lib/admin.functions";
 import { format } from "date-fns";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/families")({
+  head: () => appMeta("Families"),
   component: FamiliesPage,
 });
 

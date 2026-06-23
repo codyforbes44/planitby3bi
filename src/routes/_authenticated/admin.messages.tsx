@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { listAdminMessages, resolveMessage } from "@/lib/admin.functions";
 import { format } from "date-fns";
 import { Mail } from "lucide-react";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
+  head: () => appMeta("Messages"),
   component: MessagesPage,
 });
 

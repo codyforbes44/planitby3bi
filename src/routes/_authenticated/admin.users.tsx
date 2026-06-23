@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin.functions";
 import { format } from "date-fns";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: UsersPage,

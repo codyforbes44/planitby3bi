@@ -9,8 +9,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { listAdminUsers, overrideSubscription, type AdminUserRow } from "@/lib/admin.functions";
+import { appMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/admin/subscriptions")({
+  head: () => appMeta("Subscriptions"),
   component: SubsPage,
 });
 
