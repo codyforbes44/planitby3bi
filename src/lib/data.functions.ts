@@ -365,22 +365,32 @@ function toCsv(rows: Record<string, unknown>[]): string {
 export const exportBundle = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [priorities, expenses, pawn, tasks] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("is_private", false).order("position"),
-      context.supabase.from("expenses").select("*").eq("is_private", false).order("created_at"),
-      context.supabase.from("pawn_items").select("*").eq("is_private", false).order("deadline"),
-      context.supabase.from("tasks").select("*").eq("is_private", false).order("area").order("created_at"),
+    const [priorities, expenses, pawn, tasks, grocery, areas, vaultNotes] = await Promise.all([
+      context.supabase.from("priorities").select("*").order("position"),
+      context.supabase.from("expenses").select("*").order("created_at"),
+      context.supabase.from("pawn_items").select("*").order("deadline", { nullsFirst: false }),
+      context.supabase.from("tasks").select("*").order("area").order("created_at"),
+      context.supabase.from("grocery_items").select("*").order("category").order("position"),
+      context.supabase.from("task_areas").select("*").order("position"),
+      context.supabase.from("vault_notes").select("*").order("updated_at", { ascending: false }),
     ]);
     return {
       priorities: priorities.data ?? [],
       expenses: expenses.data ?? [],
       pawn: pawn.data ?? [],
       tasks: tasks.data ?? [],
+      grocery: grocery.data ?? [],
+      areas: areas.data ?? [],
+      vaultNotes: vaultNotes.data ?? [],
+      user: { email: context.claims?.email ?? null, id: context.userId },
       csv: {
         "priorities.csv": toCsv((priorities.data ?? []) as any),
         "expenses.csv": toCsv((expenses.data ?? []) as any),
         "pawn.csv": toCsv((pawn.data ?? []) as any),
         "tasks.csv": toCsv((tasks.data ?? []) as any),
+        "grocery.csv": toCsv((grocery.data ?? []) as any),
+        "areas.csv": toCsv((areas.data ?? []) as any),
+        "vault-notes.csv": toCsv((vaultNotes.data ?? []) as any),
       },
     };
   });
