@@ -59,7 +59,8 @@ export function ExpensesView() {
   const defaultPrivate = useDefaultPrivate();
   const isVault = scope === "vault";
   const [status, setStatus] = useState("all");
-  const view: "active" | "archived" = status === "archived" ? "archived" : "active";
+  const [showArchived, setShowArchived] = useState(false);
+  const view: "active" | "all" = showArchived ? "all" : "active";
   const baseKey = ["expenses", scope, view] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -127,10 +128,7 @@ export function ExpensesView() {
 
   const filtered = useMemo(() => {
     let arr = items
-      .filter((e) =>
-        status === "all" || status === "archived" ? true :
-        status === "unpaid" ? !e.paid : e.paid,
-      )
+      .filter((e) => status === "all" ? true : status === "unpaid" ? !e.paid : e.paid)
       .filter((e) => cat === "all" ? true : (e.category ?? "other") === cat)
       .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true)
       .filter((e) => inRange(e.due_date, range.resolved));
@@ -200,7 +198,6 @@ export function ExpensesView() {
           { value: "all", label: "All" },
           { value: "unpaid", label: "Unpaid" },
           { value: "paid", label: "Paid" },
-          { value: "archived", label: "Archived" },
         ]}
         extras={
           <>
