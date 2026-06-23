@@ -8,8 +8,21 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { z } from "zod";
 
+const SAFE_DEFAULT = "/today";
+
+/** Only allow same-origin app paths. Reject protocol-relative, external, and the auth route itself. */
+function safeRedirect(value: unknown): string {
+  if (typeof value !== "string") return SAFE_DEFAULT;
+  const v = value.trim();
+  if (!v.startsWith("/")) return SAFE_DEFAULT;
+  if (v.startsWith("//") || v.startsWith("/\\")) return SAFE_DEFAULT; // protocol-relative
+  if (/[\r\n\t]/.test(v)) return SAFE_DEFAULT;
+  if (v === "/auth" || v.startsWith("/auth/") || v.startsWith("/auth?")) return SAFE_DEFAULT;
+  return v;
+}
+
 const searchSchema = z.object({
-  redirect: z.string().optional(),
+  redirect: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/auth")({
@@ -22,7 +35,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const navigate = useNavigate();
   const { redirect } = Route.useSearch();
-  const target = (redirect && redirect.startsWith("/") ? redirect : "/today") as "/today";
+  const target = safeRedirect(redirect) as "/today";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
