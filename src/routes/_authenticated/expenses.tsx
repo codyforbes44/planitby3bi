@@ -185,6 +185,18 @@ export function ExpensesView() {
 
       <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
 
+      <div className="mb-2 mt-2 flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        <Switch
+          id="show-archived"
+          checked={showArchived}
+          onCheckedChange={setShowArchived}
+          aria-label="Show archived expenses"
+        />
+        <Label htmlFor="show-archived" className="cursor-pointer select-none">
+          Show archived
+        </Label>
+      </div>
+
       <ListToolbar
         q={q} onQ={setQ}
         sort={sort} onSort={setSort}
