@@ -17,7 +17,6 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { CommandPalette } from "@/components/command-palette";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
-import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
