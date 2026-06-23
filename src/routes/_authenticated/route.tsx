@@ -14,6 +14,10 @@ import { ConfirmProvider } from "@/components/confirm-dialog";
 import { TrialBanner } from "@/components/paywall-banner";
 import { AiBubbleSlot } from "@/components/ai-bubble";
 import { differenceInCalendarDays, parseISO } from "date-fns";
+import { CommandPalette } from "@/components/command-palette";
+import { Button } from "@/components/ui/button";
+import { Search } from "lucide-react";
+import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -74,6 +78,7 @@ function AuthenticatedLayout() {
           </div>
         </div>
         <AiBubbleSlot />
+        <CommandPalette />
         <Toaster richColors position="top-center" />
       </SidebarProvider>
     </ConfirmProvider>
@@ -119,6 +124,22 @@ function AppHeader() {
       <div className="min-w-0 flex-1">
         <span className="block truncate font-serif text-base sm:text-lg">{title}</span>
       </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="gap-2 text-muted-foreground"
+        onClick={() => {
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+          );
+        }}
+        aria-label="Search"
+      >
+        <Search className="h-4 w-4" />
+        <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium sm:inline-flex">
+          ⌘K
+        </kbd>
+      </Button>
       <ExportMenu />
     </header>
   );
