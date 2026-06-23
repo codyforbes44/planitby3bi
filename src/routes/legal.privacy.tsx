@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { COMPANY_NAME, SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/privacy")({
-  head: () => ({
-    meta: [
-      { title: "Privacy Policy — plan.It" },
-      { name: "description", content: "How plan.It handles your data." },
-      { property: "og:title", content: "Privacy Policy — plan.It" },
-      { property: "og:description", content: "How plan.It handles your data." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/privacy" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/privacy" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Privacy Policy — plan.It",
+      description: "How plan.It handles your data.",
+      path: "/legal/privacy",
+    }),
   component: Privacy,
 });
 

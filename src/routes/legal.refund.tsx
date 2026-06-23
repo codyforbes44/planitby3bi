@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/refund")({
-  head: () => ({
-    meta: [
-      { title: "Refund Policy — plan.It" },
-      { name: "description", content: "When and how refunds work at plan.It." },
-      { property: "og:title", content: "Refund Policy — plan.It" },
-      { property: "og:description", content: "When and how refunds work at plan.It." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/refund" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/refund" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Refund Policy — plan.It",
+      description: "When and how refunds work at plan.It.",
+      path: "/legal/refund",
+    }),
   component: Refund,
 });
 
