@@ -6,4 +6,4 @@ Disallow: /invite/
 Disallow: /api/
 Disallow: /auth
 
-Sitemap: https://happy-life-manager.lovable.app/sitemap.xml
+Sitemap: https://planit-me.lovable.app/sitemap.xml
