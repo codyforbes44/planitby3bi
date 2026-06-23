@@ -46,7 +46,7 @@ function AUP() {
           family use; we may rate-limit or block traffic patterns that look automated.
         </li>
         <li>
-          Use the AI assistant features to produce content that is illegal, deceptive, harmful,
+          Use the AI Assistant features to produce content that is illegal, deceptive, harmful,
           sexually explicit involving minors, or designed to facilitate violence or self-harm.
         </li>
         <li>Resell, sublicense, or white-label the Service without our written permission.</li>
