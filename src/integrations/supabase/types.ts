@@ -687,6 +687,7 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
         Returns: undefined
       }
+      advance_recurrence: { Args: { _d: string; _r: string }; Returns: string }
       current_entitlements: {
         Args: never
         Returns: {
@@ -747,6 +748,7 @@ export type Database = {
       }
       leave_family: { Args: never; Returns: undefined }
       revoke_family_member: { Args: { _member: string }; Returns: undefined }
+      roll_recurring_items: { Args: never; Returns: Json }
       seed_initial_data: { Args: never; Returns: undefined }
     }
     Enums: {
