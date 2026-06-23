@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -11,10 +11,28 @@ import {
   type AdminUserRow,
 } from "@/lib/admin.functions";
 import { format } from "date-fns";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: UsersPage,
 });
+
+type SortKey = "email" | "plan" | "status" | "trial_ends_at" | "created_at";
+
+function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
+  if (rows.length === 0) return;
+  const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+  const esc = (v: unknown) => {
+    if (v === null || v === undefined) return "";
+    const s = typeof v === "string" ? v : JSON.stringify(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
 
 function UsersPage() {
   const list = useServerFn(listAdminUsers);
@@ -23,11 +41,32 @@ function UsersPage() {
   const endTrial = useServerFn(endUserTrial);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["admin-users", search],
     queryFn: () => list({ data: { search: search.trim() || null, limit: 200 } }),
   });
+
+  const sorted = useMemo(() => {
+    const arr = [...users];
+    arr.sort((a, b) => {
+      const av = (a as unknown as Record<string, unknown>)[sortKey];
+      const bv = (b as unknown as Record<string, unknown>)[sortKey];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      const cmp = String(av).localeCompare(String(bv), undefined, { numeric: true });
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return arr;
+  }, [users, sortKey, sortDir]);
+
+  const toggleSort = (k: SortKey) => {
+    if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(k); setSortDir("asc"); }
+  };
 
   const run = async (p: Promise<unknown>, msg: string) => {
     try {
@@ -43,28 +82,34 @@ function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by email…" className="max-w-sm" />
+        <div className="ml-auto flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">{sorted.length} users</span>
+          <Button size="sm" variant="outline" onClick={() => downloadCsv(`users-${new Date().toISOString().slice(0,10)}.csv`, sorted as unknown as Record<string, unknown>[])} disabled={sorted.length === 0}>
+            <Download className="mr-1 h-4 w-4" /> CSV
+          </Button>
+        </div>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 text-left">User</th>
-              <th className="px-3 py-2 text-left">Plan</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left">Trial ends</th>
-              <th className="px-3 py-2 text-left">Created</th>
+              <Th k="email" current={sortKey} dir={sortDir} onClick={toggleSort}>User</Th>
+              <Th k="plan" current={sortKey} dir={sortDir} onClick={toggleSort}>Plan</Th>
+              <Th k="status" current={sortKey} dir={sortDir} onClick={toggleSort}>Status</Th>
+              <Th k="trial_ends_at" current={sortKey} dir={sortDir} onClick={toggleSort}>Trial ends</Th>
+              <Th k="created_at" current={sortKey} dir={sortDir} onClick={toggleSort}>Created</Th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {isLoading ? (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Loading…</td></tr>
-            ) : users.length === 0 ? (
+            ) : sorted.length === 0 ? (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">No users.</td></tr>
             ) : (
-              users.map((u) => (
+              sorted.map((u) => (
                 <Row
                   key={u.user_id}
                   u={u}
@@ -78,6 +123,20 @@ function UsersPage() {
         </table>
       </div>
     </div>
+  );
+}
+
+function Th({ k, current, dir, onClick, children }: {
+  k: SortKey; current: SortKey; dir: "asc" | "desc"; onClick: (k: SortKey) => void; children: React.ReactNode;
+}) {
+  const Icon = current !== k ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className="px-3 py-2 text-left">
+      <button type="button" onClick={() => onClick(k)} className="inline-flex items-center gap-1 hover:text-foreground">
+        {children}
+        <Icon className="h-3 w-3 opacity-60" />
+      </button>
+    </th>
   );
 }
 
