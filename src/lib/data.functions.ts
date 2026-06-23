@@ -163,11 +163,12 @@ export const deleteExpense = createServerFn({ method: "POST" })
 // ---------- Pawn ----------
 export const listPawn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("pawn_items").select("*").eq("is_private", false).order("deadline", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
+      .from("pawn_items").select("*").eq("is_private", !!data.private).order("deadline", { ascending: true, nullsFirst: false });
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertPawn = createServerFn({ method: "POST" })
@@ -178,6 +179,7 @@ export const upsertPawn = createServerFn({ method: "POST" })
     amount: z.number().nonnegative(),
     deadline: z.string().nullable().optional(),
     status: z.enum(["active", "redeemed", "forfeited"]).optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
