@@ -14,6 +14,7 @@ export const listPriorities = createServerFn({ method: "GET" })
       .from("priorities")
       .select("*")
       .eq("is_private", !!data.private)
+      .is("deleted_at", null)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
     if (res.error) throw new Error(res.error.message);
@@ -87,7 +88,10 @@ export const deletePriority = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("priorities").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("priorities")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -184,7 +188,11 @@ export const listPawn = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const res = await context.supabase
-      .from("pawn_items").select("*").eq("is_private", !!data.private).order("deadline", { ascending: true, nullsFirst: false });
+      .from("pawn_items")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("deadline", { ascending: true, nullsFirst: false });
     if (res.error) throw new Error(res.error.message);
     return res.data ?? [];
   });
@@ -215,7 +223,10 @@ export const deletePawn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("pawn_items").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("pawn_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -232,7 +243,13 @@ export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ area: Area.optional(), private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    let q = context.supabase.from("tasks").select("*").eq("is_private", !!data.private).order("done").order("created_at");
+    let q = context.supabase
+      .from("tasks")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("done")
+      .order("created_at");
     if (data.area) q = q.eq("area", data.area);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -291,7 +308,10 @@ export const deleteTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("tasks").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("tasks")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
