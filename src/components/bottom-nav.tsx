@@ -21,7 +21,7 @@ const items = [
 
 const moreLinks = [
   { label: "Expenses", to: "/expenses" as const, icon: Receipt },
-  { label: "Pawn", to: "/pawn" as const, icon: Coins },
+  { label: "One Off's", to: "/pawn" as const, icon: Coins },
   { label: "History", to: "/history" as const, icon: Archive },
   { label: "Vault", to: "/vault" as const, icon: Lock },
   { label: "Manage categories", to: "/areas" as const, icon: FolderCog },

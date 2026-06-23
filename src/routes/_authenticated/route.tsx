@@ -50,7 +50,7 @@ function AuthenticatedLayout() {
       if (!e.paid && isAlertable(e.due_date)) due.push({ section: "expenses", id: `exp-${e.id}`, title: `Bill due: ${e.name}`, when: `$${Number(e.amount).toFixed(0)} on ${e.due_date}` });
     }
     for (const p of data.pawn ?? []) {
-      if (p.status === "active" && isAlertable(p.deadline)) due.push({ section: "pawn", id: `pawn-${p.id}`, title: `Pawn deadline: ${p.item}`, when: p.deadline ?? "" });
+      if (p.status === "active" && isAlertable(p.deadline)) due.push({ section: "pawn", id: `pawn-${p.id}`, title: `One Off's deadline: ${p.item}`, when: p.deadline ?? "" });
     }
     return due;
   });
@@ -85,7 +85,7 @@ const SECTION_TITLES: Record<string, string> = {
   "/calendar": "Calendar",
   "/priorities": "Priorities",
   "/expenses": "Expenses",
-  "/pawn": "Pawn",
+  "/pawn": "One Off's",
   "/grocery": "Grocery",
   "/history": "History",
   "/areas": "Categories",

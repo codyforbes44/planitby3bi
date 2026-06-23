@@ -21,7 +21,7 @@ const sections = [
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Priorities", url: "/priorities", icon: Star },
   { title: "Expenses", url: "/expenses", icon: Receipt },
-  { title: "Pawn", url: "/pawn", icon: Coins },
+  { title: "One Off's", url: "/pawn", icon: Coins },
   { title: "Grocery", url: "/grocery", icon: ShoppingBasket },
   { title: "History", url: "/history", icon: Archive },
   { title: "Vault", url: "/vault", icon: Lock },

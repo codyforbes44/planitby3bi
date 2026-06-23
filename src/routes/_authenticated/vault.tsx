@@ -201,7 +201,7 @@ function VaultContents() {
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-serif text-lg">Private items</h2>
           <div className="text-xs text-muted-foreground">
-            ${totals.expenses.toFixed(0)} expenses \u00b7 ${totals.pawn.toFixed(0)} pawn
+            ${totals.expenses.toFixed(0)} expenses \u00b7 ${totals.pawn.toFixed(0)} one off's
           </div>
         </div>
 
@@ -210,7 +210,7 @@ function VaultContents() {
             <ItemGroup label="Priorities" items={itemsQ.data.priorities} onUnprivate={(id) => unprivate.mutate({ kind: "priorities", id })} render={(p: any) => p.title} />
             <ItemGroup label="Tasks"      items={itemsQ.data.tasks}      onUnprivate={(id) => unprivate.mutate({ kind: "tasks",      id })} render={(t: any) => `${t.title} \u00b7 ${t.area}`} />
             <ItemGroup label="Expenses"   items={itemsQ.data.expenses}   onUnprivate={(id) => unprivate.mutate({ kind: "expenses",   id })} render={(e: any) => `${e.name} \u00b7 $${Number(e.amount).toFixed(0)}`} />
-            <ItemGroup label="Pawn"       items={itemsQ.data.pawn}       onUnprivate={(id) => unprivate.mutate({ kind: "pawn_items", id })} render={(p: any) => `${p.item} \u00b7 $${Number(p.amount).toFixed(0)}`} />
+            <ItemGroup label="One Off's"  items={itemsQ.data.pawn}       onUnprivate={(id) => unprivate.mutate({ kind: "pawn_items", id })} render={(p: any) => `${p.item} \u00b7 $${Number(p.amount).toFixed(0)}`} />
             <ItemGroup label="Grocery"    items={itemsQ.data.grocery}    onUnprivate={(id) => unprivate.mutate({ kind: "grocery_items", id })} render={(g: any) => g.name} />
           </div>
         )}

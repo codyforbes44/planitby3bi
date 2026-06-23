@@ -36,7 +36,7 @@ const features = [
   { icon: ShoppingBasket, title: "Smart grocery", body: "Quick add with quantity, aisle, and running price total." },
   { icon: Star, title: "Priorities", body: "Rank what matters. Re-rank with a drag. Never lose the thread." },
   { icon: Receipt, title: "Expenses", body: "Bills, due dates, paid history. Plain and honest." },
-  { icon: Coins, title: "Pawn tracker", body: "Track redeem deadlines so you never lose a thing." },
+  { icon: Coins, title: "One Off's tracker", body: "Track redeem deadlines so you never lose a thing." },
   { icon: Sparkles, title: "AI assistant", body: "Brain-dump and let it sort tasks into the right list." },
   { icon: Check, title: "Reminders", body: "Notify you the moment something needs doing." },
 ];
