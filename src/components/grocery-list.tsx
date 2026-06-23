@@ -27,7 +27,7 @@ import { ListSkeleton } from "@/components/list-skeleton";
 import { useConfirm } from "@/components/confirm-dialog";
 import { toast } from "sonner";
 import {
-  ShoppingBasket, Plus, Trash2, Pencil, Eraser, ChevronDown, ChevronRight,
+  ShoppingBasket, Plus, Trash2, Pencil, Eraser, ChevronDown, ChevronRight, Check,
 } from "lucide-react";
 import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
@@ -305,7 +305,14 @@ const ShopRow = memo(function ShopRow({
         className="flex flex-1 items-center gap-3 px-3 py-3 text-left min-h-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-pressed={row.checked}
       >
-        <Checkbox checked={row.checked} aria-label={`Mark ${row.name}`} className="pointer-events-none" />
+        <span
+          aria-hidden
+          className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border ${
+            row.checked ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background"
+          }`}
+        >
+          {row.checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+        </span>
         <span className="flex-1 min-w-0">
           <span className={`block text-sm sm:text-base ${row.checked ? "line-through text-muted-foreground" : ""}`}>
             {row.name}
