@@ -212,9 +212,9 @@ const Area = z.string().min(1).max(64);
 
 export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ area: Area.optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ area: Area.optional(), private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    let q = context.supabase.from("tasks").select("*").eq("is_private", false).order("done").order("created_at");
+    let q = context.supabase.from("tasks").select("*").eq("is_private", !!data.private).order("done").order("created_at");
     if (data.area) q = q.eq("area", data.area);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -231,6 +231,7 @@ export const upsertTask = createServerFn({ method: "POST" })
     due_date: z.string().nullable().optional(),
     done: z.boolean().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
