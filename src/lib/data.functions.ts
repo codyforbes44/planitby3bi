@@ -962,3 +962,63 @@ export const emptyTrash = createServerFn({ method: "POST" })
     }
     return { ok: true, count: total };
   });
+
+// ---------- Global search ----------
+export type SearchHit = {
+  kind: "priority" | "task" | "expense" | "pawn" | "note";
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  to: string;
+};
+
+export const searchAll = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ q: z.string().min(1).max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<SearchHit[]> => {
+    const like = `%${data.q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    const [pri, tsk, exp, pwn, nts] = await Promise.all([
+      context.supabase
+        .from("priorities")
+        .select("id,title,note,due_date")
+        .is("deleted_at", null)
+        .or(`title.ilike.${like},note.ilike.${like}`)
+        .limit(8),
+      context.supabase
+        .from("tasks")
+        .select("id,title,area,project")
+        .is("deleted_at", null)
+        .or(`title.ilike.${like},project.ilike.${like}`)
+        .limit(8),
+      context.supabase
+        .from("expenses")
+        .select("id,name,category,amount,due_date")
+        .or(`name.ilike.${like},category.ilike.${like}`)
+        .limit(8),
+      context.supabase
+        .from("pawn_items")
+        .select("id,item,amount,status")
+        .is("deleted_at", null)
+        .ilike("item", like)
+        .limit(8),
+      context.supabase
+        .from("vault_notes")
+        .select("id,title,body")
+        .is("deleted_at", null)
+        .or(`title.ilike.${like},body.ilike.${like}`)
+        .limit(8),
+    ]);
+    const hits: SearchHit[] = [];
+    for (const r of pri.data ?? []) hits.push({ kind: "priority", id: r.id, title: r.title, subtitle: r.due_date ?? r.note ?? null, to: "/priorities" });
+    for (const r of tsk.data ?? []) {
+      const area = (r as { area?: string }).area;
+      const to = area === "house" ? "/house" : area === "business" ? "/business" : area === "todo" ? "/todo" : `/area/${encodeURIComponent(area ?? "")}`;
+      hits.push({ kind: "task", id: r.id, title: r.title, subtitle: (r as { project?: string }).project ?? area ?? null, to });
+    }
+    for (const r of exp.data ?? []) hits.push({ kind: "expense", id: r.id, title: r.name, subtitle: r.due_date ? `Due ${r.due_date} · $${Number(r.amount).toFixed(2)}` : `$${Number(r.amount).toFixed(2)}`, to: "/expenses" });
+    for (const r of pwn.data ?? []) hits.push({ kind: "pawn", id: r.id, title: r.item, subtitle: `${r.status} · $${Number(r.amount).toFixed(2)}`, to: "/pawn" });
+    for (const r of nts.data ?? []) hits.push({ kind: "note", id: r.id, title: r.title, subtitle: (r as { body?: string }).body?.slice(0, 80) ?? null, to: "/vault" });
+    return hits;
+  });
