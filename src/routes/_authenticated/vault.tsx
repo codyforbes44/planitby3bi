@@ -217,7 +217,7 @@ function VaultContents() {
 
 function VaultTasks() {
   const list = useServerFn(listAreas);
-  const { data: areas = [] } = useQ({ queryKey: ["areas"], queryFn: () => list({}) });
+  const { data: areas = [] } = useQuery({ queryKey: ["areas"], queryFn: () => list({}) });
   const first = areas[0]?.slug ?? "todo";
   const [slug, setSlug] = useState<string>(first);
   // keep slug in sync once areas load
