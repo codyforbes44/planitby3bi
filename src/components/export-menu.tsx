@@ -231,12 +231,32 @@ export function ExportMenu() {
       renderSection(col, s);
     });
 
-    // Footer
-    doc.setFont("helvetica", "normal");
+    // ---------- Footer ----------
+    const footerY = pageH - footerH;
+    doc.setDrawColor(220);
+    doc.setLineWidth(0.5);
+    doc.line(margin, footerY + 6, pageW - margin, footerY + 6);
+
+    const totalItems =
+      pub.priorities.length + pub.tasks.length + pub.expenses.length +
+      pub.pawn.length + pub.grocery.length + data.vaultNotes.length;
+
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
+    doc.setTextColor(0);
+    doc.text("plan.It", margin, footerY + 18);
+    doc.setFont("helvetica", "normal");
     doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text(`plan.It · ${fileStamp}`, margin, pageH - 14);
-    doc.text("Single-page snapshot · Letter", pageW - margin, pageH - 14, { align: "right" });
+    doc.text(`· Exported ${fileStamp}`, margin + 28, footerY + 18);
+
+    doc.text(
+      `${sections.length} sections · ${totalItems} items`,
+      pageW / 2,
+      footerY + 18,
+      { align: "center" }
+    );
+
+    doc.text("Single-page snapshot · Letter", pageW - margin, footerY + 18, { align: "right" });
     doc.setTextColor(0);
 
     // Metadata for "print-ready" PDF properties
