@@ -26,6 +26,8 @@ import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
 import { inRange } from "@/lib/date-range";
 import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
+import { Switch } from "@/components/ui/switch";
+import { format, parseISO } from "date-fns";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses — plan.It" }] }),
@@ -57,7 +59,8 @@ export function ExpensesView() {
   const defaultPrivate = useDefaultPrivate();
   const isVault = scope === "vault";
   const [status, setStatus] = useState("all");
-  const view: "active" | "archived" = status === "archived" ? "archived" : "active";
+  const [showArchived, setShowArchived] = useState(false);
+  const view: "active" | "all" = showArchived ? "all" : "active";
   const baseKey = ["expenses", scope, view] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -125,10 +128,7 @@ export function ExpensesView() {
 
   const filtered = useMemo(() => {
     let arr = items
-      .filter((e) =>
-        status === "all" || status === "archived" ? true :
-        status === "unpaid" ? !e.paid : e.paid,
-      )
+      .filter((e) => status === "all" ? true : status === "unpaid" ? !e.paid : e.paid)
       .filter((e) => cat === "all" ? true : (e.category ?? "other") === cat)
       .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true)
       .filter((e) => inRange(e.due_date, range.resolved));
@@ -185,6 +185,18 @@ export function ExpensesView() {
 
       <RangeFilterBar value={range.value} onChange={range.setValue} count={filtered.length} />
 
+      <div className="mb-2 mt-2 flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        <Switch
+          id="show-archived"
+          checked={showArchived}
+          onCheckedChange={setShowArchived}
+          aria-label="Show archived expenses"
+        />
+        <Label htmlFor="show-archived" className="cursor-pointer select-none">
+          Show archived
+        </Label>
+      </div>
+
       <ListToolbar
         q={q} onQ={setQ}
         sort={sort} onSort={setSort}
@@ -198,7 +210,6 @@ export function ExpensesView() {
           { value: "all", label: "All" },
           { value: "unpaid", label: "Unpaid" },
           { value: "paid", label: "Paid" },
-          { value: "archived", label: "Archived" },
         ]}
         extras={
           <>
@@ -258,9 +269,19 @@ export function ExpensesView() {
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider">
                   {e.category ?? "other"}
                 </span>
+                {e.due_date && (
+                  <span className="font-medium text-foreground/80">
+                    {format(parseISO(e.due_date), "MMM d, yyyy")}
+                  </span>
+                )}
                 <DueBadge date={e.due_date} />
                 {e.recurrence && e.recurrence !== "none" && (
                   <span className="uppercase tracking-wider">{e.recurrence}</span>
+                )}
+                {e.archived_at && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                    archived
+                  </span>
                 )}
               </>
             );
