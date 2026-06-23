@@ -9,6 +9,8 @@ import {
   Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check, RefreshCw,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/today")({
   head: () => ({ meta: [{ title: "Today — plan.It" }] }),
@@ -24,7 +26,28 @@ function Today() {
   const get = useServerFn(getDashboard);
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => get({}) });
   const getRoll = useServerFn(getRolloverPreview);
-  const { data: roll } = useQuery({ queryKey: ["rollover-preview"], queryFn: () => getRoll() });
+  const browserTz = useMemo(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+  }, []);
+  const [tz, setTz] = useState<string>(browserTz);
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("rolloverTz") : null;
+    if (saved) setTz(saved);
+  }, []);
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem("rolloverTz", tz);
+  }, [tz]);
+  const tzOptions = useMemo(() => {
+    try {
+      const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
+      if (all && all.length) return all;
+    } catch { /* fall through */ }
+    return Array.from(new Set(["UTC", browserTz]));
+  }, [browserTz]);
+  const { data: roll } = useQuery({
+    queryKey: ["rollover-preview", tz],
+    queryFn: () => getRoll({ data: { tz } }),
+  });
   const inv = () => {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["priorities"] });
@@ -278,6 +301,19 @@ function Today() {
         </Card>
 
         <Card title="Rolling forward overnight" icon={<RefreshCw className="h-4 w-4" />} href="/calendar">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="text-[10px] uppercase tracking-widest text-muted-foreground shrink-0">Timezone</span>
+            <Select value={tz} onValueChange={setTz}>
+              <SelectTrigger className="h-7 text-xs">
+                <SelectValue placeholder="Timezone" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {tzOptions.map((z) => (
+                  <SelectItem key={z} value={z} className="text-xs">{z}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {(() => {
             const items: { id: string; section: string; title: string; from: string; to: string; cadence: string }[] = [];
             for (const r of roll?.priorities ?? []) items.push({ id: `rp-${r.id}`, section: "Priority", title: r.title, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
@@ -285,10 +321,20 @@ function Today() {
             for (const r of roll?.expenses ?? []) items.push({ id: `re-${r.id}`, section: "Expense", title: `${r.name} · ${fmt(Number(r.amount))}`, from: r.due_date as string, to: r.next_due, cadence: r.recurrence as string });
             if (!roll) return <CardSkeleton />;
             if (items.length === 0) return <Empty text="Nothing to roll forward." />;
+            const localCron = (() => {
+              try {
+                // 00:10 UTC today, rendered in the chosen tz.
+                const d = new Date();
+                d.setUTCHours(0, 10, 0, 0);
+                return new Intl.DateTimeFormat(undefined, {
+                  timeZone: tz, hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+                }).format(d);
+              } catch { return "00:10 UTC"; }
+            })();
             return (
               <>
                 <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                  {items.length} item{items.length === 1 ? "" : "s"} · advances at 00:10 UTC
+                  {items.length} item{items.length === 1 ? "" : "s"} · advances at {localCron}
                 </div>
                 <ul className="space-y-1.5 text-sm">
                   {items.slice(0, 6).map((it) => (
