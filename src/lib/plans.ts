@@ -49,8 +49,8 @@ export const PLANS: Plan[] = [
     features: [
       "Unlimited tasks & categories",
       "Full calendar + unlimited history",
-      "Smart grocery list with price tracking",
-      "AI assistant & brain-dump",
+      "Smart Grocery list with price tracking",
+      "AI Assistant & brain-dump",
       "Reminders, recurring items, exports",
       "Priority support",
     ],
