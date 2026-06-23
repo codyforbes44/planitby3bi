@@ -552,16 +552,17 @@ const GroceryCategoryEnum = z.enum([
 
 export const listGrocery = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
       .from("grocery_items")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("checked", { ascending: true })
       .order("position", { ascending: true })
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const addGroceryItem = createServerFn({ method: "POST" })
@@ -574,6 +575,7 @@ export const addGroceryItem = createServerFn({ method: "POST" })
     note: z.string().max(280).nullable().optional(),
     aisle: z.string().max(32).nullable().optional(),
     est_price: z.number().nonnegative().nullable().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: max } = await context.supabase
@@ -592,6 +594,7 @@ export const addGroceryItem = createServerFn({ method: "POST" })
         aisle: data.aisle ?? null,
         est_price: data.est_price ?? null,
         position,
+        is_private: !!data.is_private,
       })
       .select().single();
     if (error) throw new Error(error.message);
@@ -610,6 +613,7 @@ export const updateGroceryItem = createServerFn({ method: "POST" })
     aisle: z.string().max(32).nullable().optional(),
     est_price: z.number().nonnegative().nullable().optional(),
     checked: z.boolean().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
