@@ -34,10 +34,11 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 export const Route = createFileRoute("/_authenticated/priorities")({
   head: () => ({ meta: [{ title: "Priorities — plan.It" }] }),
-  component: Page,
+  component: PageRoute,
 });
 
 type Draft = {
@@ -46,13 +47,22 @@ type Draft = {
   note: string;
   due_date: string;
   recurrence: Recurrence;
+  is_private: boolean;
 };
 
-function emptyDraft(): Draft {
-  return { title: "", note: "", due_date: "", recurrence: "none" };
+function emptyDraft(isPrivate = false): Draft {
+  return { title: "", note: "", due_date: "", recurrence: "none", is_private: isPrivate };
 }
 
-function Page() {
+function PageRoute() {
+  return <PrioritiesView />;
+}
+
+export function PrioritiesView() {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
+  const baseKey = ["priorities", scope] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listPriorities);
@@ -63,14 +73,14 @@ function Page() {
   const reorder = useServerFn(reorderPriorities);
 
   const { data: items = [], isLoading } = useQuery({
-    queryKey: ["priorities"], queryFn: () => list({}),
+    queryKey: baseKey, queryFn: () => list({ data: { private: isVault } }),
   });
-  const inv = () => qc.invalidateQueries({ queryKey: ["priorities"] });
+  const inv = () => qc.invalidateQueries({ queryKey: baseKey });
 
   const flip = useMutation({
     mutationFn: (v: { id: string; done: boolean }) => update({ data: v }),
     onMutate: async (v) => {
-      qc.setQueryData<any[]>(["priorities"], (prev = []) =>
+      qc.setQueryData<any[]>(baseKey as unknown as readonly unknown[], (prev = []) =>
         prev.map((p) => (p.id === v.id ? { ...p, done: v.done } : p)),
       );
     },
@@ -88,12 +98,19 @@ function Page() {
   const save = useMutation({
     mutationFn: async (d: Draft & { id?: string }) => {
       if (d.id) {
-        await update({ data: { id: d.id, title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } });
+        await update({ data: { id: d.id, title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence, is_private: d.is_private } });
       } else {
-        await create({ data: { title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence } });
+        await create({ data: { title: d.title, note: d.note || null, due_date: d.due_date || null, recurrence: d.recurrence, is_private: d.is_private } });
       }
     },
-    onSuccess: () => { inv(); setEditing(null); },
+    onSuccess: () => {
+      inv();
+      // Item may have crossed scope boundary — invalidate the other view too.
+      qc.invalidateQueries({ queryKey: ["priorities"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      setEditing(null);
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -162,9 +179,9 @@ function Page() {
     <PageShell
       title="Priorities"
       subtitle="The few things that matter most right now."
-      action={
+      action={isVault ? null :
         <Button
-          onClick={() => setEditing(emptyDraft())}
+          onClick={() => setEditing(emptyDraft(defaultPrivate))}
           size="icon"
           className="h-10 w-10 md:hidden"
           aria-label="New priority"
