@@ -41,7 +41,7 @@ const entries = [
   {
     date: "Jun 15, 2026",
     version: "0.8",
-    title: "Smart grocery list",
+    title: "Smart Grocery list",
     items: ["Quick add with natural-language parsing", "Aisle grouping in shopping mode", "Running price total"],
   },
   {
