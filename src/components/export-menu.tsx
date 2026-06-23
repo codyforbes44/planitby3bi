@@ -59,20 +59,37 @@ export function ExportMenu() {
       groceryOpen: pub.grocery.filter((g: any) => !g.checked).length,
     };
 
-    // ---------- Header bar ----------
+    // ---------- Header band ----------
+    const headerH = 56;
     doc.setFillColor(brand[0], brand[1], brand[2]);
-    doc.rect(0, 0, pageW, 3, "F");
+    doc.rect(0, 0, pageW, headerH, "F");
+    // Accent underline
+    doc.setFillColor(255, 255, 255);
+    doc.setGState(new (doc as any).GState({ opacity: 0.25 }));
+    doc.rect(0, headerH - 1, pageW, 1, "F");
+    doc.setGState(new (doc as any).GState({ opacity: 1 }));
+
+    // Brand mark
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.setTextColor(0);
-    doc.text("plan.It — Personal Report", margin, 28);
+    doc.setFontSize(18);
+    doc.setTextColor(255, 255, 255);
+    doc.text("plan.It", margin, 26);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Personal Report", margin, 42);
+
+    // Right-aligned meta
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text(userLabel, pageW - margin, 26, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
-    doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text(`${userLabel}  ·  Generated ${generatedAt}`, pageW - margin, 28, { align: "right" });
+    doc.text(`Generated ${generatedAt}`, pageW - margin, 42, { align: "right" });
+    doc.setTextColor(0);
 
     // Stat strip
-    const stripY = 42;
+    const stripY = headerH + 14;
     const stripH = 36;
     doc.setDrawColor(230);
     doc.setFillColor(250, 248, 245);
@@ -100,8 +117,9 @@ export function ExportMenu() {
     });
 
     // ---------- Section renderer ----------
+    const footerH = 28;
     const bodyTop = stripY + stripH + 14;
-    const bodyBottom = pageH - 24;
+    const bodyBottom = pageH - footerH;
     const bodyH = bodyBottom - bodyTop;
     const colX = [margin, margin + colW + gutter];
     const colCursorY = [bodyTop, bodyTop];
