@@ -890,3 +890,75 @@ export const deleteCall = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ---------- Trash (soft-deleted items) ----------
+const TrashKind = z.enum(["priorities", "tasks", "pawn_items", "vault_notes"]);
+export type TrashKind = z.infer<typeof TrashKind>;
+
+export interface TrashRow {
+  kind: TrashKind;
+  id: string;
+  label: string;
+  deleted_at: string;
+}
+
+export const listTrash = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [p, t, pw, v] = await Promise.all([
+      context.supabase.from("priorities").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("tasks").select("id, title, area, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("pawn_items").select("id, item, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("vault_notes").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+    ]);
+    const rows: TrashRow[] = [];
+    for (const r of p.data ?? []) rows.push({ kind: "priorities", id: r.id, label: r.title, deleted_at: r.deleted_at as string });
+    for (const r of t.data ?? []) rows.push({ kind: "tasks", id: r.id, label: `${r.title}${r.area ? ` · ${r.area}` : ""}`, deleted_at: r.deleted_at as string });
+    for (const r of pw.data ?? []) rows.push({ kind: "pawn_items", id: r.id, label: r.item, deleted_at: r.deleted_at as string });
+    for (const r of v.data ?? []) rows.push({ kind: "vault_notes", id: r.id, label: r.title || "Untitled note", deleted_at: r.deleted_at as string });
+    return rows.sort((a, b) => (b.deleted_at ?? "").localeCompare(a.deleted_at ?? ""));
+  });
+
+function trashTable(supabase: any, kind: TrashKind) {
+  return supabase.from(kind) as {
+    update: (p: Record<string, unknown>) => { eq: (col: string, val: string) => Promise<{ error: { message: string } | null }> } & { not: (col: string, op: string, val: null) => Promise<{ error: { message: string } | null }> };
+    delete: () => { eq: (col: string, val: string) => Promise<{ error: { message: string } | null }> } & { not: (col: string, op: string, val: null) => Promise<{ error: { message: string } | null }> };
+  };
+}
+
+export const restoreItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: TrashKind, id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await trashTable(context.supabase, data.kind)
+      .update({ deleted_at: null })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const purgeItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: TrashKind, id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await trashTable(context.supabase, data.kind)
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const emptyTrash = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const kinds: TrashKind[] = ["priorities", "tasks", "pawn_items", "vault_notes"];
+    let total = 0;
+    for (const k of kinds) {
+      const { error, count } = await (context.supabase.from(k) as any)
+        .delete({ count: "exact" })
+        .not("deleted_at", "is", null);
+      if (error) throw new Error(error.message);
+      total += count ?? 0;
+    }
+    return { ok: true, count: total };
+  });

@@ -9,6 +9,7 @@ export const listVaultNotes = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("vault_notes")
       .select("*")
+      .is("deleted_at", null)
       .order("updated_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
@@ -52,7 +53,7 @@ export const deleteVaultNote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("vault_notes")
-      .delete()
+      .update({ deleted_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -63,10 +64,10 @@ export const listVaultItems = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const [priorities, expenses, pawn, tasks, grocery, calls] = await Promise.all([
-      context.supabase.from("priorities").select("*").eq("is_private", true).order("position"),
+      context.supabase.from("priorities").select("*").eq("is_private", true).is("deleted_at", null).order("position"),
       context.supabase.from("expenses").select("*").eq("is_private", true).order("created_at"),
-      context.supabase.from("pawn_items").select("*").eq("is_private", true).order("deadline", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").eq("is_private", true).order("created_at"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", true).is("deleted_at", null).order("deadline", { nullsFirst: false }),
+      context.supabase.from("tasks").select("*").eq("is_private", true).is("deleted_at", null).order("created_at"),
       context.supabase.from("grocery_items").select("*").eq("is_private", true).order("position"),
       context.supabase.from("calls").select("*").eq("is_private", true).order("scheduled_at", { nullsFirst: false }),
     ]);
