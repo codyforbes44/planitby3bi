@@ -24,25 +24,25 @@ export function ExportMenu() {
     const { default: jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
 
-    // A4 portrait, print-ready
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
-    const pageW = doc.internal.pageSize.getWidth();
-    const pageH = doc.internal.pageSize.getHeight();
-    const margin = 48; // ~0.67"
+    // Single-page A4 landscape, dense 2-column layout.
+    const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+    const pageW = doc.internal.pageSize.getWidth();   // ~842
+    const pageH = doc.internal.pageSize.getHeight();  // ~595
+    const margin = 24;
     const contentW = pageW - margin * 2;
+    const gutter = 12;
+    const colW = (contentW - gutter) / 2;
     const brand: [number, number, number] = [180, 84, 26];
     const muted: [number, number, number] = [110, 110, 110];
     const today = new Date();
-    const generatedAt = format(today, "EEEE, MMMM d, yyyy 'at' h:mm a");
+    const generatedAt = format(today, "MMM d, yyyy 'at' h:mm a");
     const fileStamp = format(today, "yyyy-MM-dd");
     const userLabel = data.user?.email ?? "Personal export";
 
     const money = (n: unknown) =>
       `$${Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const dash = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
-    const yesNo = (v: unknown) => (v ? "Yes" : "No");
 
-    // Split public vs private (vault)
     const pub = {
       priorities: data.priorities.filter((p: any) => !p.is_private),
       expenses: data.expenses.filter((e: any) => !e.is_private),
@@ -50,14 +50,6 @@ export function ExportMenu() {
       tasks: data.tasks.filter((t: any) => !t.is_private),
       grocery: data.grocery.filter((g: any) => !g.is_private),
     };
-    const priv = {
-      priorities: data.priorities.filter((p: any) => p.is_private),
-      expenses: data.expenses.filter((e: any) => e.is_private),
-      pawn: data.pawn.filter((p: any) => p.is_private),
-      tasks: data.tasks.filter((t: any) => t.is_private),
-      grocery: data.grocery.filter((g: any) => g.is_private),
-    };
-
     const totals = {
       expensesDue: pub.expenses.filter((e: any) => !e.paid).reduce((a: number, b: any) => a + Number(b.amount ?? 0), 0),
       expensesPaid: pub.expenses.filter((e: any) => e.paid).reduce((a: number, b: any) => a + Number(b.amount ?? 0), 0),
@@ -67,389 +59,167 @@ export function ExportMenu() {
       groceryOpen: pub.grocery.filter((g: any) => !g.checked).length,
     };
 
-    // ---------- Header & footer ----------
-    function drawChrome(pageTitle: string) {
-      // Top brand bar
-      doc.setFillColor(brand[0], brand[1], brand[2]);
-      doc.rect(0, 0, pageW, 4, "F");
-      // Header text
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.setTextColor(brand[0], brand[1], brand[2]);
-      doc.text("plan.It", margin, 28);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.setFontSize(9);
-      doc.text(pageTitle, margin + 36, 28);
-      doc.text(userLabel, pageW - margin, 28, { align: "right" });
-      // Footer rule
-      doc.setDrawColor(220);
-      doc.setLineWidth(0.5);
-      doc.line(margin, pageH - 36, pageW - margin, pageH - 36);
-      // Footer text
-      doc.setFontSize(8);
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(`Generated ${generatedAt}`, margin, pageH - 22);
-      const pageNum = (doc as any).internal.getCurrentPageInfo().pageNumber;
-      doc.text(`Page ${pageNum}`, pageW - margin, pageH - 22, { align: "right" });
-      doc.setTextColor(0);
-    }
-
-    // Apply chrome to every page (after content is laid down we re-stamp page numbers)
-    function newPage(title: string) {
-      doc.addPage();
-      drawChrome(title);
-    }
-
-    // ---------- Cover ----------
-    drawChrome("Personal Report");
-    doc.setTextColor(0);
+    // ---------- Header bar ----------
+    doc.setFillColor(brand[0], brand[1], brand[2]);
+    doc.rect(0, 0, pageW, 3, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(28);
-    doc.text("Personal Report", margin, 140);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(12);
-    doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text("A complete snapshot of your plan.It workspace", margin, 162);
+    doc.setFontSize(14);
     doc.setTextColor(0);
+    doc.text("plan.It — Personal Report", margin, 22);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(muted[0], muted[1], muted[2]);
+    doc.text(`${userLabel}  ·  Generated ${generatedAt}`, pageW - margin, 22, { align: "right" });
 
-    // Summary card
-    const cardY = 200;
+    // Stat strip
+    const stripY = 32;
+    const stripH = 28;
     doc.setDrawColor(230);
     doc.setFillColor(250, 248, 245);
-    doc.roundedRect(margin, cardY, contentW, 220, 6, 6, "FD");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("At a glance", margin + 18, cardY + 26);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
+    doc.roundedRect(margin, stripY, contentW, stripH, 4, 4, "FD");
     const stats: Array<[string, string]> = [
-      ["Open priorities", String(totals.prioritiesOpen)],
-      ["Open tasks", String(totals.tasksOpen)],
-      ["Grocery items to buy", String(totals.groceryOpen)],
-      ["Expenses outstanding", money(totals.expensesDue)],
-      ["Expenses paid (tracked)", money(totals.expensesPaid)],
-      ["One Off's active value", money(totals.pawnActive)],
-      ["Vault notes", String(data.vaultNotes.length)],
-      ["Task areas", String(data.areas.length)],
+      ["Priorities", `${totals.prioritiesOpen}/${pub.priorities.length} open`],
+      ["Tasks", `${totals.tasksOpen}/${pub.tasks.length} open`],
+      ["Expenses due", money(totals.expensesDue)],
+      ["Paid", money(totals.expensesPaid)],
+      ["One Off's", money(totals.pawnActive)],
+      ["Grocery", `${totals.groceryOpen}/${pub.grocery.length}`],
+      ["Notes", String(data.vaultNotes.length)],
     ];
-    const colW = contentW / 2 - 18;
+    const cellW = contentW / stats.length;
     stats.forEach(([label, value], i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const x = margin + 18 + col * (colW + 18);
-      const y = cardY + 56 + row * 36;
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(label, x, y);
-      doc.setTextColor(0);
-      doc.setFont("helvetica", "bold");
-      doc.text(value, x + colW, y, { align: "right" });
+      const cx = margin + i * cellW + cellW / 2;
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(muted[0], muted[1], muted[2]);
+      doc.text(label, cx, stripY + 11, { align: "center" });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(0);
+      doc.text(value, cx, stripY + 23, { align: "center" });
     });
 
-    // Table of contents
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Contents", margin, cardY + 260);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    const toc = [
-      "1. Priorities",
-      "2. Tasks (by area)",
-      "3. Expenses",
-      "4. One Off's items",
-      "5. Grocery list",
-      "6. Vault notes",
-      data.vaultNotes.length || priv.priorities.length || priv.expenses.length || priv.tasks.length || priv.pawn.length || priv.grocery.length
-        ? "7. Private items (vault)"
-        : null,
-    ].filter(Boolean) as string[];
-    toc.forEach((line, i) => doc.text(line, margin, cardY + 282 + i * 16));
+    // ---------- Section renderer ----------
+    const bodyTop = stripY + stripH + 10;
+    const bodyBottom = pageH - 18;
+    const bodyH = bodyBottom - bodyTop;
+    const colX = [margin, margin + colW + gutter];
+    const colCursorY = [bodyTop, bodyTop];
 
-    // ---------- Section helper ----------
-    const tableOpts = {
-      margin: { left: margin, right: margin, top: 56, bottom: 50 },
-      styles: { fontSize: 9, cellPadding: 5, overflow: "linebreak" as const, valign: "middle" as const },
-      headStyles: { fillColor: brand, textColor: 255, fontStyle: "bold" as const },
-      alternateRowStyles: { fillColor: [250, 248, 245] as [number, number, number] },
-      theme: "striped" as const,
+    type Section = {
+      title: string;
+      head: string[];
+      rows: any[][];
+      columnStyles?: Record<number, any>;
+      empty?: string;
     };
 
-    function sectionStart(title: string, subtitle?: string) {
-      newPage(title);
-      doc.setTextColor(0);
+    function renderSection(colIdx: number, s: Section) {
+      const x = colX[colIdx];
+      let y = colCursorY[colIdx];
+      // Title
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(18);
-      doc.text(title, margin, 76);
-      if (subtitle) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
+      doc.setFontSize(9);
+      doc.setTextColor(brand[0], brand[1], brand[2]);
+      doc.text(s.title, x, y);
+      doc.setTextColor(0);
+      y += 4;
+      if (s.rows.length === 0) {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(7);
         doc.setTextColor(muted[0], muted[1], muted[2]);
-        doc.text(subtitle, margin, 94);
+        doc.text(s.empty ?? "None.", x, y + 8);
         doc.setTextColor(0);
+        colCursorY[colIdx] = y + 16;
+        return;
       }
-    }
+      // Estimate max rows that fit in remaining column space
+      const rowH = 11; // approx at fontSize 6.5
+      const headH = 12;
+      const remaining = bodyBottom - (y + headH) - 4;
+      const maxRows = Math.max(1, Math.floor(remaining / rowH));
+      const truncated = s.rows.length > maxRows;
+      const shown = truncated ? s.rows.slice(0, maxRows - 1) : s.rows;
+      const body = truncated
+        ? [...shown, [{ content: `+${s.rows.length - shown.length} more…`, colSpan: s.head.length, styles: { fontStyle: "italic", textColor: muted, halign: "center" as const } }]]
+        : shown;
 
-    function subhead(text: string) {
-      const y = ((doc as any).lastAutoTable?.finalY ?? 100) + 24;
-      if (y > pageH - 80) {
-        newPage(text);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(12);
-        doc.text(text, margin, 76);
-        return 86;
-      }
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.setTextColor(0);
-      doc.text(text, margin, y);
-      return y + 10;
-    }
-
-    function emptyNote(text: string, startY: number) {
-      doc.setFont("helvetica", "italic");
-      doc.setFontSize(10);
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(text, margin, startY + 14);
-      doc.setTextColor(0);
-      doc.setFont("helvetica", "normal");
-    }
-
-    // ---------- 1. Priorities ----------
-    sectionStart("1. Priorities", `${pub.priorities.length} item${pub.priorities.length === 1 ? "" : "s"} · ${totals.prioritiesOpen} open`);
-    if (pub.priorities.length === 0) {
-      emptyNote("No priorities to report.", 100);
-    } else {
       autoTable(doc, {
-        ...tableOpts,
-        startY: 110,
-        head: [["#", "Title", "Note", "Due", "Recurrence", "Status"]],
-        body: pub.priorities.map((p: any, i: number) => [
-          i + 1,
-          dash(p.title),
-          dash(p.note),
-          dash(p.due_date),
-          dash(p.recurrence),
-          p.done ? "Done" : "Open",
+        startY: y + 2,
+        margin: { left: x, right: pageW - x - colW },
+        tableWidth: colW,
+        head: [s.head],
+        body,
+        theme: "striped",
+        styles: { fontSize: 6.5, cellPadding: 2, overflow: "linebreak", valign: "middle" },
+        headStyles: { fillColor: brand, textColor: 255, fontStyle: "bold", fontSize: 7 },
+        alternateRowStyles: { fillColor: [250, 248, 245] },
+        columnStyles: s.columnStyles,
+      });
+      colCursorY[colIdx] = ((doc as any).lastAutoTable?.finalY ?? y) + 8;
+    }
+
+    const sections: Section[] = [
+      {
+        title: `Priorities (${pub.priorities.length})`,
+        head: ["Title", "Due", "Status"],
+        rows: pub.priorities.map((p: any) => [dash(p.title), dash(p.due_date), p.done ? "✓" : "○"]),
+        columnStyles: { 1: { cellWidth: 60 }, 2: { cellWidth: 28, halign: "center" } },
+        empty: "No priorities.",
+      },
+      {
+        title: `Tasks (${pub.tasks.length})`,
+        head: ["Area", "Title", "Due", "S"],
+        rows: pub.tasks.map((t: any) => [dash(t.area), dash(t.title), dash(t.due_date), t.done ? "✓" : "○"]),
+        columnStyles: { 0: { cellWidth: 60 }, 2: { cellWidth: 50 }, 3: { cellWidth: 16, halign: "center" } },
+        empty: "No tasks.",
+      },
+      {
+        title: `Expenses (${pub.expenses.length})`,
+        head: ["Name", "Amount", "Due", "S"],
+        rows: pub.expenses.map((e: any) => [dash(e.name), money(e.amount), dash(e.due_date), e.paid ? "P" : "D"]),
+        columnStyles: { 1: { cellWidth: 50, halign: "right" }, 2: { cellWidth: 50 }, 3: { cellWidth: 16, halign: "center" } },
+        empty: "No expenses.",
+      },
+      {
+        title: `One Off's (${pub.pawn.length})`,
+        head: ["Item", "Amount", "Deadline", "Status"],
+        rows: pub.pawn.map((p: any) => [dash(p.item), money(p.amount), dash(p.deadline), dash(p.status)]),
+        columnStyles: { 1: { cellWidth: 50, halign: "right" }, 2: { cellWidth: 50 }, 3: { cellWidth: 44, halign: "center" } },
+        empty: "No items.",
+      },
+      {
+        title: `Grocery (${pub.grocery.length})`,
+        head: ["Item", "Qty", "Category", "S"],
+        rows: pub.grocery.map((g: any) => [dash(g.name), String(g.qty ?? 1), dash(g.category), g.checked ? "✓" : "○"]),
+        columnStyles: { 1: { cellWidth: 24, halign: "right" }, 2: { cellWidth: 60 }, 3: { cellWidth: 16, halign: "center" } },
+        empty: "Empty list.",
+      },
+      {
+        title: `Vault Notes (${data.vaultNotes.length})`,
+        head: ["Title", "Updated"],
+        rows: data.vaultNotes.map((n: any) => [
+          dash(n.title || "Untitled"),
+          n.updated_at ? format(new Date(n.updated_at), "MMM d") : "—",
         ]),
-        columnStyles: { 0: { cellWidth: 24 }, 5: { cellWidth: 50, halign: "center" } },
-      });
-    }
+        columnStyles: { 1: { cellWidth: 50 } },
+        empty: "No notes.",
+      },
+    ];
 
-    // ---------- 2. Tasks by area ----------
-    sectionStart("2. Tasks", `${pub.tasks.length} task${pub.tasks.length === 1 ? "" : "s"} across ${data.areas.length} area${data.areas.length === 1 ? "" : "s"}`);
-    const tasksByArea = new Map<string, any[]>();
-    for (const t of pub.tasks) {
-      const key = t.area ?? "uncategorized";
-      if (!tasksByArea.has(key)) tasksByArea.set(key, []);
-      tasksByArea.get(key)!.push(t);
-    }
-    if (tasksByArea.size === 0) {
-      emptyNote("No tasks to report.", 100);
-    } else {
-      let firstY = 110;
-      const areaNames = Array.from(tasksByArea.keys()).sort();
-      areaNames.forEach((area, idx) => {
-        const rows = tasksByArea.get(area)!;
-        const startY = idx === 0 ? firstY : subhead(`${area} (${rows.length})`);
-        if (idx === 0) {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(12);
-          doc.text(`${area} (${rows.length})`, margin, startY - 4);
-        }
-        autoTable(doc, {
-          ...tableOpts,
-          startY: startY + 6,
-          head: [["Title", "Project", "Due", "Recurrence", "Status"]],
-          body: rows.map((t: any) => [
-            dash(t.title),
-            dash(t.project),
-            dash(t.due_date),
-            dash(t.recurrence),
-            t.done ? "Done" : "Open",
-          ]),
-          columnStyles: { 4: { cellWidth: 50, halign: "center" } },
-        });
-      });
-    }
+    // Distribute sections: alternate columns, but pack into whichever column has more room
+    sections.forEach((s) => {
+      const col = colCursorY[0] <= colCursorY[1] ? 0 : 1;
+      renderSection(col, s);
+    });
 
-    // ---------- 3. Expenses ----------
-    sectionStart(
-      "3. Expenses",
-      `Outstanding ${money(totals.expensesDue)} · Paid ${money(totals.expensesPaid)}`,
-    );
-    if (pub.expenses.length === 0) {
-      emptyNote("No expenses to report.", 100);
-    } else {
-      autoTable(doc, {
-        ...tableOpts,
-        startY: 110,
-        head: [["Name", "Category", "Amount", "Due", "Recurrence", "Status"]],
-        body: pub.expenses.map((e: any) => [
-          dash(e.name),
-          dash(e.category),
-          money(e.amount),
-          dash(e.due_date),
-          dash(e.recurrence),
-          e.paid ? "Paid" : "Due",
-        ]),
-        columnStyles: {
-          2: { halign: "right", cellWidth: 70 },
-          5: { cellWidth: 50, halign: "center" },
-        },
-        foot: [["Total", "", money(pub.expenses.reduce((a: number, b: any) => a + Number(b.amount ?? 0), 0)), "", "", ""]],
-        footStyles: { fillColor: [240, 235, 228], textColor: 0, fontStyle: "bold" },
-      });
-    }
-
-    // ---------- 4. One Off's ----------
-    sectionStart("4. One Off's items", `Active value ${money(totals.pawnActive)}`);
-    if (pub.pawn.length === 0) {
-      emptyNote("No one off items to report.", 100);
-    } else {
-      autoTable(doc, {
-        ...tableOpts,
-        startY: 110,
-        head: [["Item", "Amount", "Deadline", "Status"]],
-        body: pub.pawn.map((p: any) => [
-          dash(p.item),
-          money(p.amount),
-          dash(p.deadline),
-          dash(p.status),
-        ]),
-        columnStyles: {
-          1: { halign: "right", cellWidth: 80 },
-          3: { cellWidth: 80, halign: "center" },
-        },
-      });
-    }
-
-    // ---------- 5. Grocery ----------
-    sectionStart("5. Grocery list", `${totals.groceryOpen} to buy · ${pub.grocery.length - totals.groceryOpen} checked off`);
-    if (pub.grocery.length === 0) {
-      emptyNote("Grocery list is empty.", 100);
-    } else {
-      const byCat = new Map<string, any[]>();
-      for (const g of pub.grocery) {
-        const k = g.category ?? "Other";
-        if (!byCat.has(k)) byCat.set(k, []);
-        byCat.get(k)!.push(g);
-      }
-      let first = true;
-      Array.from(byCat.keys()).sort().forEach((cat) => {
-        const rows = byCat.get(cat)!;
-        const y = first ? 110 : subhead(`${cat} (${rows.length})`) + 6;
-        if (first) {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(12);
-          doc.text(`${cat} (${rows.length})`, margin, y - 4);
-        }
-        first = false;
-        autoTable(doc, {
-          ...tableOpts,
-          startY: y,
-          head: [["Item", "Qty", "Unit", "Aisle", "Est. price", "Status"]],
-          body: rows.map((g: any) => [
-            dash(g.name),
-            String(g.qty ?? 1),
-            dash(g.unit),
-            dash(g.aisle),
-            g.est_price != null ? money(g.est_price) : "—",
-            g.checked ? "✓" : "☐",
-          ]),
-          columnStyles: {
-            1: { cellWidth: 40, halign: "right" },
-            4: { halign: "right", cellWidth: 70 },
-            5: { cellWidth: 40, halign: "center" },
-          },
-        });
-      });
-    }
-
-    // ---------- 6. Vault notes ----------
-    sectionStart("6. Vault notes", `${data.vaultNotes.length} note${data.vaultNotes.length === 1 ? "" : "s"}`);
-    if (data.vaultNotes.length === 0) {
-      emptyNote("No notes saved.", 100);
-    } else {
-      let y = 110;
-      data.vaultNotes.forEach((n: any, i: number) => {
-        const title = dash(n.title || `Untitled note ${i + 1}`);
-        const body = String(n.body ?? "");
-        const wrapped = doc.splitTextToSize(body, contentW);
-        const blockH = 28 + wrapped.length * 12;
-        if (y + blockH > pageH - 60) {
-          newPage("6. Vault notes (cont.)");
-          y = 76;
-        }
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.setTextColor(0);
-        doc.text(title, margin, y);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.setTextColor(muted[0], muted[1], muted[2]);
-        doc.text(
-          `Updated ${n.updated_at ? format(new Date(n.updated_at), "MMM d, yyyy") : "—"}`,
-          margin,
-          y + 12,
-        );
-        doc.setFontSize(10);
-        doc.setTextColor(0);
-        doc.text(wrapped, margin, y + 26);
-        y += blockH + 8;
-      });
-    }
-
-    // ---------- 7. Private items (vault) ----------
-    const hasPriv =
-      priv.priorities.length || priv.expenses.length || priv.pawn.length || priv.tasks.length || priv.grocery.length;
-    if (hasPriv) {
-      sectionStart("7. Private items (vault)", "Marked private and excluded from shared family views.");
-      const privSection = (label: string, head: string[], rows: any[][]) => {
-        if (rows.length === 0) return;
-        const y = subhead(label);
-        autoTable(doc, { ...tableOpts, startY: y + 6, head: [head], body: rows });
-      };
-      privSection(
-        `Priorities (${priv.priorities.length})`,
-        ["Title", "Due", "Status"],
-        priv.priorities.map((p: any) => [dash(p.title), dash(p.due_date), p.done ? "Done" : "Open"]),
-      );
-      privSection(
-        `Tasks (${priv.tasks.length})`,
-        ["Area", "Title", "Due", "Status"],
-        priv.tasks.map((t: any) => [dash(t.area), dash(t.title), dash(t.due_date), t.done ? "Done" : "Open"]),
-      );
-      privSection(
-        `Expenses (${priv.expenses.length})`,
-        ["Name", "Amount", "Due", "Status"],
-        priv.expenses.map((e: any) => [dash(e.name), money(e.amount), dash(e.due_date), e.paid ? "Paid" : "Due"]),
-      );
-      privSection(
-        `One Off's (${priv.pawn.length})`,
-        ["Item", "Amount", "Deadline", "Status"],
-        priv.pawn.map((p: any) => [dash(p.item), money(p.amount), dash(p.deadline), dash(p.status)]),
-      );
-      privSection(
-        `Grocery (${priv.grocery.length})`,
-        ["Item", "Qty", "Category", "Status"],
-        priv.grocery.map((g: any) => [dash(g.name), String(g.qty ?? 1), dash(g.category), g.checked ? "✓" : "☐"]),
-      );
-    }
-
-    // ---------- Re-stamp chrome on every page (autoTable adds pages without chrome) ----------
-    const total = (doc as any).internal.getNumberOfPages();
-    for (let i = 1; i <= total; i++) {
-      doc.setPage(i);
-      // Footer "Page X of Y" overlay (covers existing footer text area)
-      doc.setFillColor(255, 255, 255);
-      doc.rect(margin, pageH - 32, contentW, 16, "F");
-      doc.setFontSize(8);
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(`Generated ${generatedAt}`, margin, pageH - 22);
-      doc.text(`Page ${i} of ${total}`, pageW - margin, pageH - 22, { align: "right" });
-      doc.setTextColor(0);
-    }
+    // Footer
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(muted[0], muted[1], muted[2]);
+    doc.text(`plan.It · ${fileStamp}`, margin, pageH - 8);
+    doc.text("Single-page snapshot", pageW - margin, pageH - 8, { align: "right" });
+    doc.setTextColor(0);
 
     // Metadata for "print-ready" PDF properties
     doc.setProperties({
