@@ -27,6 +27,7 @@ export const createPriority = createServerFn({ method: "POST" })
     note: z.string().nullable().optional(),
     due_date: z.string().nullable().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: max } = await context.supabase
@@ -41,6 +42,7 @@ export const createPriority = createServerFn({ method: "POST" })
         due_date: data.due_date ?? null,
         recurrence: data.recurrence ?? "none",
         position,
+        is_private: !!data.is_private,
       })
       .select().single();
     if (error) throw new Error(error.message);
@@ -57,6 +59,7 @@ export const updatePriority = createServerFn({ method: "POST" })
     position: z.number().optional(),
     due_date: z.string().nullable().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
