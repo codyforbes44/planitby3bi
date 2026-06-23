@@ -40,6 +40,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +91,26 @@ function AuthPage() {
     else if (!result.redirected) navigate({ to: target, replace: true });
   };
 
+  const forgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!trimmed) {
+      toast.error("Enter your email first");
+      return;
+    }
+    setResetting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success("Reset link sent", { description: "Check your inbox." });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send reset email");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4 paper">
       <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-sm">
@@ -132,6 +153,17 @@ function AuthPage() {
         >
           {mode === "signin" ? "Need an account? Sign up" : "Already have one? Sign in"}
         </button>
+
+        {mode === "signin" && (
+          <button
+            type="button"
+            onClick={forgotPassword}
+            disabled={resetting}
+            className="mt-2 w-full text-center text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          >
+            {resetting ? "Sending\u2026" : "Forgot password?"}
+          </button>
+        )}
       </div>
     </div>
   );
