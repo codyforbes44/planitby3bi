@@ -24,13 +24,13 @@ export function ExportMenu() {
     const { default: jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
 
-    // Single-page A4 landscape, dense 2-column layout.
-    const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
-    const pageW = doc.internal.pageSize.getWidth();   // ~842
-    const pageH = doc.internal.pageSize.getHeight();  // ~595
-    const margin = 24;
+    // Single-page Letter portrait, looser 2-column layout for readability.
+    const doc = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
+    const pageW = doc.internal.pageSize.getWidth();   // ~612
+    const pageH = doc.internal.pageSize.getHeight();  // ~792
+    const margin = 36;
     const contentW = pageW - margin * 2;
-    const gutter = 12;
+    const gutter = 20;
     const colW = (contentW - gutter) / 2;
     const brand: [number, number, number] = [180, 84, 26];
     const muted: [number, number, number] = [110, 110, 110];
@@ -63,20 +63,20 @@ export function ExportMenu() {
     doc.setFillColor(brand[0], brand[1], brand[2]);
     doc.rect(0, 0, pageW, 3, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
+    doc.setFontSize(16);
     doc.setTextColor(0);
-    doc.text("plan.It — Personal Report", margin, 22);
+    doc.text("plan.It — Personal Report", margin, 28);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
+    doc.setFontSize(8.5);
     doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text(`${userLabel}  ·  Generated ${generatedAt}`, pageW - margin, 22, { align: "right" });
+    doc.text(`${userLabel}  ·  Generated ${generatedAt}`, pageW - margin, 28, { align: "right" });
 
     // Stat strip
-    const stripY = 32;
-    const stripH = 28;
+    const stripY = 42;
+    const stripH = 36;
     doc.setDrawColor(230);
     doc.setFillColor(250, 248, 245);
-    doc.roundedRect(margin, stripY, contentW, stripH, 4, 4, "FD");
+    doc.roundedRect(margin, stripY, contentW, stripH, 5, 5, "FD");
     const stats: Array<[string, string]> = [
       ["Priorities", `${totals.prioritiesOpen}/${pub.priorities.length} open`],
       ["Tasks", `${totals.tasksOpen}/${pub.tasks.length} open`],
@@ -90,18 +90,18 @@ export function ExportMenu() {
     stats.forEach(([label, value], i) => {
       const cx = margin + i * cellW + cellW / 2;
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
+      doc.setFontSize(7.5);
       doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(label, cx, stripY + 11, { align: "center" });
+      doc.text(label, cx, stripY + 14, { align: "center" });
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
+      doc.setFontSize(10);
       doc.setTextColor(0);
-      doc.text(value, cx, stripY + 23, { align: "center" });
+      doc.text(value, cx, stripY + 28, { align: "center" });
     });
 
     // ---------- Section renderer ----------
-    const bodyTop = stripY + stripH + 10;
-    const bodyBottom = pageH - 18;
+    const bodyTop = stripY + stripH + 14;
+    const bodyBottom = pageH - 24;
     const bodyH = bodyBottom - bodyTop;
     const colX = [margin, margin + colW + gutter];
     const colCursorY = [bodyTop, bodyTop];
@@ -119,24 +119,24 @@ export function ExportMenu() {
       let y = colCursorY[colIdx];
       // Title
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
+      doc.setFontSize(10.5);
       doc.setTextColor(brand[0], brand[1], brand[2]);
       doc.text(s.title, x, y);
       doc.setTextColor(0);
-      y += 4;
+      y += 6;
       if (s.rows.length === 0) {
         doc.setFont("helvetica", "italic");
-        doc.setFontSize(7);
+        doc.setFontSize(8);
         doc.setTextColor(muted[0], muted[1], muted[2]);
         doc.text(s.empty ?? "None.", x, y + 8);
         doc.setTextColor(0);
-        colCursorY[colIdx] = y + 16;
+        colCursorY[colIdx] = y + 20;
         return;
       }
       // Estimate max rows that fit in remaining column space
-      const rowH = 11; // approx at fontSize 6.5
-      const headH = 12;
-      const remaining = bodyBottom - (y + headH) - 4;
+      const rowH = 14; // approx at fontSize 8
+      const headH = 16;
+      const remaining = bodyBottom - (y + headH) - 6;
       const maxRows = Math.max(1, Math.floor(remaining / rowH));
       const truncated = s.rows.length > maxRows;
       const shown = truncated ? s.rows.slice(0, maxRows - 1) : s.rows;
@@ -145,18 +145,18 @@ export function ExportMenu() {
         : shown;
 
       autoTable(doc, {
-        startY: y + 2,
+        startY: y + 3,
         margin: { left: x, right: pageW - x - colW },
         tableWidth: colW,
         head: [s.head],
         body,
         theme: "striped",
-        styles: { fontSize: 6.5, cellPadding: 2, overflow: "linebreak", valign: "middle" },
-        headStyles: { fillColor: brand, textColor: 255, fontStyle: "bold", fontSize: 7 },
+        styles: { fontSize: 8, cellPadding: 4, overflow: "linebreak", valign: "middle", lineColor: [235, 230, 225], lineWidth: 0.3 },
+        headStyles: { fillColor: brand, textColor: 255, fontStyle: "bold", fontSize: 8.5, cellPadding: 4 },
         alternateRowStyles: { fillColor: [250, 248, 245] },
         columnStyles: s.columnStyles,
       });
-      colCursorY[colIdx] = ((doc as any).lastAutoTable?.finalY ?? y) + 8;
+      colCursorY[colIdx] = ((doc as any).lastAutoTable?.finalY ?? y) + 14;
     }
 
     const sections: Section[] = [
@@ -164,35 +164,35 @@ export function ExportMenu() {
         title: `Priorities (${pub.priorities.length})`,
         head: ["Title", "Due", "Status"],
         rows: pub.priorities.map((p: any) => [dash(p.title), dash(p.due_date), p.done ? "✓" : "○"]),
-        columnStyles: { 1: { cellWidth: 60 }, 2: { cellWidth: 28, halign: "center" } },
+        columnStyles: { 1: { cellWidth: 56 }, 2: { cellWidth: 28, halign: "center" } },
         empty: "No priorities.",
       },
       {
         title: `Tasks (${pub.tasks.length})`,
         head: ["Area", "Title", "Due", "S"],
         rows: pub.tasks.map((t: any) => [dash(t.area), dash(t.title), dash(t.due_date), t.done ? "✓" : "○"]),
-        columnStyles: { 0: { cellWidth: 60 }, 2: { cellWidth: 50 }, 3: { cellWidth: 16, halign: "center" } },
+        columnStyles: { 0: { cellWidth: 54 }, 2: { cellWidth: 46 }, 3: { cellWidth: 18, halign: "center" } },
         empty: "No tasks.",
       },
       {
         title: `Expenses (${pub.expenses.length})`,
         head: ["Name", "Amount", "Due", "S"],
         rows: pub.expenses.map((e: any) => [dash(e.name), money(e.amount), dash(e.due_date), e.paid ? "P" : "D"]),
-        columnStyles: { 1: { cellWidth: 50, halign: "right" }, 2: { cellWidth: 50 }, 3: { cellWidth: 16, halign: "center" } },
+        columnStyles: { 1: { cellWidth: 52, halign: "right" }, 2: { cellWidth: 46 }, 3: { cellWidth: 18, halign: "center" } },
         empty: "No expenses.",
       },
       {
         title: `One Off's (${pub.pawn.length})`,
         head: ["Item", "Amount", "Deadline", "Status"],
         rows: pub.pawn.map((p: any) => [dash(p.item), money(p.amount), dash(p.deadline), dash(p.status)]),
-        columnStyles: { 1: { cellWidth: 50, halign: "right" }, 2: { cellWidth: 50 }, 3: { cellWidth: 44, halign: "center" } },
+        columnStyles: { 1: { cellWidth: 52, halign: "right" }, 2: { cellWidth: 46 }, 3: { cellWidth: 40, halign: "center" } },
         empty: "No items.",
       },
       {
         title: `Grocery (${pub.grocery.length})`,
         head: ["Item", "Qty", "Category", "S"],
         rows: pub.grocery.map((g: any) => [dash(g.name), String(g.qty ?? 1), dash(g.category), g.checked ? "✓" : "○"]),
-        columnStyles: { 1: { cellWidth: 24, halign: "right" }, 2: { cellWidth: 60 }, 3: { cellWidth: 16, halign: "center" } },
+        columnStyles: { 1: { cellWidth: 26, halign: "right" }, 2: { cellWidth: 56 }, 3: { cellWidth: 18, halign: "center" } },
         empty: "Empty list.",
       },
       {
@@ -202,7 +202,7 @@ export function ExportMenu() {
           dash(n.title || "Untitled"),
           n.updated_at ? format(new Date(n.updated_at), "MMM d") : "—",
         ]),
-        columnStyles: { 1: { cellWidth: 50 } },
+        columnStyles: { 1: { cellWidth: 52 } },
         empty: "No notes.",
       },
     ];
@@ -215,10 +215,10 @@ export function ExportMenu() {
 
     // Footer
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
+    doc.setFontSize(8);
     doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text(`plan.It · ${fileStamp}`, margin, pageH - 8);
-    doc.text("Single-page snapshot", pageW - margin, pageH - 8, { align: "right" });
+    doc.text(`plan.It · ${fileStamp}`, margin, pageH - 14);
+    doc.text("Single-page snapshot · Letter", pageW - margin, pageH - 14, { align: "right" });
     doc.setTextColor(0);
 
     // Metadata for "print-ready" PDF properties
