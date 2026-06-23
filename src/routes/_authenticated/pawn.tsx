@@ -303,6 +303,11 @@ function PawnForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: D
           </SelectContent>
         </Select>
       </div>
+      <VaultToggle
+        idSuffix="pawn"
+        value={d.is_private}
+        onChange={(v) => setD({ ...d, is_private: v })}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
