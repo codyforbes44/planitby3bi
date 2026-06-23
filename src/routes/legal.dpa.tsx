@@ -1,24 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "@/components/marketing/legal-page";
 import { COMPANY_NAME, SUPPORT_EMAIL, EFFECTIVE_DATE } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/legal/dpa")({
-  head: () => ({
-    meta: [
-      { title: "Data Processing Addendum — plan.It" },
-      { name: "description", content: "DPA for plan.It customers with GDPR obligations." },
-      { property: "og:title", content: "Data Processing Addendum — plan.It" },
-      { property: "og:description", content: "DPA for plan.It customers with GDPR obligations." },
-      { property: "og:type", content: "website" },
-    
-      { property: "og:url", content: "https://planit-me.lovable.app/legal/dpa" },
-      { name: "twitter:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-      { property: "og:image", content: "https://planit-me.lovable.app/og-default.jpg" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://planit-me.lovable.app/legal/dpa" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Data Processing Addendum — plan.It",
+      description: "DPA for plan.It customers with GDPR obligations.",
+      path: "/legal/dpa",
+    }),
   component: DPA,
 });
 
