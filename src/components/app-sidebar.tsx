@@ -39,6 +39,8 @@ export function AppSidebar() {
   const list = useServerFn(listAreas);
   const { data: areas = [] } = useQuery({ queryKey: ["areas"], queryFn: () => list({}) });
   const { data: isAdmin } = useIsAdmin();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   return (
     <Sidebar collapsible="icon">
@@ -136,7 +138,7 @@ export function AppSidebar() {
           variant="ghost"
           size="sm"
           className="justify-start gap-2 text-muted-foreground"
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => signOutAndRedirect(router, queryClient)}
         >
           <LogOut className="h-4 w-4" />
           {!collapsed && <span>Sign out</span>}
