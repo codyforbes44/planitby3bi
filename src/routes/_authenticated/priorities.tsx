@@ -455,6 +455,11 @@ function DialogBody({
           </Select>
         </div>
       </div>
+      <VaultToggle
+        idSuffix="priority"
+        value={d.is_private}
+        onChange={(v) => setD({ ...d, is_private: v })}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
