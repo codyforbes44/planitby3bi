@@ -25,10 +25,11 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { RECURRENCE_OPTIONS, type Recurrence } from "@/lib/recurrence";
 import { RangeFilterBar, useRangeFilter } from "@/components/range-filter-bar";
 import { inRange } from "@/lib/date-range";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses — plan.It" }] }),
-  component: Page,
+  component: () => <ExpensesView />,
 });
 
 const CATEGORIES = ["utility", "insurance", "loan", "subscription", "other"];
@@ -45,12 +46,17 @@ type Draft = {
   due_date: string;
   recurrence: Recurrence;
   paid: boolean;
+  is_private: boolean;
 };
-function emptyDraft(): Draft {
-  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false };
+function emptyDraft(isPrivate = false): Draft {
+  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate };
 }
 
-function Page() {
+export function ExpensesView() {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
+  const baseKey = ["expenses", scope] as const;
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listExpenses);
@@ -59,13 +65,13 @@ function Page() {
   const del = useServerFn(deleteExpense);
   const bulk = useServerFn(bulkDelete);
 
-  const { data: items = [], isLoading } = useQuery({ queryKey: ["expenses"], queryFn: () => list({}) });
-  const inv = () => qc.invalidateQueries({ queryKey: ["expenses"] });
+  const { data: items = [], isLoading } = useQuery({ queryKey: baseKey, queryFn: () => list({ data: { private: isVault } }) });
+  const inv = () => qc.invalidateQueries({ queryKey: baseKey });
 
   const flip = useMutation({
     mutationFn: (v: { id: string; paid: boolean }) => toggle({ data: v }),
     onMutate: async (v) => {
-      qc.setQueryData<any[]>(["expenses"], (prev = []) =>
+      qc.setQueryData<any[]>(baseKey as unknown as readonly unknown[], (prev = []) =>
         prev.map((e) => (e.id === v.id ? { ...e, paid: v.paid } : e)),
       );
     },
@@ -86,10 +92,16 @@ function Page() {
       await up({ data: {
         id: d.id, name: d.name, amount: Number(d.amount),
         category: d.category || null, due_date: d.due_date || null,
-        recurrence: d.recurrence, paid: d.paid,
+        recurrence: d.recurrence, paid: d.paid, is_private: d.is_private,
       } });
     },
-    onSuccess: () => { inv(); setEditing(null); },
+    onSuccess: () => {
+      inv();
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      setEditing(null);
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -145,7 +157,7 @@ function Page() {
       title="Expenses"
       subtitle="What goes out, every month."
       action={
-        <Button onClick={() => setEditing(emptyDraft())} size="icon" className="h-10 w-10 md:hidden" aria-label="New expense">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} size="icon" className="h-10 w-10 md:hidden" aria-label="New expense">
           <Plus className="h-4 w-4" />
         </Button>
       }
@@ -156,7 +168,7 @@ function Page() {
       </div>
 
       <div className="mb-3 flex justify-end">
-        <Button onClick={() => setEditing(emptyDraft())} className="hidden h-10 gap-2 md:inline-flex">
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New
         </Button>
       </div>
@@ -215,7 +227,7 @@ function Page() {
           title="No matches"
           description="Adjust your filters or add a new expense."
           action={
-            <Button onClick={() => setEditing(emptyDraft())} className="gap-2">
+            <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="gap-2">
               <Plus className="h-4 w-4" />New expense
             </Button>
           }
@@ -264,6 +276,7 @@ function Page() {
                       id: e.id, name: e.name, amount: String(e.amount),
                       category: e.category ?? "other", due_date: e.due_date ?? "",
                       recurrence: (e.recurrence as Recurrence) ?? "monthly", paid: e.paid,
+                      is_private: !!e.is_private,
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
@@ -304,7 +317,7 @@ function Page() {
       />
 
       <Button
-        onClick={() => setEditing(emptyDraft())}
+        onClick={() => setEditing(emptyDraft(defaultPrivate))}
         className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
         size="icon"
         aria-label="New expense"
@@ -368,6 +381,11 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
       </label>
+      <VaultToggle
+        idSuffix="expense"
+        value={d.is_private}
+        onChange={(v) => setD({ ...d, is_private: v })}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>

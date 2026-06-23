@@ -8,15 +8,16 @@ const RecurrenceSchema = z.enum(["none", "daily", "weekly", "monthly", "yearly"]
 // ---------- Priorities ----------
 export const listPriorities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
       .from("priorities")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("done", { ascending: true })
       .order("position", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const createPriority = createServerFn({ method: "POST" })
@@ -26,6 +27,7 @@ export const createPriority = createServerFn({ method: "POST" })
     note: z.string().nullable().optional(),
     due_date: z.string().nullable().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: max } = await context.supabase
@@ -40,6 +42,7 @@ export const createPriority = createServerFn({ method: "POST" })
         due_date: data.due_date ?? null,
         recurrence: data.recurrence ?? "none",
         position,
+        is_private: !!data.is_private,
       })
       .select().single();
     if (error) throw new Error(error.message);
@@ -56,6 +59,7 @@ export const updatePriority = createServerFn({ method: "POST" })
     position: z.number().optional(),
     due_date: z.string().nullable().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
@@ -91,10 +95,11 @@ export const deletePriority = createServerFn({ method: "POST" })
 // ---------- Expenses ----------
 export const listExpenses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("expenses").select("*").eq("is_private", false).order("created_at");
-    if (error) throw new Error(error.message);
-    return data ?? [];
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase.from("expenses").select("*").eq("is_private", !!data.private).order("created_at");
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertExpense = createServerFn({ method: "POST" })
@@ -107,6 +112,7 @@ export const upsertExpense = createServerFn({ method: "POST" })
     due_date: z.string().nullable().optional(),
     paid: z.boolean().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -157,11 +163,12 @@ export const deleteExpense = createServerFn({ method: "POST" })
 // ---------- Pawn ----------
 export const listPawn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("pawn_items").select("*").eq("is_private", false).order("deadline", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
+      .from("pawn_items").select("*").eq("is_private", !!data.private).order("deadline", { ascending: true, nullsFirst: false });
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertPawn = createServerFn({ method: "POST" })
@@ -172,6 +179,7 @@ export const upsertPawn = createServerFn({ method: "POST" })
     amount: z.number().nonnegative(),
     deadline: z.string().nullable().optional(),
     status: z.enum(["active", "redeemed", "forfeited"]).optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -204,9 +212,9 @@ const Area = z.string().min(1).max(64);
 
 export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ area: Area.optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ area: Area.optional(), private: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    let q = context.supabase.from("tasks").select("*").eq("is_private", false).order("done").order("created_at");
+    let q = context.supabase.from("tasks").select("*").eq("is_private", !!data.private).order("done").order("created_at");
     if (data.area) q = q.eq("area", data.area);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -223,6 +231,7 @@ export const upsertTask = createServerFn({ method: "POST" })
     due_date: z.string().nullable().optional(),
     done: z.boolean().optional(),
     recurrence: RecurrenceSchema.optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -543,16 +552,17 @@ const GroceryCategoryEnum = z.enum([
 
 export const listGrocery = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
       .from("grocery_items")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("checked", { ascending: true })
       .order("position", { ascending: true })
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const addGroceryItem = createServerFn({ method: "POST" })
@@ -565,6 +575,7 @@ export const addGroceryItem = createServerFn({ method: "POST" })
     note: z.string().max(280).nullable().optional(),
     aisle: z.string().max(32).nullable().optional(),
     est_price: z.number().nonnegative().nullable().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: max } = await context.supabase
@@ -583,6 +594,7 @@ export const addGroceryItem = createServerFn({ method: "POST" })
         aisle: data.aisle ?? null,
         est_price: data.est_price ?? null,
         position,
+        is_private: !!data.is_private,
       })
       .select().single();
     if (error) throw new Error(error.message);
@@ -601,6 +613,7 @@ export const updateGroceryItem = createServerFn({ method: "POST" })
     aisle: z.string().max(32).nullable().optional(),
     est_price: z.number().nonnegative().nullable().optional(),
     checked: z.boolean().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
@@ -780,14 +793,15 @@ const CallStatus = z.enum([
 
 export const listCalls = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
       .from("calls")
       .select("*")
-      .eq("is_private", false)
+      .eq("is_private", !!data.private)
       .order("scheduled_at", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
   });
 
 export const upsertCall = createServerFn({ method: "POST" })
@@ -801,6 +815,7 @@ export const upsertCall = createServerFn({ method: "POST" })
     status: CallStatus.optional(),
     disposition: z.string().nullable().optional(),
     follow_up_at: z.string().nullable().optional(),
+    is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {

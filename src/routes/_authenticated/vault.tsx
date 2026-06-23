@@ -1,18 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  listVaultNotes, upsertVaultNote, deleteVaultNote, listVaultItems,
-  setItemPrivate, getVaultLock, setVaultPin, verifyVaultPin,
+  listVaultNotes, upsertVaultNote, deleteVaultNote,
+  getVaultLock, setVaultPin, verifyVaultPin,
 } from "@/lib/vault.functions";
 import { useVault } from "@/stores/vault";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Lock, LockOpen, Plus, Trash2, EyeOff, Shield } from "lucide-react";
+import { Lock, LockOpen, Plus, Trash2, Shield } from "lucide-react";
 import { toast } from "sonner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VaultScopeProvider } from "@/components/vault-scope";
+import { PrioritiesView } from "@/routes/_authenticated/priorities";
+import { ExpensesView } from "@/routes/_authenticated/expenses";
+import { PawnView } from "@/routes/_authenticated/pawn";
+import { CallsView } from "@/routes/_authenticated/calls";
+import { TaskList } from "@/components/task-list";
+import { GroceryList } from "@/components/grocery-list";
+import { listAreas } from "@/lib/data.functions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/vault")({
   head: () => ({
@@ -101,13 +111,10 @@ function UnlockGate({ hasPin, onUnlock }: { hasPin: boolean; onUnlock: () => voi
 function VaultContents() {
   const qc = useQueryClient();
   const listNotes = useServerFn(listVaultNotes);
-  const listItems = useServerFn(listVaultItems);
   const upsert = useServerFn(upsertVaultNote);
   const del = useServerFn(deleteVaultNote);
-  const togglePrivate = useServerFn(setItemPrivate);
 
   const notesQ = useQuery({ queryKey: ["vault-notes"], queryFn: () => listNotes({}) });
-  const itemsQ = useQuery({ queryKey: ["vault-items"], queryFn: () => listItems({}) });
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -125,127 +132,110 @@ function VaultContents() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vault-notes"] }),
   });
 
-  const unprivate = useMutation({
-    mutationFn: (v: { kind: any; id: string }) => togglePrivate({ data: { ...v, is_private: false } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["vault-items"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-    },
-  });
-
-  const totals = useMemo(() => {
-    const it = itemsQ.data;
-    if (!it) return { expenses: 0, pawn: 0 };
-    return {
-      expenses: it.expenses.reduce((s, e: any) => s + Number(e.amount || 0), 0),
-      pawn: it.pawn.reduce((s, p: any) => s + Number(p.amount || 0), 0),
-    };
-  }, [itemsQ.data]);
-
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 md:pb-10">
-      <header className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-primary">
-            <Shield className="h-3.5 w-3.5" /> Private
+    <VaultScopeProvider scope="vault">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 md:pb-10">
+        <header className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-primary">
+              <Shield className="h-3.5 w-3.5" /> Private
+            </div>
+            <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Vault</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Visible here only. Closes when you navigate away. New entries here are marked private by default.
+            </p>
           </div>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Vault</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Visible here only. Closes when you navigate away.</p>
-        </div>
-      </header>
+        </header>
 
-      <section className="mb-8">
-        <h2 className="mb-3 font-serif text-lg">New private note</h2>
-        <Card className="space-y-2 p-3 paper">
-          <Input placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Textarea
-            placeholder="Write something only you can see\u2026" value={body}
-            onChange={(e) => setBody(e.target.value)} rows={4}
-          />
-          <div className="flex justify-end">
-            <Button onClick={() => add.mutate()} disabled={!body.trim() && !title.trim()}>
-              <Plus className="mr-2 h-4 w-4" /> Save note
-            </Button>
-          </div>
-        </Card>
-      </section>
+        <Tabs defaultValue="priorities" className="space-y-4">
+          <TabsList className="flex w-full flex-wrap gap-1 h-auto">
+            <TabsTrigger value="priorities">Priorities</TabsTrigger>
+            <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="expenses">Expenses</TabsTrigger>
+            <TabsTrigger value="pawn">One Off's</TabsTrigger>
+            <TabsTrigger value="grocery">Grocery</TabsTrigger>
+            <TabsTrigger value="calls">Calls</TabsTrigger>
+            <TabsTrigger value="notes">Notes</TabsTrigger>
+          </TabsList>
 
-      <section className="mb-10">
-        <h2 className="mb-3 font-serif text-lg">Notes</h2>
-        {!notesQ.data || notesQ.data.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">No private notes yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {notesQ.data.map((n) => (
-              <li key={n.id}>
-                <Card className="flex items-start justify-between gap-3 p-4 paper">
-                  <div className="min-w-0 flex-1">
-                    {n.title && <div className="font-serif text-base">{n.title}</div>}
-                    <div className="whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</div>
-                  </div>
-                  <button
-                    onClick={() => removeNote.mutate(n.id)}
-                    className="text-muted-foreground hover:text-destructive"
-                    aria-label="Delete note"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <TabsContent value="priorities"><PrioritiesView /></TabsContent>
+          <TabsContent value="tasks"><VaultTasks /></TabsContent>
+          <TabsContent value="expenses"><ExpensesView /></TabsContent>
+          <TabsContent value="pawn"><PawnView /></TabsContent>
+          <TabsContent value="grocery"><GroceryList /></TabsContent>
+          <TabsContent value="calls"><CallsView /></TabsContent>
 
-      <section>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-serif text-lg">Private items</h2>
-          <div className="text-xs text-muted-foreground">
-            ${totals.expenses.toFixed(0)} expenses \u00b7 ${totals.pawn.toFixed(0)} one off's
-          </div>
-        </div>
+          <TabsContent value="notes">
+            <section className="mb-6">
+              <h2 className="mb-3 font-serif text-lg">New private note</h2>
+              <Card className="space-y-2 p-3 paper">
+                <Input placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
+                <Textarea
+                  placeholder="Write something only you can see…" value={body}
+                  onChange={(e) => setBody(e.target.value)} rows={4}
+                />
+                <div className="flex justify-end">
+                  <Button onClick={() => add.mutate()} disabled={!body.trim() && !title.trim()}>
+                    <Plus className="mr-2 h-4 w-4" /> Save note
+                  </Button>
+                </div>
+              </Card>
+            </section>
 
-        {itemsQ.data && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ItemGroup label="Priorities" items={itemsQ.data.priorities} onUnprivate={(id) => unprivate.mutate({ kind: "priorities", id })} render={(p: any) => p.title} />
-            <ItemGroup label="Tasks"      items={itemsQ.data.tasks}      onUnprivate={(id) => unprivate.mutate({ kind: "tasks",      id })} render={(t: any) => `${t.title} \u00b7 ${t.area}`} />
-            <ItemGroup label="Expenses"   items={itemsQ.data.expenses}   onUnprivate={(id) => unprivate.mutate({ kind: "expenses",   id })} render={(e: any) => `${e.name} \u00b7 $${Number(e.amount).toFixed(0)}`} />
-            <ItemGroup label="One Off's"  items={itemsQ.data.pawn}       onUnprivate={(id) => unprivate.mutate({ kind: "pawn_items", id })} render={(p: any) => `${p.item} \u00b7 $${Number(p.amount).toFixed(0)}`} />
-            <ItemGroup label="Grocery"    items={itemsQ.data.grocery}    onUnprivate={(id) => unprivate.mutate({ kind: "grocery_items", id })} render={(g: any) => g.name} />
-          </div>
-        )}
-      </section>
-    </div>
+            <section>
+              <h2 className="mb-3 font-serif text-lg">Notes</h2>
+              {!notesQ.data || notesQ.data.length === 0 ? (
+                <p className="text-sm italic text-muted-foreground">No private notes yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {notesQ.data.map((n) => (
+                    <li key={n.id}>
+                      <Card className="flex items-start justify-between gap-3 p-4 paper">
+                        <div className="min-w-0 flex-1">
+                          {n.title && <div className="font-serif text-base">{n.title}</div>}
+                          <div className="whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</div>
+                        </div>
+                        <button
+                          onClick={() => removeNote.mutate(n.id)}
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label="Delete note"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </VaultScopeProvider>
   );
 }
 
-function ItemGroup({ label, items, render, onUnprivate }: {
-  label: string; items: any[] | undefined; render: (it: any) => string; onUnprivate: (id: string) => void;
-}) {
+function VaultTasks() {
+  const list = useServerFn(listAreas);
+  const { data: areas = [] } = useQuery({ queryKey: ["areas"], queryFn: () => list({}) });
+  const first = areas[0]?.slug ?? "todo";
+  const [slug, setSlug] = useState<string>(first);
+  // keep slug in sync once areas load
+  useEffect(() => { if (!areas.some((a) => a.slug === slug) && areas[0]) setSlug(areas[0].slug); }, [areas, slug]);
   return (
-    <Card className="p-4 paper">
-      <div className="mb-2 flex items-center justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-xs text-muted-foreground">{items?.length ?? 0}</span>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <Select value={slug} onValueChange={setSlug}>
+          <SelectTrigger className="h-10 w-56"><SelectValue placeholder="Category" /></SelectTrigger>
+          <SelectContent>
+            {areas.map((a) => (
+              <SelectItem key={a.slug} value={a.slug}>{a.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground">Vault tasks for this category</span>
       </div>
-      {!items || items.length === 0 ? (
-        <p className="text-xs italic text-muted-foreground">None.</p>
-      ) : (
-        <ul className="space-y-1 text-sm">
-          {items.map((it) => (
-            <li key={it.id} className="flex items-center justify-between gap-2">
-              <span className="truncate">{render(it)}</span>
-              <button
-                onClick={() => onUnprivate(it.id)}
-                className="shrink-0 text-xs text-muted-foreground hover:text-foreground"
-                title="Move out of Vault"
-              >
-                <EyeOff className="inline h-3.5 w-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+      <TaskList area={slug} />
+    </div>
   );
 }

@@ -29,14 +29,18 @@ import { toast } from "sonner";
 import {
   ShoppingBasket, Plus, Trash2, Pencil, Eraser, ChevronDown, ChevronRight,
 } from "lucide-react";
+import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
 
 type Row = {
   id: string; name: string; qty: number; unit: string | null;
   category: string; note: string | null; aisle: string | null;
-  est_price: number | null; checked: boolean; position: number;
+  est_price: number | null; checked: boolean; position: number; is_private?: boolean;
 };
 
 export function GroceryList() {
+  const scope = useVaultScope();
+  const defaultPrivate = useDefaultPrivate();
+  const isVault = scope === "vault";
   const qc = useQueryClient();
   const confirm = useConfirm();
   const list = useServerFn(listGrocery);
@@ -45,11 +49,11 @@ export function GroceryList() {
   const del = useServerFn(deleteGroceryItem);
   const clear = useServerFn(clearCheckedGrocery);
   const recent = useServerFn(recentGroceryNames);
-  const key = ["grocery"] as const;
+  const key = ["grocery", scope] as const;
 
   const { data: rawItems = [], isLoading } = useQuery({
     queryKey: key,
-    queryFn: () => list({}),
+    queryFn: () => list({ data: { private: isVault } }),
   });
   const items = rawItems as unknown as Row[];
   const { data: recents = [] } = useQuery({
@@ -61,9 +65,14 @@ export function GroceryList() {
 
   const addMut = useMutation({
     mutationFn: (v: {
-      name: string; qty: number; unit: string | null; category: GroceryCategory;
+      name: string; qty: number; unit: string | null; category: GroceryCategory; is_private: boolean;
     }) => add({ data: v }),
-    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["grocery", "recent"] }); },
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["grocery"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      qc.invalidateQueries({ queryKey: ["grocery", "recent"] });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const toggleMut = useMutation({
@@ -78,7 +87,12 @@ export function GroceryList() {
   const editMut = useMutation({
     mutationFn: (v: Partial<Row> & { id: string }) =>
       update({ data: v as any }),
-    onSuccess: () => { invalidate(); setEditing(null); },
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["grocery"] });
+      qc.invalidateQueries({ queryKey: ["vault-items"] });
+      setEditing(null);
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const delMut = useMutation({
@@ -104,6 +118,7 @@ export function GroceryList() {
       qty: parsed.qty,
       unit: parsed.unit,
       category: cat,
+      is_private: defaultPrivate,
     });
     setQuick("");
     setOverrideCat("");
@@ -401,6 +416,7 @@ function EditForm({
   const [aisle, setAisle] = useState(initial.aisle ?? "");
   const [price, setPrice] = useState(initial.est_price != null ? String(initial.est_price) : "");
   const [note, setNote] = useState(initial.note ?? "");
+  const [isPrivate, setIsPrivate] = useState(!!initial.is_private);
   const canSave = name.trim().length > 0;
   return (
     <form
@@ -417,6 +433,7 @@ function EditForm({
           aisle: aisle.trim() || null,
           est_price: priceNum != null && isFinite(priceNum) && priceNum >= 0 ? priceNum : null,
           note: note.trim() || null,
+          is_private: isPrivate,
         });
       }}
       className="space-y-3"
@@ -462,6 +479,11 @@ function EditForm({
         <Input id="g-note" value={note} onChange={(e) => setNote(e.target.value)} className="h-11"
           placeholder="optional" />
       </div>
+      <VaultToggle
+        idSuffix="grocery"
+        value={isPrivate}
+        onChange={setIsPrivate}
+      />
       <DialogFooter className="gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>Save</Button>
