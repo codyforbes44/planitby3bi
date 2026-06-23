@@ -80,7 +80,10 @@ export function ExpensesView() {
         prev.map((e) => (e.id === v.id ? { ...e, paid: v.paid } : e)),
       );
     },
-    onSuccess: inv,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
   });
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
   const removeMany = useMutation({
