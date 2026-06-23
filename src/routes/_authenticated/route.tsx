@@ -14,7 +14,7 @@ import { ConfirmProvider } from "@/components/confirm-dialog";
 import { TrialBanner } from "@/components/paywall-banner";
 import { AiBubbleSlot } from "@/components/ai-bubble";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { CommandPalette } from "@/components/command-palette";
+import { CommandPalette, openCommandPalette } from "@/components/command-palette";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 
@@ -127,11 +127,7 @@ function AppHeader() {
         variant="ghost"
         size="sm"
         className="gap-2 text-muted-foreground"
-        onClick={() => {
-          window.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
-          );
-        }}
+        onClick={openCommandPalette}
         aria-label="Search"
       >
         <Search className="h-4 w-4" />
