@@ -351,9 +351,13 @@ export const bulkDelete = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Soft-delete kinds that have a deleted_at column; hard-delete the rest.
     const softKinds = new Set(["priorities", "tasks", "pawn_items"]);
+    const table = context.supabase.from(data.kind) as unknown as {
+      update: (p: Record<string, unknown>) => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
+      delete: () => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
+    };
     const { error } = softKinds.has(data.kind)
-      ? await context.supabase.from(data.kind).update({ deleted_at: new Date().toISOString() }).in("id", data.ids)
-      : await context.supabase.from(data.kind).delete().in("id", data.ids);
+      ? await table.update({ deleted_at: new Date().toISOString() }).in("id", data.ids)
+      : await table.delete().in("id", data.ids);
     if (error) throw new Error(error.message);
     return { ok: true, count: data.ids.length };
   });
