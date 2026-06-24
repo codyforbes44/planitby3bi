@@ -59,12 +59,12 @@ const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
  * single dispatcher. We use a static bearer (ELEVENLABS_TOOL_SECRET) so
  * ElevenLabs can authenticate without HMAC.
  */
-function buildToolDefs() {
+function buildToolDefs(toolBearer: string) {
   const common = {
     method: "POST" as const,
     request_headers: [
       { type: "value", name: "content-type", value: "application/json" },
-      { type: "secret", name: "x-tool-bearer", secret_id: "ELEVENLABS_TOOL_SECRET" },
+      { type: "value", name: "x-tool-bearer", value: toolBearer },
     ],
   };
   return DISPATCHER_TOOLS.map((name) => ({
@@ -192,7 +192,9 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
 
-        const tools = buildToolDefs();
+        const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
+        if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
+        const tools = buildToolDefs(toolBearer);
         const payload = {
           conversation_config: {
             agent: {
