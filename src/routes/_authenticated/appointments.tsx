@@ -312,6 +312,18 @@ function AppointmentsView() {
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
+                  {gStatus.data?.connected ? (
+                    <Button
+                      size="sm"
+                      variant={r.google_event_id ? "ghost" : "outline"}
+                      onClick={() => syncOne.mutate(r.id)}
+                      disabled={syncOne.isPending}
+                      title={r.google_event_id ? "Re-sync to your Google Calendar" : "Sync to your Google Calendar"}
+                    >
+                      <RefreshCw className={cn("mr-1 h-3.5 w-3.5", syncOne.isPending && "animate-spin")} />
+                      {r.google_event_id ? "Synced" : "Sync"}
+                    </Button>
+                  ) : null}
                   <Button asChild size="sm" variant="outline" title="Add to Google Calendar">
                     <a href={gUrl} target="_blank" rel="noreferrer">
                       <ExternalLink className="mr-1 h-3.5 w-3.5" /> Google
