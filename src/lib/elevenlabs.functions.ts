@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export const ELEVENLABS_AGENT_ID = "agent_8301kvp6xaayemebqz9bnwevrq56";
+export const ELEVENLABS_AGENT_ID = "agent_9601kvxr28rrezbsa0d9wxtgbd3v";
 
 /**
  * Mint a short-lived WebRTC conversation token for the configured ElevenLabs agent.
