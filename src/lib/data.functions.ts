@@ -1098,3 +1098,86 @@ export const getRolloverPreview = createServerFn({ method: "GET" })
       expenses: (exp.data ?? []).map((r) => ({ ...r, next_due: advanceTo(r.due_date as string, r.recurrence as string) })),
     };
   });
+
+// ---------- Appointments ----------
+const AppointmentRecur = z.enum(["none", "daily", "weekly", "monthly", "yearly", "custom"]);
+const Weekday = z.enum(["SU", "MO", "TU", "WE", "TH", "FR", "SA"]);
+
+const AppointmentInput = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().min(1).max(200),
+  location: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  starts_at: z.string(),
+  ends_at: z.string().nullable().optional(),
+  all_day: z.boolean().optional(),
+  recurrence: AppointmentRecur.optional(),
+  recur_interval: z.number().int().min(1).max(365).optional(),
+  byweekday: z.array(Weekday).optional(),
+  is_private: z.boolean().optional(),
+  done: z.boolean().optional(),
+});
+
+export const listAppointments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
+      .from("appointments")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("starts_at", { ascending: true });
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
+  });
+
+export const upsertAppointment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => AppointmentInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const payload = {
+      title: data.title,
+      location: data.location ?? null,
+      notes: data.notes ?? null,
+      starts_at: data.starts_at,
+      ends_at: data.ends_at ?? null,
+      all_day: !!data.all_day,
+      recurrence: data.recurrence ?? "none",
+      recur_interval: data.recur_interval ?? 1,
+      byweekday: data.byweekday ?? [],
+      is_private: !!data.is_private,
+      done: !!data.done,
+    };
+    if (data.id) {
+      const { error } = await context.supabase.from("appointments").update(payload).eq("id", data.id);
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    const { error } = await context.supabase
+      .from("appointments")
+      .insert({ ...payload, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const toggleAppointmentDone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), done: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("appointments").update({ done: data.done }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteAppointment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("appointments")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
