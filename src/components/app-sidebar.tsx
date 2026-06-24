@@ -1,7 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, LogOut,
-  Settings as SettingsIcon, CalendarDays, Archive, ShoppingBasket, FolderCog, CreditCard,
+  Settings as SettingsIcon, CalendarDays, CalendarClock, Archive, ShoppingBasket, FolderCog, CreditCard,
   Shield, Lock, Phone, Trash2,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ import { signOutAndRedirect } from "@/lib/auth";
 const sections = [
   { title: "Today", url: "/today", icon: Home },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
+  { title: "Appointments", url: "/appointments", icon: CalendarClock },
   { title: "Priorities", url: "/priorities", icon: Star },
   { title: "Expenses", url: "/expenses", icon: Receipt },
   { title: "One Off's", url: "/pawn", icon: Coins },
