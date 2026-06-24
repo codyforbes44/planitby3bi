@@ -16,6 +16,57 @@ export function getRedirectUri(origin: string): string {
   return `${origin.replace(/\/$/, "")}/api/public/google/oauth/callback`;
 }
 
+function getStateSecret(): string {
+  const s = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!s) throw new Error("Missing secret to sign OAuth state");
+  return s;
+}
+
+function b64url(buf: ArrayBuffer | Uint8Array): string {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let str = "";
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(s: string): Uint8Array {
+  const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+async function hmac(payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(getStateSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return b64url(sig);
+}
+
+export async function signState(data: { uid: string; ts: number }): Promise<string> {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify(data)));
+  const sig = await hmac(payload);
+  return `${payload}.${sig}`;
+}
+
+export async function verifyState(state: string): Promise<{ uid: string; ts: number } | null> {
+  const [payload, sig] = state.split(".");
+  if (!payload || !sig) return null;
+  const expected = await hmac(payload);
+  if (expected !== sig) return null;
+  try {
+    const json = new TextDecoder().decode(b64urlDecode(payload));
+    const data = JSON.parse(json) as { uid: string; ts: number };
+    if (Date.now() - data.ts > 10 * 60_000) return null; // 10 min
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export function buildAuthUrl(origin: string, state: string): string {
   const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
   if (!clientId) throw new Error("GOOGLE_OAUTH_CLIENT_ID is not configured");
