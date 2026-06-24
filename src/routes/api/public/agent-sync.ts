@@ -65,7 +65,7 @@ function buildToolDefs(toolBearer: string) {
     "x-tool-bearer": toolBearer,
   };
   return DISPATCHER_TOOLS.map((name) => ({
-    type: "webhook" as const,
+    type: "api_integration_webhook" as const,
     name,
     description: describeTool(name),
     response_timeout_secs: 20,
