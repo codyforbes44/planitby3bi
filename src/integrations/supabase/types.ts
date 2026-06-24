@@ -49,6 +49,8 @@ export type Database = {
           deleted_at: string | null
           done: boolean
           ends_at: string | null
+          google_calendar_id: string | null
+          google_event_id: string | null
           id: string
           is_private: boolean
           location: string | null
@@ -67,6 +69,8 @@ export type Database = {
           deleted_at?: string | null
           done?: boolean
           ends_at?: string | null
+          google_calendar_id?: string | null
+          google_event_id?: string | null
           id?: string
           is_private?: boolean
           location?: string | null
@@ -85,6 +89,8 @@ export type Database = {
           deleted_at?: string | null
           done?: boolean
           ends_at?: string | null
+          google_calendar_id?: string | null
+          google_event_id?: string | null
           id?: string
           is_private?: boolean
           location?: string | null
@@ -309,6 +315,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      google_calendar_tokens: {
+        Row: {
+          access_token: string
+          calendar_id: string
+          created_at: string
+          expires_at: string
+          google_email: string | null
+          refresh_token: string
+          scope: string | null
+          token_type: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          calendar_id?: string
+          created_at?: string
+          expires_at: string
+          google_email?: string | null
+          refresh_token: string
+          scope?: string | null
+          token_type?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          calendar_id?: string
+          created_at?: string
+          expires_at?: string
+          google_email?: string | null
+          refresh_token?: string
+          scope?: string | null
+          token_type?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       grocery_items: {
         Row: {

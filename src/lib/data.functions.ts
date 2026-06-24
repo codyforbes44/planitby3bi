@@ -1149,16 +1149,27 @@ export const upsertAppointment = createServerFn({ method: "POST" })
       is_private: !!data.is_private,
       done: !!data.done,
     };
+    let id = data.id;
     if (data.id) {
       const { error } = await context.supabase.from("appointments").update(payload).eq("id", data.id);
       if (error) throw new Error(error.message);
-      return { ok: true };
+    } else {
+      const { data: inserted, error } = await context.supabase
+        .from("appointments")
+        .insert({ ...payload, user_id: context.userId })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      id = inserted.id;
     }
-    const { error } = await context.supabase
-      .from("appointments")
-      .insert({ ...payload, user_id: context.userId });
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    // Best-effort Google Calendar sync if the user has connected
+    try {
+      const { syncAppointmentToGoogle } = await import("./google-calendar.server");
+      await syncAppointmentToGoogle(context.userId, id!);
+    } catch (e) {
+      console.error("google sync failed (non-fatal)", e);
+    }
+    return { ok: true, id };
   });
 
 export const toggleAppointmentDone = createServerFn({ method: "POST" })
@@ -1174,6 +1185,12 @@ export const deleteAppointment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    try {
+      const { deleteGoogleEventForAppointment } = await import("./google-calendar.server");
+      await deleteGoogleEventForAppointment(context.userId, data.id);
+    } catch (e) {
+      console.error("google delete failed (non-fatal)", e);
+    }
     const { error } = await context.supabase
       .from("appointments")
       .update({ deleted_at: new Date().toISOString() })
