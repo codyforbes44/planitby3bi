@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAppointments, upsertAppointment, deleteAppointment, toggleAppointmentDone,
 } from "@/lib/data.functions";
+import {
+  getGoogleCalendarStatus, startGoogleCalendarConnect, disconnectGoogleCalendar, syncAppointment,
+} from "@/lib/google-calendar.functions";
 import { PageShell } from "@/components/page-shell";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
-import { CalendarClock, Plus, Pencil, Trash2, ExternalLink, Download, MapPin, Repeat } from "lucide-react";
+import { CalendarClock, Plus, Pencil, Trash2, ExternalLink, Download, MapPin, Repeat, RefreshCw, Link2, Unlink, CheckCircle2 } from "lucide-react";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm-dialog";
