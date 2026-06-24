@@ -146,14 +146,8 @@ function describeTool(name: string): string {
   return m[name] ?? name;
 }
 
-function argsSchemaFor(name: string) {
-  // Loose schema; the agent fills natural-language args and the dispatcher
-  // validates required keys. Free-form object lets us cover all variants.
-  return {
-    type: "object",
-    description: "Arguments object. See tool description for required fields.",
-    additionalProperties: true,
-  };
+function argsHintFor(name: string): string {
+  return "Arguments object. See the tool description for required fields. Keys are the column names of the affected resource.";
 }
 
 const SYSTEM_PROMPT = `You are Planit's voice assistant. The user manages priorities, tasks, expenses, a pawn ledger, a grocery list, appointments (with recurrence + Google Calendar sync), a private vault, family/subscription settings, and — for admins — platform moderation.
