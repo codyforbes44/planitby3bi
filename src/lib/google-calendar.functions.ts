@@ -26,14 +26,8 @@ export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
     if (!process.env.GOOGLE_OAUTH_CLIENT_ID || !process.env.GOOGLE_OAUTH_CLIENT_SECRET) {
       throw new Error("Google OAuth is not configured. Ask an admin to set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.");
     }
-    const { buildAuthUrl } = await import("./google-calendar.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const state = crypto.randomUUID();
-    // Store state -> user mapping in a short-lived row
-    const { error } = await supabaseAdmin
-      .from("admin_audit_log")
-      .insert({ actor: context.userId, action: "google_oauth_state", details: { state } });
-    if (error) throw new Error(error.message);
+    const { buildAuthUrl, signState } = await import("./google-calendar.server");
+    const state = await signState({ uid: context.userId, ts: Date.now() });
     return { url: buildAuthUrl(data.origin, state) };
   });
 
