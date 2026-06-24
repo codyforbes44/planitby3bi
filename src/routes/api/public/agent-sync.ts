@@ -110,16 +110,8 @@ function buildToolDefs(toolBearer: string) {
         type: "object",
         required: ["user_id", "tool"],
         properties: {
-          tool: {
-            type: "string",
-            description: "Dispatcher tool name (must equal the tool name).",
-            constant_value: name,
-          },
-          user_id: {
-            type: "string",
-            description: "The acting user's auth.users.id UUID. Use the value provided in the session's dynamic_variables.user_id.",
-            dynamic_variable: "user_id",
-          },
+          tool: { type: "string", constant_value: name },
+          user_id: { type: "string", dynamic_variable: "user_id" },
           args: {
             type: "object",
             description: argsHintFor(name),
