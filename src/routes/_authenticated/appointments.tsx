@@ -234,6 +234,32 @@ function AppointmentsView() {
         <span className="text-xs text-muted-foreground">{sorted.length} {sorted.length === 1 ? "item" : "items"}</span>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-card p-3">
+        <div className="flex items-center gap-2 text-sm">
+          {gStatus.data?.connected ? (
+            <>
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <span>Google Calendar connected{gStatus.data.email ? ` as ${gStatus.data.email}` : ""}. New & edited appointments sync automatically.</span>
+            </>
+          ) : gStatus.data?.configured === false ? (
+            <span className="text-muted-foreground">Google Calendar sync is not configured on this server.</span>
+          ) : (
+            <span className="text-muted-foreground">Connect Google Calendar to auto-sync appointments to your own calendar.</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {gStatus.data?.connected ? (
+            <Button size="sm" variant="outline" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
+              <Unlink className="mr-1 h-4 w-4" /> Disconnect
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => connect.mutate()} disabled={connect.isPending || gStatus.data?.configured === false}>
+              <Link2 className="mr-1 h-4 w-4" /> Connect Google Calendar
+            </Button>
+          )}
+        </div>
+      </div>
+
       {isLoading ? (
         <ListSkeleton />
       ) : sorted.length === 0 ? (
