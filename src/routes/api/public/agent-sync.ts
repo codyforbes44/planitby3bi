@@ -54,6 +54,39 @@ const DISPATCHER_TOOLS = [
 
 const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
 
+type ElResult = { ok: boolean; status: number; body: any };
+async function elFetch(apiKey: string, path: string, init?: RequestInit): Promise<ElResult> {
+  const res = await fetch(`https://api.elevenlabs.io${path}`, {
+    ...init,
+    headers: {
+      "xi-api-key": apiKey,
+      "content-type": "application/json",
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  });
+  const text = await res.text();
+  let body: any = text;
+  try { body = JSON.parse(text); } catch {}
+  return { ok: res.ok, status: res.status, body };
+}
+
+type ToolItem = { id: string; tool_config?: { name?: string } };
+async function listAllTools(apiKey: string): Promise<ToolItem[]> {
+  const out: ToolItem[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < 20; i++) {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const res = await elFetch(apiKey, `/v1/convai/tools${q}`);
+    if (!res.ok) break;
+    const items: ToolItem[] = res.body?.tools ?? [];
+    out.push(...items);
+    if (!res.body?.has_more) break;
+    cursor = res.body?.next_cursor ?? null;
+    if (!cursor) break;
+  }
+  return out;
+}
+
 /**
  * Each platform tool is exposed to the agent as a webhook that posts to our
  * single dispatcher. We use a static bearer (ELEVENLABS_TOOL_SECRET) so
