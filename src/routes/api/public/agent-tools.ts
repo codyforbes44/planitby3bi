@@ -35,6 +35,14 @@ function verifySignature(body: string, header: string | null, secret: string): b
   return timingSafeEqual(a, b);
 }
 
+function verifyBearer(header: string | null, secret: string): boolean {
+  if (!header) return false;
+  const a = Buffer.from(header.trim());
+  const b = Buffer.from(secret);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export const Route = createFileRoute("/api/public/agent-tools")({
   server: {
     handlers: {
@@ -53,7 +61,10 @@ export const Route = createFileRoute("/api/public/agent-tools")({
 
         const raw = await request.text();
         const sig = request.headers.get("x-tool-signature");
-        if (!verifySignature(raw, sig, secret)) {
+        const bearer = request.headers.get("x-tool-bearer");
+        const okSig = verifySignature(raw, sig, secret);
+        const okBearer = verifyBearer(bearer, secret);
+        if (!okSig && !okBearer) {
           return json({ error: "invalid signature" }, 401);
         }
 
