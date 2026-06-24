@@ -132,12 +132,85 @@ async function dispatch(
     case "list_calendar": {
       const from = (args.from as string) ?? new Date().toISOString().slice(0, 10);
       const to = (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-      const [t, e, p] = await Promise.all([
+      const [t, e, p, a] = await Promise.all([
         own(s.from("tasks").select("id,title,area,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("expenses").select("id,name,amount,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("pawn_items").select("id,item,amount,deadline").eq("is_private", false).gte("deadline", from).lte("deadline", to)),
+        own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
       ]);
-      return { tasks: t.data ?? [], expenses: e.data ?? [], pawn: p.data ?? [] };
+      return { tasks: t.data ?? [], expenses: e.data ?? [], pawn: p.data ?? [], appointments: a.data ?? [] };
+    }
+
+    // ----- Appointments -----
+    case "list_appointments": {
+      const { data, error } = await own(
+        s.from("appointments").select("*").eq("is_private", false).is("deleted_at", null).order("starts_at"),
+      );
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "create_appointment": {
+      const { data, error } = await s.from("appointments").insert({
+        user_id,
+        title: required(args.title),
+        location: args.location ?? null,
+        notes: args.notes ?? null,
+        starts_at: required(args.starts_at),
+        ends_at: args.ends_at ?? null,
+        all_day: !!args.all_day,
+        recurrence: (args.recurrence as string) ?? "none",
+        recur_interval: Number(args.recur_interval ?? 1),
+        byweekday: Array.isArray(args.byweekday) ? args.byweekday : [],
+        is_private: !!args.is_private,
+      }).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "update_appointment":
+    case "complete_appointment": {
+      const id = required(args.id);
+      const patch: any = {};
+      if (tool === "complete_appointment") patch.done = true;
+      for (const k of ["title","location","notes","starts_at","ends_at","all_day","recurrence","recur_interval","byweekday","is_private","done"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("appointments").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_appointment": {
+      const { error } = await own(
+        s.from("appointments").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+
+    // ----- Full platform snapshot -----
+    case "list_everything": {
+      const includePrivate = !!args.include_private;
+      const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
+      const [pri, tsk, exp, paw, gro, app, vau, sub] = await Promise.all([
+        eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
+        eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
+        eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
+        eqPriv(own(s.from("pawn_items").select("*"))),
+        eqPriv(own(s.from("grocery_items").select("*"))),
+        eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
+        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at")) : Promise.resolve({ data: [] }),
+        own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
+      ]);
+      return {
+        generated_at: new Date().toISOString(),
+        priorities: pri.data ?? [],
+        tasks: tsk.data ?? [],
+        expenses: exp.data ?? [],
+        pawn: paw.data ?? [],
+        grocery: gro.data ?? [],
+        appointments: app.data ?? [],
+        vault_notes: vau.data ?? [],
+        subscription: (sub.data ?? [])[0] ?? null,
+      };
     }
     case "list_vault_notes": {
       const { data, error } = await own(s.from("vault_notes").select("*").order("updated_at", { ascending: false }));
