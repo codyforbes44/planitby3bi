@@ -60,8 +60,8 @@ const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
  * ElevenLabs can authenticate without HMAC.
  */
 function buildToolDefs(toolBearer: string) {
-  const request_headers = {
-    "content-type": "application/json",
+  const request_headers: Record<string, string> = {
+    "Content-Type": "application/json",
     "x-tool-bearer": toolBearer,
   };
   return DISPATCHER_TOOLS.map((name) => ({
@@ -69,18 +69,29 @@ function buildToolDefs(toolBearer: string) {
     name,
     description: describeTool(name),
     response_timeout_secs: 20,
-    webhook: {
-      api_schema: {
-        url: WEBHOOK_URL,
-        method: "POST",
-        request_headers,
-        request_body_schema: {
-          type: "object",
-          required: ["user_id", "tool"],
-          properties: {
-            tool: { type: "string", const: name, description: "Dispatcher tool name" },
-            user_id: { type: "string", description: "The acting user's auth.users.id (UUID)" },
-            args: argsSchemaFor(name),
+    api_schema: {
+      url: WEBHOOK_URL,
+      method: "POST" as const,
+      request_headers,
+      request_body_schema: {
+        type: "object",
+        required: ["user_id", "tool"],
+        properties: {
+          tool: {
+            type: "string",
+            description: "Dispatcher tool name (must equal the tool name).",
+            constant_value: name,
+          },
+          user_id: {
+            type: "string",
+            description: "The acting user's auth.users.id UUID. Use the value provided in the session's dynamic_variables.user_id.",
+            dynamic_variable: "user_id",
+          },
+          args: {
+            type: "object",
+            description: argsHintFor(name),
+            properties: {},
+            required: [],
           },
         },
       },
