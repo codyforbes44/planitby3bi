@@ -41,6 +41,63 @@ export type Database = {
         }
         Relationships: []
       }
+      appointments: {
+        Row: {
+          all_day: boolean
+          byweekday: string[]
+          created_at: string
+          deleted_at: string | null
+          done: boolean
+          ends_at: string | null
+          id: string
+          is_private: boolean
+          location: string | null
+          notes: string | null
+          recur_interval: number
+          recurrence: string
+          starts_at: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          all_day?: boolean
+          byweekday?: string[]
+          created_at?: string
+          deleted_at?: string | null
+          done?: boolean
+          ends_at?: string | null
+          id?: string
+          is_private?: boolean
+          location?: string | null
+          notes?: string | null
+          recur_interval?: number
+          recurrence?: string
+          starts_at: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          all_day?: boolean
+          byweekday?: string[]
+          created_at?: string
+          deleted_at?: string | null
+          done?: boolean
+          ends_at?: string | null
+          id?: string
+          is_private?: boolean
+          location?: string | null
+          notes?: string | null
+          recur_interval?: number
+          recurrence?: string
+          starts_at?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       calls: {
         Row: {
           contact_name: string
