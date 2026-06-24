@@ -172,58 +172,89 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const fail = checkAuth(request); if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
-        const res = await fetch(`https://api.elevenlabs.io/v1/convai/agents/${AGENT_ID}`, {
-          headers: { "xi-api-key": apiKey },
-        });
-        const body = await res.text();
-        let parsed: any = body; try { parsed = JSON.parse(body); } catch {}
-        const currentTools: string[] =
-          parsed?.conversation_config?.agent?.prompt?.tools?.map((t: any) => t?.name).filter(Boolean) ?? [];
-        const missing = DISPATCHER_TOOLS.filter((t) => !currentTools.includes(t));
-        const extra = currentTools.filter((t) => !DISPATCHER_TOOLS.includes(t as any));
+        const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`);
+        const toolIds: string[] = agent.body?.conversation_config?.agent?.prompt?.tool_ids ?? [];
+        const existingTools = await listAllTools(apiKey);
+        const byName = new Map(existingTools.map((t) => [t.tool_config?.name, t]));
+        const attached = toolIds
+          .map((id) => existingTools.find((t) => t.id === id))
+          .filter(Boolean)
+          .map((t: any) => t.tool_config?.name);
+        const missing = DISPATCHER_TOOLS.filter((n) => !attached.includes(n));
         return json({
-          ok: res.ok, status: res.status,
+          ok: agent.ok,
           agent_id: AGENT_ID,
           dispatcher_tools: DISPATCHER_TOOLS,
-          current_tools: currentTools,
+          attached_tools: attached,
           missing_from_agent: missing,
-          extra_on_agent: extra,
-          prompt_excerpt: parsed?.conversation_config?.agent?.prompt?.prompt?.slice(0, 200) ?? null,
-          raw_error: res.ok ? undefined : parsed,
+          workspace_tools_count: existingTools.length,
+          workspace_tools_named: existingTools.map((t) => t.tool_config?.name).filter(Boolean),
+          prompt_excerpt: agent.body?.conversation_config?.agent?.prompt?.prompt?.slice(0, 200) ?? null,
         });
       },
       POST: async ({ request }) => {
         const fail = checkAuth(request); if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
-
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
         if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
-        const tools = buildToolDefs(toolBearer);
-        const payload = {
+
+        // 1) Upsert each canonical tool in the workspace tool registry.
+        const existing = await listAllTools(apiKey);
+        const byName = new Map(existing.map((t) => [t.tool_config?.name, t]));
+        const defs = buildToolDefs(toolBearer);
+        const created: { name: string; id: string; action: string }[] = [];
+        const errors: { name: string; error: string }[] = [];
+        for (const def of defs) {
+          try {
+            const found = byName.get(def.name);
+            if (found) {
+              const res = await elFetch(apiKey, `/v1/convai/tools/${found.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ tool_config: def }),
+              });
+              if (!res.ok) throw new Error(JSON.stringify(res.body));
+              created.push({ name: def.name, id: found.id, action: "updated" });
+            } else {
+              const res = await elFetch(apiKey, `/v1/convai/tools`, {
+                method: "POST",
+                body: JSON.stringify({ tool_config: def }),
+              });
+              if (!res.ok) throw new Error(JSON.stringify(res.body));
+              created.push({ name: def.name, id: res.body.id, action: "created" });
+            }
+          } catch (e) {
+            errors.push({ name: def.name, error: e instanceof Error ? e.message : String(e) });
+          }
+        }
+
+        // 2) Attach tool IDs + system prompt to the agent.
+        const tool_ids = created.map((c) => c.id);
+        const patch = {
           conversation_config: {
             agent: {
               prompt: {
                 prompt: SYSTEM_PROMPT,
-                tools,
+                tool_ids,
               },
-              first_message: "Hi — I've loaded your latest priorities, tasks, expenses, appointments, and lists. What would you like to do?",
+              first_message:
+                "Hi — I've loaded your latest priorities, tasks, expenses, appointments, and lists. What would you like to do?",
               language: "en",
             },
           },
         };
-        const res = await fetch(`https://api.elevenlabs.io/v1/convai/agents/${AGENT_ID}`, {
+        const agentRes = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`, {
           method: "PATCH",
-          headers: { "xi-api-key": apiKey, "content-type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(patch),
         });
-        const body = await res.text();
-        let parsed: any = body; try { parsed = JSON.parse(body); } catch {}
+
         return json({
-          ok: res.ok, status: res.status,
-          synced_tools: tools.map((t) => t.name),
-          response: parsed,
-        }, res.ok ? 200 : 500);
+          ok: agentRes.ok && errors.length === 0,
+          tool_upsert: created,
+          tool_errors: errors,
+          agent_patch_status: agentRes.status,
+          agent_patch_error: agentRes.ok ? undefined : agentRes.body,
+        }, agentRes.ok && errors.length === 0 ? 200 : 500);
       },
     },
   },
