@@ -159,6 +159,38 @@ function AppointmentsView() {
   const [editing, setEditing] = useState<Draft | null>(null);
   const [filter, setFilter] = useState<"upcoming" | "past" | "all">("upcoming");
 
+  // ---- Google Calendar connection ----
+  const statusFn = useServerFn(getGoogleCalendarStatus);
+  const startFn = useServerFn(startGoogleCalendarConnect);
+  const disconnectFn = useServerFn(disconnectGoogleCalendar);
+  const syncFn = useServerFn(syncAppointment);
+  const gStatus = useQuery({ queryKey: ["google-calendar-status"], queryFn: () => statusFn({}) });
+  const connect = useMutation({
+    mutationFn: () => startFn({ data: { origin: window.location.origin } }),
+    onSuccess: (r) => { window.location.href = r.url; },
+    onError: (e: any) => toast.error(e.message ?? "Could not start Google connect"),
+  });
+  const disconnect = useMutation({
+    mutationFn: () => disconnectFn({}),
+    onSuccess: () => { toast.success("Google Calendar disconnected"); gStatus.refetch(); },
+  });
+  const syncOne = useMutation({
+    mutationFn: (id: string) => syncFn({ data: { id } }),
+    onSuccess: (r) => { if (r.synced) { toast.success("Synced to Google Calendar"); inv(); } else { toast.error("Connect Google Calendar first"); } },
+    onError: (e: any) => toast.error(e.message ?? "Sync failed"),
+  });
+
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const g = u.searchParams.get("google");
+    if (!g) return;
+    if (g === "connected") toast.success("Google Calendar connected");
+    else if (g === "error") toast.error(`Google Calendar: ${u.searchParams.get("reason") ?? "error"}`);
+    u.searchParams.delete("google"); u.searchParams.delete("reason");
+    window.history.replaceState({}, "", u.pathname + (u.search ? `?${u.searchParams.toString()}` : ""));
+    gStatus.refetch();
+  }, []);
+
   const sorted = useMemo(() => {
     const now = Date.now();
     const arr = (items as any[]).filter((r) => {
