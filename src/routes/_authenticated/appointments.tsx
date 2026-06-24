@@ -179,13 +179,10 @@ function AppointmentsView() {
     <PageShell
       title="Appointments"
       subtitle="Schedule one-time or recurring appointments and add them to your calendar."
-      actions={
-        <div className="flex items-center gap-2">
-          <VaultToggle />
-          <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} size="sm">
-            <Plus className="mr-1 h-4 w-4" /> New
-          </Button>
-        </div>
+      action={
+        <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} size="sm">
+          <Plus className="mr-1 h-4 w-4" /> New
+        </Button>
       }
     >
       <div className="mb-4 flex items-center gap-2">
@@ -206,7 +203,7 @@ function AppointmentsView() {
         <ListSkeleton />
       ) : sorted.length === 0 ? (
         <EmptyState
-          icon={CalendarClock}
+          icon={<CalendarClock className="h-6 w-6" />}
           title="No appointments yet"
           description="Schedule your first one-time or recurring appointment."
           action={<Button onClick={() => setEditing(emptyDraft(defaultPrivate))}><Plus className="mr-1 h-4 w-4" /> New appointment</Button>}
@@ -342,6 +339,12 @@ function AppointmentsView() {
                   onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
                 />
               </div>
+
+              <VaultToggle
+                value={editing.is_private}
+                onChange={(v) => setEditing({ ...editing, is_private: v })}
+                idSuffix="appt"
+              />
 
               <div className="rounded-md border border-border/60 p-3 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
