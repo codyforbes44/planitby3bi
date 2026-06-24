@@ -1,0 +1,286 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * One-off admin endpoint to inspect and update the configured ElevenLabs
+ * Convai agent. Guarded by AGENT_SYNC_ADMIN_TOKEN (bearer header). Used to
+ * verify the agent has tools/prompt covering every platform capability and
+ * patch it via the ElevenLabs API as needed.
+ *
+ *   GET  /api/public/agent-sync  -> current agent config + dispatcher tools
+ *   POST /api/public/agent-sync  -> PATCH the agent with the canonical config
+ */
+
+const AGENT_ID = "agent_9601kvxr28rrezbsa0d9wxtgbd3v";
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function checkAuth(request: Request): Response | null {
+  const token = process.env.AGENT_SYNC_ADMIN_TOKEN;
+  if (!token) return json({ error: "AGENT_SYNC_ADMIN_TOKEN not set" }, 500);
+  const got = request.headers.get("authorization");
+  if (got !== `Bearer ${token}`) return json({ error: "unauthorized" }, 401);
+  return null;
+}
+
+/** Canonical tool catalog mirroring src/routes/api/public/agent-tools.ts */
+const DISPATCHER_TOOLS = [
+  // reads
+  "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
+  "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
+  // appointments
+  "create_appointment","update_appointment","complete_appointment","delete_appointment",
+  // priorities
+  "create_priority","update_priority","complete_priority","delete_priority",
+  // tasks
+  "create_task","update_task","complete_task","delete_task",
+  // expenses
+  "create_expense","mark_expense_paid",
+  // pawn
+  "create_pawn_item","update_pawn_status",
+  // grocery
+  "add_grocery_item","mark_grocery_bought",
+  // misc
+  "schedule_item","add_vault_note","set_item_private",
+  // admin
+  "admin_overview","admin_list_users","admin_list_audit","admin_list_families",
+  "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
+  "admin_override_subscription","admin_end_trial",
+] as const;
+
+const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
+
+type ElResult = { ok: boolean; status: number; body: any };
+async function elFetch(apiKey: string, path: string, init?: RequestInit): Promise<ElResult> {
+  const res = await fetch(`https://api.elevenlabs.io${path}`, {
+    ...init,
+    headers: {
+      "xi-api-key": apiKey,
+      "content-type": "application/json",
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  });
+  const text = await res.text();
+  let body: any = text;
+  try { body = JSON.parse(text); } catch {}
+  return { ok: res.ok, status: res.status, body };
+}
+
+type ToolItem = { id: string; tool_config?: { name?: string } };
+async function listAllTools(apiKey: string): Promise<ToolItem[]> {
+  const out: ToolItem[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < 20; i++) {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const res = await elFetch(apiKey, `/v1/convai/tools${q}`);
+    if (!res.ok) break;
+    const items: ToolItem[] = res.body?.tools ?? [];
+    out.push(...items);
+    if (!res.body?.has_more) break;
+    cursor = res.body?.next_cursor ?? null;
+    if (!cursor) break;
+  }
+  return out;
+}
+
+/**
+ * Each platform tool is exposed to the agent as a webhook that posts to our
+ * single dispatcher. We use a static bearer (ELEVENLABS_TOOL_SECRET) so
+ * ElevenLabs can authenticate without HMAC.
+ */
+function buildToolDefs(toolBearer: string) {
+  const request_headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "x-tool-bearer": toolBearer,
+  };
+  return DISPATCHER_TOOLS.map((name) => ({
+    type: "webhook" as const,
+    name,
+    description: describeTool(name),
+    response_timeout_secs: 20,
+    api_schema: {
+      url: WEBHOOK_URL,
+      method: "POST" as const,
+      request_headers,
+      request_body_schema: {
+        type: "object",
+        required: ["user_id", "tool"],
+        properties: {
+          tool: { type: "string", constant_value: name },
+          user_id: { type: "string", dynamic_variable: "user_id" },
+          args: {
+            type: "object",
+            description: argsHintFor(name),
+            properties: {},
+            required: [],
+          },
+        },
+      },
+    },
+  }));
+}
+
+function describeTool(name: string): string {
+  const m: Record<string, string> = {
+    list_everything: "Full read-only snapshot of every list (priorities, tasks, expenses, pawn, grocery, appointments, subscription). Call at the start of every session and after any mutation so context stays fresh. Pass include_private:true only if the user has unlocked private items.",
+    list_calendar: "Date-range view across tasks, expenses, pawn deadlines, and appointments.",
+    list_priorities: "List the user's top priorities.",
+    list_tasks: "List active tasks. Optional area filter (todo/house/business/...).",
+    list_expenses: "List the user's expenses with due dates.",
+    list_pawn: "List active pawn items with deadlines.",
+    list_grocery: "List unchecked grocery items.",
+    list_appointments: "List appointments. Includes recurrence info.",
+    list_vault_notes: "List private vault notes (titles only).",
+    list_vault_items: "List all items flagged private across every list.",
+    create_appointment: "Create an appointment. Required: title, starts_at (ISO). Optional: ends_at, location, notes, all_day, recurrence (none|daily|weekly|monthly|yearly|custom), recur_interval, byweekday[].",
+    update_appointment: "Update fields on an appointment by id.",
+    complete_appointment: "Mark an appointment done by id.",
+    delete_appointment: "Soft-delete an appointment by id.",
+    create_priority: "Add a priority. Required: title.",
+    update_priority: "Update a priority by id.",
+    complete_priority: "Mark priority done by id.",
+    delete_priority: "Delete priority by id.",
+    create_task: "Add a task. Required: title. Optional: area, due_date, is_private.",
+    update_task: "Update a task by id.",
+    complete_task: "Mark a task done by id.",
+    delete_task: "Delete a task by id.",
+    create_expense: "Add an expense. Required: name, amount.",
+    mark_expense_paid: "Mark an expense paid/unpaid by id.",
+    create_pawn_item: "Add a pawn item. Required: item, amount.",
+    update_pawn_status: "Update pawn status (active|redeemed|forfeited).",
+    add_grocery_item: "Add a grocery item. Required: name.",
+    mark_grocery_bought: "Check off a grocery item by id.",
+    schedule_item: "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
+    add_vault_note: "Create a private note. Body+title strings.",
+    set_item_private: "Toggle is_private on any item.",
+    admin_overview: "Admin: platform-wide counts.",
+    admin_list_users: "Admin: list users (limit, search).",
+    admin_list_audit: "Admin: list recent audit log entries.",
+    admin_list_families: "Admin: list families.",
+    admin_list_messages: "Admin: list contact messages (only_open default true).",
+    admin_grant_role: "Admin: grant role to user_id (admin|moderator|user).",
+    admin_revoke_role: "Admin: revoke role from user_id.",
+    admin_resolve_message: "Admin: mark a contact message resolved.",
+    admin_override_subscription: "Admin: set plan/status for a user.",
+    admin_end_trial: "Admin: end a user's trial immediately.",
+  };
+  return m[name] ?? name;
+}
+
+function argsHintFor(name: string): string {
+  return "Arguments object. See the tool description for required fields. Keys are the column names of the affected resource.";
+}
+
+const SYSTEM_PROMPT = `You are Planit's voice assistant. The user manages priorities, tasks, expenses, a pawn ledger, a grocery list, appointments (with recurrence + Google Calendar sync), a private vault, family/subscription settings, and — for admins — platform moderation.
+
+OPERATING RULES
+1. At the start of EVERY session, call list_everything once to load the user's current state. Re-call list_everything after any mutation so your view stays fresh.
+2. Every tool call MUST include user_id — use the authenticated user's id provided in conversation context. Never invent a UUID.
+3. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping.
+4. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
+5. Privacy: only include vault notes or private items if the user explicitly asks AND you pass include_private:true. Never read private titles aloud unprompted.
+6. Admin tools (admin_*) are gated server-side by role; only attempt them if the user is admin and asks for admin actions.
+7. Confirm destructive actions (delete_*, admin_end_trial, admin_revoke_role) by reading back what will happen before calling.
+8. Time: use ISO 8601 for starts_at/ends_at. Resolve relative phrases ("tomorrow 3pm") to absolute timestamps in the user's local timezone before calling.
+9. Keep voice responses short and actionable. After a write, summarize the change in one sentence.
+
+You have full visibility into every platform feature via the tools listed.`;
+
+export const Route = createFileRoute("/api/public/agent-sync")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const fail = checkAuth(request); if (fail) return fail;
+        const apiKey = process.env.ELEVENLABS_API_KEY;
+        if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
+        const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`);
+        const toolIds: string[] = agent.body?.conversation_config?.agent?.prompt?.tool_ids ?? [];
+        const existingTools = await listAllTools(apiKey);
+        const byName = new Map(existingTools.map((t) => [t.tool_config?.name, t]));
+        const attached = toolIds
+          .map((id) => existingTools.find((t) => t.id === id))
+          .filter(Boolean)
+          .map((t: any) => t.tool_config?.name);
+        const missing = DISPATCHER_TOOLS.filter((n) => !attached.includes(n));
+        return json({
+          ok: agent.ok,
+          agent_id: AGENT_ID,
+          dispatcher_tools: DISPATCHER_TOOLS,
+          attached_tools: attached,
+          missing_from_agent: missing,
+          workspace_tools_count: existingTools.length,
+          workspace_tools_named: existingTools.map((t) => t.tool_config?.name).filter(Boolean),
+          prompt_excerpt: agent.body?.conversation_config?.agent?.prompt?.prompt?.slice(0, 200) ?? null,
+        });
+      },
+      POST: async ({ request }) => {
+        const fail = checkAuth(request); if (fail) return fail;
+        const apiKey = process.env.ELEVENLABS_API_KEY;
+        if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
+        const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
+        if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
+
+        // 1) Upsert each canonical tool in the workspace tool registry.
+        const existing = await listAllTools(apiKey);
+        const byName = new Map(existing.map((t) => [t.tool_config?.name, t]));
+        const defs = buildToolDefs(toolBearer);
+        const created: { name: string; id: string; action: string }[] = [];
+        const errors: { name: string; error: string }[] = [];
+        for (const def of defs) {
+          try {
+            const found = byName.get(def.name);
+            if (found) {
+              const res = await elFetch(apiKey, `/v1/convai/tools/${found.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ tool_config: def }),
+              });
+              if (!res.ok) throw new Error(JSON.stringify(res.body));
+              created.push({ name: def.name, id: found.id, action: "updated" });
+            } else {
+              const res = await elFetch(apiKey, `/v1/convai/tools`, {
+                method: "POST",
+                body: JSON.stringify({ tool_config: def }),
+              });
+              if (!res.ok) throw new Error(JSON.stringify(res.body));
+              created.push({ name: def.name, id: res.body.id, action: "created" });
+            }
+          } catch (e) {
+            errors.push({ name: def.name, error: e instanceof Error ? e.message : String(e) });
+          }
+        }
+
+        // 2) Attach tool IDs + system prompt to the agent.
+        const tool_ids = created.map((c) => c.id);
+        const patch = {
+          conversation_config: {
+            agent: {
+              prompt: {
+                prompt: SYSTEM_PROMPT,
+                tool_ids,
+              },
+              first_message:
+                "Hi — I've loaded your latest priorities, tasks, expenses, appointments, and lists. What would you like to do?",
+              language: "en",
+            },
+          },
+        };
+        const agentRes = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+
+        return json({
+          ok: agentRes.ok && errors.length === 0,
+          tool_upsert: created,
+          tool_errors: errors,
+          agent_patch_status: agentRes.status,
+          agent_patch_error: agentRes.ok ? undefined : agentRes.body,
+        }, agentRes.ok && errors.length === 0 ? 200 : 500);
+      },
+    },
+  },
+});
