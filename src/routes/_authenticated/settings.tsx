@@ -6,10 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
-import { Bell, BellOff, MoonStar, RotateCcw, TestTube } from "lucide-react";
+import { Bell, BellOff, MoonStar, RotateCcw, TestTube, UserRound, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useReminders } from "@/hooks/use-reminders";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — plan.It" }] }),
@@ -51,6 +55,8 @@ function SettingsPage() {
   return (
     <PageShell title="Settings" subtitle="Tune how reminders find you.">
       <div className="space-y-6">
+        <ProfileSection />
+
         <Section title="Reminder channels" icon={<Bell className="h-4 w-4" />}>
           <Row
             label="In-app toasts"
@@ -228,3 +234,96 @@ function Row({ label, description, children }: { label: string; description?: st
 }
 
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+type ProfileForm = {
+  full_name: string;
+  preferred_name: string;
+  email: string;
+  phone: string;
+  address: string;
+  birthday: string;
+  timezone: string;
+  pronouns: string;
+  notes: string;
+};
+
+const EMPTY_PROFILE: ProfileForm = {
+  full_name: "", preferred_name: "", email: "", phone: "",
+  address: "", birthday: "", timezone: "", pronouns: "", notes: "",
+};
+
+function ProfileSection() {
+  const qc = useQueryClient();
+  const fetchProfile = useServerFn(getMyProfile);
+  const saveProfile = useServerFn(updateMyProfile);
+  const { data, isLoading } = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: () => fetchProfile({}),
+  });
+  const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
+
+  useEffect(() => {
+    if (!data) return;
+    setForm({
+      full_name: data.full_name ?? "",
+      preferred_name: data.preferred_name ?? "",
+      email: data.email ?? "",
+      phone: data.phone ?? "",
+      address: data.address ?? "",
+      birthday: data.birthday ?? "",
+      timezone: data.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
+      pronouns: data.pronouns ?? "",
+      notes: data.notes ?? "",
+    });
+  }, [data]);
+
+  const m = useMutation({
+    mutationFn: () => saveProfile({ data: form }),
+    onSuccess: () => {
+      toast.success("Profile saved");
+      qc.invalidateQueries({ queryKey: ["my-profile"] });
+    },
+    onError: (e: any) => toast.error("Couldn’t save profile", { description: e?.message ?? String(e) }),
+  });
+
+  const f = <K extends keyof ProfileForm>(k: K) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm((p) => ({ ...p, [k]: e.target.value }));
+
+  return (
+    <Section title="Your profile" icon={<UserRound className="h-4 w-4" />}>
+      <p className="text-xs text-muted-foreground -mt-2">
+        Used across the app and shared with the voice assistant so it can address you correctly and reach you.
+      </p>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Field label="Full name"><Input value={form.full_name} onChange={f("full_name")} maxLength={120} className="h-11" /></Field>
+        <Field label="Preferred name"><Input value={form.preferred_name} onChange={f("preferred_name")} maxLength={80} className="h-11" /></Field>
+        <Field label="Email"><Input type="email" value={form.email} onChange={f("email")} maxLength={255} className="h-11" /></Field>
+        <Field label="Phone"><Input type="tel" value={form.phone} onChange={f("phone")} maxLength={40} className="h-11" /></Field>
+        <Field label="Birthday"><Input type="date" value={form.birthday} onChange={f("birthday")} className="h-11" /></Field>
+        <Field label="Pronouns"><Input value={form.pronouns} onChange={f("pronouns")} maxLength={40} placeholder="she/her, he/him, they/them" className="h-11" /></Field>
+        <Field label="Timezone"><Input value={form.timezone} onChange={f("timezone")} maxLength={80} placeholder="America/Phoenix" className="h-11" /></Field>
+        <Field label="Address" className="md:col-span-2">
+          <Input value={form.address} onChange={f("address")} maxLength={500} className="h-11" />
+        </Field>
+        <Field label="Notes" className="md:col-span-2">
+          <Textarea value={form.notes} onChange={f("notes")} maxLength={2000} rows={3} placeholder="Anything the assistant should know about you." />
+        </Field>
+      </div>
+      <div className="flex items-center gap-2 pt-2">
+        <Button onClick={() => m.mutate()} disabled={isLoading || m.isPending} className="gap-2">
+          <Save className="h-4 w-4" />{m.isPending ? "Saving…" : "Save profile"}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={className}>
+      <Label className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">{label}</Label>
+      {children}
+    </div>
+  );
+}

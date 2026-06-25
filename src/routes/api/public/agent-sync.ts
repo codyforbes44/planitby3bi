@@ -32,6 +32,8 @@ const DISPATCHER_TOOLS = [
   // reads
   "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
   "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
+  // profile
+  "get_profile","update_profile",
   // appointments
   "create_appointment","update_appointment","complete_appointment","delete_appointment",
   // priorities
@@ -136,6 +138,8 @@ function describeTool(name: string): string {
     list_appointments: "List appointments. Includes recurrence info.",
     list_vault_notes: "List private vault notes (titles only).",
     list_vault_items: "List all items flagged private across every list.",
+    get_profile: "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
+    update_profile: "Update one or more profile fields. Args may include any of: full_name, preferred_name, email, phone, address, birthday (YYYY-MM-DD), timezone, pronouns, notes. Only send keys that change.",
     create_appointment: "Create an appointment. Required: title, starts_at (ISO). Optional: ends_at, location, notes, all_day, recurrence (none|daily|weekly|monthly|yearly|custom), recur_interval, byweekday[].",
     update_appointment: "Update fields on an appointment by id.",
     complete_appointment: "Mark an appointment done by id.",
@@ -184,10 +188,10 @@ SESSION CONTEXT (injected as dynamic variables)
 - is_admin: "true" or "false" string mirror of access_level.
 
 OPERATING RULES
-1. At the start of EVERY session, call list_everything once to load the user's current state. Re-call list_everything after any mutation so your view stays fresh.
+1. At the start of EVERY session, call list_everything once to load the user's current state (including profile). Re-call list_everything after any mutation so your view stays fresh. Address the user by their preferred_name (falling back to full_name).
 2. Every tool call MUST include user_id from the session context — never invent or guess an id. The server uses user_id to authorize every read and write under that user's row-level security scope.
 3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, pawn items, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
-4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes.
+4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 6. Privacy: only include vault notes or private items if the user explicitly asks AND you pass include_private:true. Never read private titles aloud unprompted.
 7. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.
