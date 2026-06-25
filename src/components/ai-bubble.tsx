@@ -81,13 +81,18 @@ function AiBubbleBody() {
     setConnecting(true);
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
-      const { token, userId } = await getToken({});
+      const { token, userId, isAdmin, email } = await getToken({});
       await conversation.startSession({
         conversationToken: token,
         connectionType: "webrtc",
         // Inject the signed-in user's id so every tool call carries the
         // correct user_id without the agent having to invent one.
-        dynamicVariables: { user_id: userId },
+        dynamicVariables: {
+          user_id: userId,
+          user_email: email ?? "",
+          is_admin: isAdmin ? "true" : "false",
+          access_level: isAdmin ? "admin" : "user",
+        },
       } as any);
     } catch (e: any) {
       toast.error("Couldn\u2019t start voice", { description: e?.message ?? String(e) });

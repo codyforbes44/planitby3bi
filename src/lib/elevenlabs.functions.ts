@@ -22,5 +22,19 @@ export const getElevenLabsToken = createServerFn({ method: "POST" })
       throw new Error(`ElevenLabs token failed: ${res.status} ${body}`);
     }
     const { token } = (await res.json()) as { token: string };
-    return { token, userId: context.userId, agentId: ELEVENLABS_AGENT_ID };
+    // Look up role + email so the agent knows the caller's access level
+    // and can offer admin tooling only when appropriate.
+    const [{ data: isAdminRow }, { data: claims }] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      Promise.resolve({ data: context.claims }),
+    ]);
+    const isAdmin = !!isAdminRow;
+    const email = (claims as any)?.email ?? "";
+    return {
+      token,
+      userId: context.userId,
+      agentId: ELEVENLABS_AGENT_ID,
+      isAdmin,
+      email,
+    };
   });
