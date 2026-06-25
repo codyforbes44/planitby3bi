@@ -201,7 +201,7 @@ async function dispatch(
     case "list_everything": {
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
-      const [pri, tsk, exp, paw, gro, app, vau, sub] = await Promise.all([
+      const [pri, tsk, exp, paw, gro, app, vau, sub, prof] = await Promise.all([
         eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
@@ -210,9 +210,11 @@ async function dispatch(
         eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
         includePrivate ? own(s.from("vault_notes").select("id,title,updated_at")) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
+        s.from("profiles").select("*").eq("user_id", user_id).maybeSingle(),
       ]);
       return {
         generated_at: new Date().toISOString(),
+        profile: prof.data ?? null,
         priorities: pri.data ?? [],
         tasks: tsk.data ?? [],
         expenses: exp.data ?? [],
@@ -225,6 +227,22 @@ async function dispatch(
     }
     case "list_vault_notes": {
       const { data, error } = await own(s.from("vault_notes").select("*").order("updated_at", { ascending: false }));
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "get_profile": {
+      const { data, error } = await s.from("profiles").select("*").eq("user_id", user_id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "update_profile": {
+      const patch: Record<string, unknown> = {};
+      for (const k of ["full_name","preferred_name","email","phone","address","birthday","timezone","pronouns","notes"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
+      }
+      const { data, error } = await s.from("profiles")
+        .upsert({ user_id, ...patch }, { onConflict: "user_id" })
+        .select().single();
       if (error) throw new Error(error.message);
       return data;
     }
