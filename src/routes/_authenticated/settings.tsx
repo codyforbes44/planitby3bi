@@ -6,10 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
-import { Bell, BellOff, MoonStar, RotateCcw, TestTube } from "lucide-react";
+import { Bell, BellOff, MoonStar, RotateCcw, TestTube, UserRound, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useReminders } from "@/hooks/use-reminders";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — plan.It" }] }),
@@ -51,6 +55,8 @@ function SettingsPage() {
   return (
     <PageShell title="Settings" subtitle="Tune how reminders find you.">
       <div className="space-y-6">
+        <ProfileSection />
+
         <Section title="Reminder channels" icon={<Bell className="h-4 w-4" />}>
           <Row
             label="In-app toasts"
