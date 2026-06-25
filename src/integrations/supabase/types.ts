@@ -493,6 +493,51 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          address: string | null
+          birthday: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          notes: string | null
+          phone: string | null
+          preferred_name: string | null
+          pronouns: string | null
+          timezone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          birthday?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          notes?: string | null
+          phone?: string | null
+          preferred_name?: string | null
+          pronouns?: string | null
+          timezone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          birthday?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          notes?: string | null
+          phone?: string | null
+          preferred_name?: string | null
+          pronouns?: string | null
+          timezone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
