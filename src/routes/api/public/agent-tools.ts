@@ -326,6 +326,23 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true };
     }
+    case "update_expense": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("expenses").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_expense": {
+      const { error } = await own(
+        s.from("expenses").update({ archived_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
 
     // ----- Writes (pawn) -----
     case "create_pawn_item": {
@@ -339,6 +356,23 @@ async function dispatch(
     case "update_pawn_status": {
       const { error } = await own(
         s.from("pawn_items").update({ status: required(args.status) }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "update_pawn_item": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["item","amount","deadline","status","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("pawn_items").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_pawn_item": {
+      const { error } = await own(
+        s.from("pawn_items").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -362,6 +396,21 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true };
     }
+    case "update_grocery_item": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["name","qty","unit","category","note","aisle","est_price","checked","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("grocery_items").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "remove_grocery_item": {
+      const { error } = await own(s.from("grocery_items").delete().eq("id", required(args.id)));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
 
     // ----- Scheduling -----
     case "schedule_item": {
@@ -381,6 +430,23 @@ async function dispatch(
       }).select().single();
       if (error) throw new Error(error.message);
       return data;
+    }
+    case "update_vault_note": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["title","body"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("vault_notes").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_vault_note": {
+      const { error } = await own(
+        s.from("vault_notes").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
     }
     case "set_item_private": {
       const kind = required(args.kind) as "priorities" | "tasks" | "expenses" | "pawn_items" | "grocery_items";
