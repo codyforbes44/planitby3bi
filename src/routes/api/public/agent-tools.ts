@@ -131,7 +131,7 @@ async function dispatch(
       return data;
     }
     case "list_pawn": {
-      const { data, error } = await own(s.from("pawn_items").select("*").eq("is_private", false).eq("status", "active").order("deadline"));
+      const { data, error } = await own(s.from("pawn_items").select("*").is("deleted_at", null).eq("is_private", false).eq("status", "active").order("deadline"));
       if (error) throw new Error(error.message);
       return data;
     }
@@ -146,7 +146,7 @@ async function dispatch(
       const [t, e, p, a] = await Promise.all([
         own(s.from("tasks").select("id,title,area,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("expenses").select("id,name,amount,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("pawn_items").select("id,item,amount,deadline").eq("is_private", false).gte("deadline", from).lte("deadline", to)),
+        own(s.from("pawn_items").select("id,item,amount,deadline").is("deleted_at", null).eq("is_private", false).gte("deadline", from).lte("deadline", to)),
         own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
       ]);
       return { tasks: t.data ?? [], expenses: e.data ?? [], pawn: p.data ?? [], appointments: a.data ?? [] };
@@ -205,10 +205,10 @@ async function dispatch(
         eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
-        eqPriv(own(s.from("pawn_items").select("*"))),
+        eqPriv(own(s.from("pawn_items").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("grocery_items").select("*"))),
         eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
-        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at")) : Promise.resolve({ data: [] }),
+        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
         s.from("profiles").select("*").eq("user_id", user_id).maybeSingle(),
       ]);
@@ -226,7 +226,7 @@ async function dispatch(
       };
     }
     case "list_vault_notes": {
-      const { data, error } = await own(s.from("vault_notes").select("*").order("updated_at", { ascending: false }));
+      const { data, error } = await own(s.from("vault_notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false }));
       if (error) throw new Error(error.message);
       return data;
     }
