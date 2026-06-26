@@ -41,13 +41,13 @@ const DISPATCHER_TOOLS = [
   // tasks
   "create_task","update_task","complete_task","delete_task",
   // expenses
-  "create_expense","mark_expense_paid",
+  "create_expense","update_expense","mark_expense_paid","delete_expense",
   // pawn
-  "create_pawn_item","update_pawn_status",
+  "create_pawn_item","update_pawn_item","update_pawn_status","delete_pawn_item",
   // grocery
-  "add_grocery_item","mark_grocery_bought",
+  "add_grocery_item","update_grocery_item","mark_grocery_bought","remove_grocery_item",
   // misc
-  "schedule_item","add_vault_note","set_item_private",
+  "schedule_item","add_vault_note","update_vault_note","delete_vault_note","set_item_private",
   // admin
   "admin_overview","admin_list_users","admin_list_audit","admin_list_families",
   "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
