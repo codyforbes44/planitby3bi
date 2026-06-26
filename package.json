@@ -9,6 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test:agent": "bun scripts/verify-agent-tools.ts",
     "format": "prettier --write ."
   },
   "dependencies": {
