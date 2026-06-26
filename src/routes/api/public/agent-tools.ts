@@ -131,7 +131,7 @@ async function dispatch(
       return data;
     }
     case "list_pawn": {
-      const { data, error } = await own(s.from("pawn_items").select("*").eq("is_private", false).eq("status", "active").order("deadline"));
+      const { data, error } = await own(s.from("pawn_items").select("*").is("deleted_at", null).eq("is_private", false).eq("status", "active").order("deadline"));
       if (error) throw new Error(error.message);
       return data;
     }
@@ -146,7 +146,7 @@ async function dispatch(
       const [t, e, p, a] = await Promise.all([
         own(s.from("tasks").select("id,title,area,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("expenses").select("id,name,amount,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("pawn_items").select("id,item,amount,deadline").eq("is_private", false).gte("deadline", from).lte("deadline", to)),
+        own(s.from("pawn_items").select("id,item,amount,deadline").is("deleted_at", null).eq("is_private", false).gte("deadline", from).lte("deadline", to)),
         own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
       ]);
       return { tasks: t.data ?? [], expenses: e.data ?? [], pawn: p.data ?? [], appointments: a.data ?? [] };
@@ -205,10 +205,10 @@ async function dispatch(
         eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
-        eqPriv(own(s.from("pawn_items").select("*"))),
+        eqPriv(own(s.from("pawn_items").select("*").is("deleted_at", null))),
         eqPriv(own(s.from("grocery_items").select("*"))),
         eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
-        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at")) : Promise.resolve({ data: [] }),
+        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
         s.from("profiles").select("*").eq("user_id", user_id).maybeSingle(),
       ]);
@@ -226,7 +226,7 @@ async function dispatch(
       };
     }
     case "list_vault_notes": {
-      const { data, error } = await own(s.from("vault_notes").select("*").order("updated_at", { ascending: false }));
+      const { data, error } = await own(s.from("vault_notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false }));
       if (error) throw new Error(error.message);
       return data;
     }
@@ -326,6 +326,23 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true };
     }
+    case "update_expense": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("expenses").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_expense": {
+      const { error } = await own(
+        s.from("expenses").update({ archived_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
 
     // ----- Writes (pawn) -----
     case "create_pawn_item": {
@@ -339,6 +356,23 @@ async function dispatch(
     case "update_pawn_status": {
       const { error } = await own(
         s.from("pawn_items").update({ status: required(args.status) }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "update_pawn_item": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["item","amount","deadline","status","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("pawn_items").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_pawn_item": {
+      const { error } = await own(
+        s.from("pawn_items").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -362,6 +396,21 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true };
     }
+    case "update_grocery_item": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["name","qty","unit","category","note","aisle","est_price","checked","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("grocery_items").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "remove_grocery_item": {
+      const { error } = await own(s.from("grocery_items").delete().eq("id", required(args.id)));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
 
     // ----- Scheduling -----
     case "schedule_item": {
@@ -381,6 +430,23 @@ async function dispatch(
       }).select().single();
       if (error) throw new Error(error.message);
       return data;
+    }
+    case "update_vault_note": {
+      const id = required(args.id);
+      const patch: any = {};
+      for (const k of ["title","body"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k];
+      }
+      const { error } = await own(s.from("vault_notes").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "delete_vault_note": {
+      const { error } = await own(
+        s.from("vault_notes").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
     }
     case "set_item_private": {
       const kind = required(args.kind) as "priorities" | "tasks" | "expenses" | "pawn_items" | "grocery_items";

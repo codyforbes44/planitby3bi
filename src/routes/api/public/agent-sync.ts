@@ -41,13 +41,13 @@ const DISPATCHER_TOOLS = [
   // tasks
   "create_task","update_task","complete_task","delete_task",
   // expenses
-  "create_expense","mark_expense_paid",
+  "create_expense","update_expense","mark_expense_paid","delete_expense",
   // pawn
-  "create_pawn_item","update_pawn_status",
+  "create_pawn_item","update_pawn_item","update_pawn_status","delete_pawn_item",
   // grocery
-  "add_grocery_item","mark_grocery_bought",
+  "add_grocery_item","update_grocery_item","mark_grocery_bought","remove_grocery_item",
   // misc
-  "schedule_item","add_vault_note","set_item_private",
+  "schedule_item","add_vault_note","update_vault_note","delete_vault_note","set_item_private",
   // admin
   "admin_overview","admin_list_users","admin_list_audit","admin_list_families",
   "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
@@ -153,13 +153,21 @@ function describeTool(name: string): string {
     complete_task: "Mark a task done by id.",
     delete_task: "Delete a task by id.",
     create_expense: "Add an expense. Required: name, amount.",
+    update_expense: "Update fields on an expense by id (name, amount, category, due_date, recurrence, paid, is_private).",
     mark_expense_paid: "Mark an expense paid/unpaid by id.",
+    delete_expense: "Archive (soft-delete) an expense by id.",
     create_pawn_item: "Add a pawn item. Required: item, amount.",
+    update_pawn_item: "Update a pawn item by id (item, amount, deadline, status, is_private).",
     update_pawn_status: "Update pawn status (active|redeemed|forfeited).",
+    delete_pawn_item: "Soft-delete a pawn item by id.",
     add_grocery_item: "Add a grocery item. Required: name.",
+    update_grocery_item: "Update a grocery item by id (name, qty, unit, category, note, aisle, est_price, checked, is_private).",
     mark_grocery_bought: "Check off a grocery item by id.",
+    remove_grocery_item: "Delete a grocery item by id.",
     schedule_item: "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
     add_vault_note: "Create a private note. Body+title strings.",
+    update_vault_note: "Update a vault note by id (title, body).",
+    delete_vault_note: "Soft-delete a vault note by id.",
     set_item_private: "Toggle is_private on any item.",
     admin_overview: "Admin: platform-wide counts.",
     admin_list_users: "Admin: list users (limit, search).",

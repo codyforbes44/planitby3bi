@@ -1,129 +1,84 @@
-## What "CMS best practices" means here
 
-plan.It isn't a traditional CMS, but three surfaces benefit from CMS-grade discipline:
+# ElevenLabs Agent — Production Readiness Verification
 
-1. **User content** (priorities, expenses, tasks, grocery, pawn, vault, calendar) — treat each list as a content collection with consistent CRUD, drafts, undo, search, archive, and optimistic updates.
-2. **Marketing & legal pages** — treat as a static content collection with shared metadata, OG, JSON-LD, and a single source of truth for copy + changelog.
-3. **Admin console** — treat as a moderation/operations CMS with filters, pagination, bulk actions, exports, and audit visibility.
+Goal: prove the voice agent can **create, update, and delete every event type** (priorities, tasks, expenses, pawn items, grocery, appointments, vault notes, profile, scheduling, admin ops) end-to-end, then close any gaps found before release.
 
-Findings below are based on reading `src/routes/`, `src/lib/data.functions.ts`, `src/components/`, `public/robots.txt`, `public/sitemap.xml`, and `__root.tsx`.
+## 1. Audit the tool surface (read-only)
 
----
+Cross-check three sources for drift:
 
-## Tier 1 — High impact, low risk (do first)
+- `src/routes/api/public/agent-tools.ts` — dispatcher switch cases (source of truth for what actually runs).
+- `src/routes/api/public/agent-sync.ts` — tool registry + system prompt pushed to ElevenLabs.
+- ElevenLabs agent config (live) — fetched via `GET https://api.elevenlabs.io/v1/convai/agents/{id}` using `ELEVENLABS_API_KEY`.
 
-### 1. Shared content schema for marketing/legal/changelog
-Today every marketing route hand-writes `head()` meta and hard-codes `https://planit-me.lovable.app/...` URLs (see `src/routes/changelog.tsx`, `index.tsx`, `legal.*`). That drifts and breaks on custom domains.
+Produce a matrix (entity × {create, read, update, delete, complete, schedule, privacy}) and flag any row where the dispatcher has a case but the registry omits it, or vice versa.
 
-- Add `src/lib/seo.ts` exporting `pageMeta({ title, description, path, image? })` that derives canonical/og:url from `SITE_URL` (already in `src/lib/site.ts`).
-- Replace per-route `meta`/`links` arrays with one `pageMeta(...)` call in every file in `src/routes/*.tsx`.
-- Move the OG default image to `src/lib/site.ts` so a single change re-skins every share card.
+Known gaps to confirm from a quick read of `agent-tools.ts`:
 
-### 2. Changelog as data, not JSX
-`src/routes/changelog.tsx` hard-codes entries inline. Promote to a content collection:
+- **Expenses**: `update_expense`, `delete_expense` missing (only `create_expense` + `mark_expense_paid`).
+- **Pawn**: no `update_pawn_item` / `delete_pawn_item` (only `create` + `update_pawn_status`).
+- **Grocery**: no `update_grocery_item` / `remove_grocery_item` (only `add` + `mark_bought`).
+- **Vault notes**: no `update_vault_note` / `delete_vault_note`.
+- **Task areas / categories**: no CRUD exposed at all.
+- **Calls / chat_messages / contact_messages**: no user-facing tools.
 
-- `src/content/changelog.ts` exports `entries: ChangelogEntry[]` (date, version, title, items, tag).
-- Render with map + filter (filter by tag: Feature / Fix / Security).
-- Generate an RSS feed at `src/routes/api/public/changelog.xml.ts` and link `<link rel="alternate" type="application/rss+xml">` from `__root.tsx`. Standard expectation for a published changelog.
+## 2. Fill the CRUD gaps in the dispatcher
 
-### 3. Per-route og:image
-Root `__root.tsx` sets a default `og:image`. Per-route `meta` adds another — TanStack concatenates, so root wins on some scrapers. Per the `tanstack-route-architecture` guidance: **leaf routes own og:image; root must not.**
+For each missing op, add a case to `dispatch()` in `agent-tools.ts` mirroring the existing ownership pattern (`own(...)`, `required(...)`, RLS via service-role + `user_id` filter) and a matching entry in the registry inside `agent-sync.ts`. Target set:
 
-- Remove `og:image`, `og:image:width`, `og:image:height`, `twitter:image` from `__root.tsx`.
-- Keep them in each leaf via `pageMeta` (Tier 1.1).
+- `update_expense`, `delete_expense`
+- `update_pawn_item`, `delete_pawn_item`
+- `update_grocery_item`, `remove_grocery_item`
+- `update_vault_note`, `delete_vault_note`
+- `list_task_areas`, `create_task_area`, `update_task_area`, `delete_task_area`
 
-### 4. Sitemap + robots from one source
-`public/sitemap.xml` is a static file that will go stale every time a route is added.
+Soft-delete where the table has `deleted_at` / `archived_at` (tasks, priorities, appointments, expenses); hard-delete otherwise (grocery, pawn, vault).
 
-- Generate at `src/routes/api/public/sitemap.xml.ts` from a route manifest in `src/lib/seo.ts` (same list `pageMeta` consumes).
-- Robots stays static but reference the dynamic sitemap URL.
+## 3. Re-sync the agent
 
----
+After edits, hit `/api/public/agent-sync` (Bearer `AGENT_SYNC_ADMIN_TOKEN`) to push the updated registry + prompt. Verify response reports the new tool count and that the system prompt still references `preferred_name` + admin gating.
 
-## Tier 2 — User-content CMS patterns
+## 4. End-to-end test harness
 
-### 5. Optimistic updates + undo on all destructive actions
-`expenses.tsx`, `priorities.tsx`, `pawn.tsx` use `useMutation` + `invalidateQueries` (refetch flicker). Best-in-class CRUD uses optimistic cache writes and a 5-second "Undo" toast.
+Add `scripts/verify-agent-tools.ts` (run with `bun`) that, for a seeded test user UUID:
 
-- Add `src/lib/optimistic.ts` helpers: `optimisticDelete(queryKey, predicate)`, `optimisticUpsert(queryKey, item)`.
-- In each list page, replace direct mutations with the helpers + a `sonner` action toast (`toast("Deleted", { action: { label: "Undo", onClick: ... } })`).
-- Server fns gain a `restoreExpense`/`restoreTask` to support undo.
+1. Loads `ELEVENLABS_TOOL_SECRET`.
+2. For every tool in the registry, POSTs a representative payload to `/api/public/agent-tools` with an HMAC `x-tool-signature`.
+3. Executes a **create → read-back → update → read-back → delete → read-back** cycle per entity and asserts:
+   - 200 + `ok:true`
+   - row visible in `list_*` between create and delete
+   - row gone (or `deleted_at` set) after delete
+4. Runs the admin suite under a second user with `admin` role granted via `admin_grant_role`, then revoked.
+5. Confirms negative cases: unsigned request → 401, wrong `user_id` → row not mutated, non-admin calling admin tool → "Forbidden".
 
-### 6. Soft-delete + Trash view across all collections
-Expenses already has `archived_at`. Generalize:
+Output a pass/fail matrix; non-zero exit on any failure.
 
-- Migration: add `deleted_at TIMESTAMPTZ` to `tasks`, `priorities`, `pawn_items`, `grocery_items`, `vault_notes`. Index `(user_id, deleted_at)`.
-- `delete*` server fns set `deleted_at`; add `purgeDeleted` server fn (admin cron) to hard-delete after 30 days.
-- New `src/routes/_authenticated/trash.tsx` listing soft-deleted items across collections with Restore / Delete-forever.
+## 5. Live voice smoke test (manual, scripted prompts)
 
-### 7. Drafts + autosave on long forms
-The expense dialog and any future long-form (vault notes) lose work on accidental close.
+Using the in-app AI bubble while signed in as a non-admin, then as `codyforbes@gmail.com`, run a fixed script covering each entity:
 
-- `useAutosaveDraft(key, value)` in `src/hooks/use-autosave-draft.ts` — debounced `localStorage` write keyed by collection+id.
-- On dialog open, hydrate from draft and show "Restore draft?" banner.
+```text
+"Add a priority called Test, due Friday." → confirm via UI.
+"Mark it done." → confirm.
+"Delete it." → confirm.
+… repeat for task, expense, pawn item, grocery item, appointment, vault note, profile update.
+As admin: "List all users", "Grant admin to <uuid>", "Revoke it", "End trial for <uuid>".
+```
 
-### 8. Cross-collection search
-Each list filters in isolation. A global ⌘K palette is the CMS equivalent of "search all content".
+Record transcript + DB state per step. Any tool-call failure surfaces in `agent-tools` logs (`stack_modern--server-function-logs` / route handler logs) and ElevenLabs conversation history.
 
-- `src/components/command-palette.tsx` using `cmdk` (already a shadcn pattern). Registers actions: "Go to…", "Add task", "Add expense", and a search box that hits a new `searchAll` server fn (one query unioning tasks/expenses/priorities/notes with `ilike`).
-- Mount in `_authenticated/route.tsx`; bind `mod+k`.
+## 6. Production checklist (must all be ✅ before release)
 
-### 9. Bulk actions consistency
-`BulkBar` exists for expenses but bulk-edit (set category, mark paid, archive) is missing. Add: bulk-set category on expenses, bulk-complete on tasks, bulk-archive on priorities.
+- Matrix step 1 has no drift rows.
+- Step 4 harness exits 0 against the deployed preview URL.
+- Step 5 voice script passes for both roles.
+- `AGENT_SYNC_ADMIN_TOKEN`, `ELEVENLABS_TOOL_SECRET`, `ELEVENLABS_API_KEY` present in prod secrets.
+- Hourly `pg_cron` sync job (`elevenlabs-agent-sync-hourly`) shows recent successful run in `cron.job_run_details`.
+- Admin gating verified: non-admin call to any `admin_*` tool returns `Forbidden`.
 
-### 10. Recurring-expense generator on a schedule, not on toggle
-Currently `togglePaid` inserts the next occurrence inline (recently added). Edge case: if a user never marks paid, no future row exists, so reminders/calendar miss it.
+## Technical notes
 
-- Add `rolloverRecurring` server fn that, for each user, ensures the next 1–2 occurrences exist for every recurring expense with no future unpaid sibling.
-- Schedule via `pg_cron` daily, hit `/api/public/cron/rollover-expenses` with a shared-secret header. Use `/api/public/*` route per the public-API guidance.
-
----
-
-## Tier 3 — Admin / moderation polish
-
-### 11. Server-side pagination, sort, filter on `admin.users`
-`admin.users.tsx` requests `limit: 200` and search filters in SQL but plan/status filters happen client-side (or not at all). For a real admin surface:
-
-- Extend `listAdminUsers` with `{ limit, offset, plan?, status?, sortBy, sortDir }`.
-- Add column-header sort + pagination control. Use TanStack Table for consistency with future admin lists.
-
-### 12. CSV export on admin lists
-Users, families, audit, messages — each gets an "Export CSV" button calling a new `exportAdmin{Collection}` server fn that streams CSV via a `/api/public/admin/...` server route gated by `requireSupabaseAuth` + `has_role('admin')`.
-
-### 13. Audit-log filtering + diff view
-`admin.audit.tsx` is a flat list. Add: action-type filter, actor email filter, date range, and a side-panel showing the `details` JSON pretty-printed (the data already exists).
-
-### 14. Inline contact-message reply
-`admin.messages.tsx` only toggles resolved. Add a "Reply via email" `mailto:` link prefilled with subject `Re: ${subject}` and quoted body — minimum-viable response loop without building an inbox.
-
----
-
-## Tier 4 — Foundations
-
-### 15. Route-level head metadata audit
-Several `_authenticated` routes (`today`, `priorities`, `calendar`, `vault`, etc.) lack `head()` entirely. Even though they're noindex, the document title affects browser tabs and history. Add `pageMeta(...)` to every route file via the helper from Tier 1.1.
-
-### 16. Content-collection types in one place
-Today `Recurrence`, `Category`, area slugs, plan IDs live in scattered files. Consolidate enums/literal unions in `src/lib/content-types.ts` so the marketing site, app, and admin all reference the same source. Reduces drift when adding a new category.
-
-### 17. Activity log for the user (not just admin)
-A per-user `activity_events` table (created/updated/deleted on user content) powers a "Recent activity" view — a feature users expect from any CMS-like tool. Insert via DB triggers on tasks/expenses/priorities. Surface in `_authenticated/history.tsx` (already exists but currently scoped to other history).
-
----
-
-## Suggested implementation order
-
-1. Tier 1 (1–4) — one PR, mostly mechanical, eliminates SEO/metadata drift.
-2. Tier 2.5 (#5 + #6) — undo + soft-delete in one pass, since they share infra.
-3. Tier 2.8 (#8) — command palette is the highest-value UX upgrade.
-4. Tier 3 — admin polish in a single pass.
-5. Tier 4 + remaining Tier 2 — as capacity allows.
-
-## Out of scope
-
-- Headless CMS integration (Contentful/Sanity) — overkill for current content volume; Tier 1.2 covers the same need at a fraction of the complexity.
-- Multi-language i18n.
-- Rich-text editing in vault notes (separate feature request).
-- Workflow/approval queues (no team-content surfaces yet).
-
-Approve and I'll start with Tier 1 (shared SEO helper, changelog-as-data, og:image fix, dynamic sitemap) in one batch.
+- Dispatcher uses service-role client and enforces ownership solely via `.eq("user_id", user_id)` — every new case MUST keep `own(...)` for tables with `user_id`.
+- Registry parameter schemas should mark `id` required for update/delete and include enum hints where the dispatcher uses `required(args.status)` etc.
+- Deletes that the UI exposes as soft-delete (trash) must stay soft-delete from the agent so the Trash page still works.
+- After registry changes, the agent picks up new tools only after `/agent-sync` succeeds; the hourly cron will self-heal but force one run after deploy.
