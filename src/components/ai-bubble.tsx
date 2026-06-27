@@ -60,6 +60,8 @@ function AiBubbleBody() {
       if (msg?.type === "user_transcript") {
         const t = msg.user_transcription_event?.user_transcript;
         if (t) setTranscript((m) => [...m, { role: "user", text: t, id: crypto.randomUUID() }]);
+        // Signal user activity so the agent yields to barge-in cleanly.
+        try { (conversation as any).sendUserActivity?.(); } catch {}
       } else if (msg?.type === "agent_response") {
         const t = msg.agent_response_event?.agent_response;
         if (t) setTranscript((m) => [...m, { role: "agent", text: t, id: crypto.randomUUID() }]);
@@ -92,6 +94,9 @@ function AiBubbleBody() {
           user_email: email ?? "",
           is_admin: isAdmin ? "true" : "false",
           access_level: isAdmin ? "admin" : "user",
+          // Threaded into every tool webhook payload so admin/voice logs
+          // can correlate tool calls back to one conversation.
+          conversation_id: crypto.randomUUID(),
         },
       } as any);
     } catch (e: any) {
