@@ -24,6 +24,7 @@ const ENVELOPE = z.object({
   tool: z.string().min(1),
   user_id: z.string().uuid(),
   args: z.record(z.string(), z.any()).optional().default({}),
+  conversation_id: z.string().optional().nullable(),
 });
 
 function verifySignature(body: string, header: string | null, secret: string): boolean {
@@ -76,16 +77,88 @@ export const Route = createFileRoute("/api/public/agent-tools")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const conversation_id =
+          payload.conversation_id ??
+          request.headers.get("x-conversation-id") ??
+          null;
+        const started = Date.now();
         try {
           const result = await dispatch(supabaseAdmin, payload);
+          void logCall(supabaseAdmin, payload, conversation_id, Date.now() - started, true);
           return json({ ok: true, result });
         } catch (e) {
-          return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 200);
+          const message = e instanceof Error ? e.message : String(e);
+          const code = classifyError(message);
+          const hint = hintFor(code, message);
+          void logCall(supabaseAdmin, payload, conversation_id, Date.now() - started, false, code, message);
+          return json({ ok: false, code, error: message, hint }, 200);
         }
       },
     },
   },
 });
+
+function classifyError(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes("forbidden") || m.includes("admin only")) return "forbidden";
+  if (m.includes("missing required")) return "missing_argument";
+  if (m.includes("unknown tool")) return "unknown_tool";
+  if (m.includes("unknown admin")) return "unknown_tool";
+  if (m.includes("invalid input syntax for type uuid")) return "invalid_uuid";
+  if (m.includes("invalid input syntax for type date") || m.includes("invalid input syntax for type timestamp")) return "invalid_date";
+  if (m.includes("violates row-level security")) return "rls_denied";
+  if (m.includes("violates foreign key")) return "fk_violation";
+  if (m.includes("violates not-null")) return "missing_argument";
+  return "internal_error";
+}
+
+function hintFor(code: string, _msg: string): string | undefined {
+  switch (code) {
+    case "forbidden": return "This tool requires admin access.";
+    case "missing_argument": return "Re-check the tool's required arguments and call again with the missing field.";
+    case "unknown_tool": return "Pick a tool from the registered list — names are case-sensitive.";
+    case "invalid_uuid": return "Pass the id returned from a previous list_* call — do not invent ids.";
+    case "invalid_date": return "Use ISO 8601: dates as YYYY-MM-DD, timestamps as YYYY-MM-DDTHH:MM:SSZ.";
+    case "rls_denied": return "The user does not own this row. Verify the id belongs to this user.";
+    default: return undefined;
+  }
+}
+
+async function logCall(
+  s: any,
+  payload: z.infer<typeof ENVELOPE>,
+  conversation_id: string | null,
+  latency_ms: number,
+  ok: boolean,
+  error_code?: string,
+  error_message?: string,
+) {
+  try {
+    // Truncate args so we never persist huge payloads / private bodies.
+    const safeArgs = sanitizeArgs(payload.tool, payload.args);
+    await s.from("voice_tool_calls").insert({
+      user_id: payload.user_id,
+      tool: payload.tool,
+      conversation_id,
+      ok,
+      error_code: error_code ?? null,
+      error_message: error_message ? error_message.slice(0, 500) : null,
+      latency_ms,
+      args: safeArgs,
+    });
+  } catch { /* never block the response on logging */ }
+}
+
+function sanitizeArgs(tool: string, args: Record<string, any>): Record<string, any> {
+  // Vault note bodies are private — never persist their contents in audit.
+  if (tool === "add_vault_note" || tool === "update_vault_note") {
+    const { body, ...rest } = args;
+    return { ...rest, body: body ? `[${String(body).length} chars]` : undefined };
+  }
+  const json = JSON.stringify(args);
+  if (json.length <= 2000) return args;
+  return { _truncated: true, preview: json.slice(0, 1800) };
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

@@ -147,3 +147,36 @@ export const checkIsAdmin = createServerFn({ method: "GET" })
     if (error) return false;
     return !!data;
   });
+
+export type VoiceToolCallRow = {
+  id: string;
+  created_at: string;
+  user_id: string | null;
+  actor_email: string | null;
+  tool: string;
+  conversation_id: string | null;
+  ok: boolean;
+  error_code: string | null;
+  error_message: string | null;
+  latency_ms: number | null;
+  args: Record<string, any>;
+};
+
+export const listVoiceCalls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      limit: z.number().min(1).max(1000).default(200),
+      tool: z.string().nullable().optional(),
+      onlyErrors: z.boolean().default(false),
+    }).parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await (context.supabase.rpc as any)("admin_list_voice_calls", {
+      _limit: data.limit,
+      _tool: data.tool ?? null,
+      _only_errors: data.onlyErrors,
+    });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as VoiceToolCallRow[];
+  });

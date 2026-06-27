@@ -49,6 +49,7 @@ import { Route as ApiPublicAgentToolsRouteImport } from './routes/api/public/age
 import { Route as ApiPublicAgentSyncRouteImport } from './routes/api/public/agent-sync'
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
 import { Route as AuthenticatedAreaSlugRouteImport } from './routes/_authenticated/area.$slug'
+import { Route as AuthenticatedAdminVoiceRouteImport } from './routes/_authenticated/admin.voice'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminSubscriptionsRouteImport } from './routes/_authenticated/admin.subscriptions'
 import { Route as AuthenticatedAdminMessagesRouteImport } from './routes/_authenticated/admin.messages'
@@ -257,6 +258,11 @@ const AuthenticatedAreaSlugRoute = AuthenticatedAreaSlugRouteImport.update({
   path: '/area/$slug',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminVoiceRoute = AuthenticatedAdminVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/admin/subscriptions': typeof AuthenticatedAdminSubscriptionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/admin/subscriptions': typeof AuthenticatedAdminSubscriptionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/_authenticated/admin/subscriptions': typeof AuthenticatedAdminSubscriptionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/_authenticated/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
@@ -476,6 +485,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/subscriptions'
     | '/admin/users'
+    | '/admin/voice'
     | '/area/$slug'
     | '/invite/$token'
     | '/api/public/agent-sync'
@@ -522,6 +532,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/subscriptions'
     | '/admin/users'
+    | '/admin/voice'
     | '/area/$slug'
     | '/invite/$token'
     | '/api/public/agent-sync'
@@ -570,6 +581,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/messages'
     | '/_authenticated/admin/subscriptions'
     | '/_authenticated/admin/users'
+    | '/_authenticated/admin/voice'
     | '/_authenticated/area/$slug'
     | '/_authenticated/invite/$token'
     | '/api/public/agent-sync'
@@ -883,6 +895,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAreaSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/voice': {
+      id: '/_authenticated/admin/voice'
+      path: '/voice'
+      fullPath: '/admin/voice'
+      preLoaderRoute: typeof AuthenticatedAdminVoiceRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/users': {
       id: '/_authenticated/admin/users'
       path: '/users'
@@ -934,6 +953,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminMessagesRoute: typeof AuthenticatedAdminMessagesRoute
   AuthenticatedAdminSubscriptionsRoute: typeof AuthenticatedAdminSubscriptionsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAdminVoiceRoute: typeof AuthenticatedAdminVoiceRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
@@ -943,6 +963,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminMessagesRoute: AuthenticatedAdminMessagesRoute,
   AuthenticatedAdminSubscriptionsRoute: AuthenticatedAdminSubscriptionsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAdminVoiceRoute: AuthenticatedAdminVoiceRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
 

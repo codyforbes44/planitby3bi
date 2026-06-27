@@ -747,6 +747,45 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_tool_calls: {
+        Row: {
+          args: Json
+          conversation_id: string | null
+          created_at: string
+          error_code: string | null
+          error_message: string | null
+          id: string
+          latency_ms: number | null
+          ok: boolean
+          tool: string
+          user_id: string | null
+        }
+        Insert: {
+          args?: Json
+          conversation_id?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          latency_ms?: number | null
+          ok: boolean
+          tool: string
+          user_id?: string | null
+        }
+        Update: {
+          args?: Json
+          conversation_id?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          latency_ms?: number | null
+          ok?: boolean
+          tool?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -813,6 +852,22 @@ export type Database = {
           seat_role: string
           status: string
           trial_ends_at: string
+          user_id: string
+        }[]
+      }
+      admin_list_voice_calls: {
+        Args: { _limit?: number; _only_errors?: boolean; _tool?: string }
+        Returns: {
+          actor_email: string
+          args: Json
+          conversation_id: string
+          created_at: string
+          error_code: string
+          error_message: string
+          id: string
+          latency_ms: number
+          ok: boolean
+          tool: string
           user_id: string
         }[]
       }
