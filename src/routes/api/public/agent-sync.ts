@@ -56,6 +56,108 @@ const DISPATCHER_TOOLS = [
 
 const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
 
+/**
+ * Per-tool argument schemas. Emitting real properties (instead of an empty
+ * object) lets the model pick the right keys/enums without guessing.
+ * Keys should match dispatcher cases in agent-tools.ts.
+ */
+type Prop = {
+  type: "string" | "number" | "boolean" | "array";
+  description?: string;
+  enum?: string[];
+  items?: Prop;
+};
+type ArgSchema = { properties: Record<string, Prop>; required?: string[] };
+
+const ID: Prop = { type: "string", description: "UUID from a previous list_* call." };
+const ISO_DATE: Prop = { type: "string", description: "YYYY-MM-DD" };
+const ISO_TS: Prop = { type: "string", description: "ISO 8601 timestamp, e.g. 2026-06-30T15:00:00Z" };
+const RECURRENCE: Prop = { type: "string", enum: ["none","daily","weekly","monthly","yearly","custom"] };
+
+const ARG_SCHEMAS: Record<string, ArgSchema> = {
+  // reads
+  list_everything: { properties: { include_private: { type: "boolean", description: "Only true after user explicitly unlocks the vault." } } },
+  list_calendar: { properties: { from: ISO_DATE, to: ISO_DATE } },
+  list_tasks: { properties: { area: { type: "string", enum: ["todo","house","business"] } } },
+  // profile
+  update_profile: { properties: {
+    full_name: { type: "string" }, preferred_name: { type: "string" },
+    email: { type: "string" }, phone: { type: "string" },
+    address: { type: "string" }, birthday: ISO_DATE,
+    timezone: { type: "string" }, pronouns: { type: "string" }, notes: { type: "string" },
+  } },
+  // appointments
+  create_appointment: { properties: {
+    title: { type: "string" }, starts_at: ISO_TS, ends_at: ISO_TS,
+    location: { type: "string" }, notes: { type: "string" }, all_day: { type: "boolean" },
+    recurrence: RECURRENCE, recur_interval: { type: "number" },
+    byweekday: { type: "array", items: { type: "string" } }, is_private: { type: "boolean" },
+  }, required: ["title","starts_at"] },
+  update_appointment: { properties: {
+    id: ID, title: { type: "string" }, starts_at: ISO_TS, ends_at: ISO_TS,
+    location: { type: "string" }, notes: { type: "string" }, all_day: { type: "boolean" },
+    recurrence: RECURRENCE, recur_interval: { type: "number" }, is_private: { type: "boolean" },
+  }, required: ["id"] },
+  complete_appointment: { properties: { id: ID }, required: ["id"] },
+  delete_appointment: { properties: { id: ID }, required: ["id"] },
+  // priorities
+  create_priority: { properties: {
+    title: { type: "string" }, note: { type: "string" }, due_date: ISO_DATE, is_private: { type: "boolean" },
+  }, required: ["title"] },
+  update_priority: { properties: { id: ID, title: { type: "string" }, note: { type: "string" }, due_date: ISO_DATE, is_private: { type: "boolean" } }, required: ["id"] },
+  complete_priority: { properties: { id: ID }, required: ["id"] },
+  delete_priority: { properties: { id: ID }, required: ["id"] },
+  // tasks
+  create_task: { properties: {
+    title: { type: "string" }, area: { type: "string", enum: ["todo","house","business"] },
+    due_date: ISO_DATE, is_private: { type: "boolean" },
+  }, required: ["title"] },
+  update_task: { properties: { id: ID, title: { type: "string" }, area: { type: "string", enum: ["todo","house","business"] }, due_date: ISO_DATE, is_private: { type: "boolean" } }, required: ["id"] },
+  complete_task: { properties: { id: ID }, required: ["id"] },
+  delete_task: { properties: { id: ID }, required: ["id"] },
+  // expenses
+  create_expense: { properties: {
+    name: { type: "string" }, amount: { type: "number" },
+    category: { type: "string" }, due_date: ISO_DATE,
+    recurrence: RECURRENCE, is_private: { type: "boolean" },
+  }, required: ["name","amount"] },
+  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  mark_expense_paid: { properties: { id: ID, paid: { type: "boolean" } }, required: ["id"] },
+  delete_expense: { properties: { id: ID }, required: ["id"] },
+  // pawn
+  create_pawn_item: { properties: { item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, is_private: { type: "boolean" } }, required: ["item","amount"] },
+  update_pawn_item: { properties: { id: ID, item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, status: { type: "string", enum: ["active","redeemed","forfeited"] }, is_private: { type: "boolean" } }, required: ["id"] },
+  update_pawn_status: { properties: { id: ID, status: { type: "string", enum: ["active","redeemed","forfeited"] } }, required: ["id","status"] },
+  delete_pawn_item: { properties: { id: ID }, required: ["id"] },
+  // grocery
+  add_grocery_item: { properties: { name: { type: "string" }, qty: { type: "number" }, category: { type: "string" }, is_private: { type: "boolean" } }, required: ["name"] },
+  update_grocery_item: { properties: { id: ID, name: { type: "string" }, qty: { type: "number" }, unit: { type: "string" }, category: { type: "string" }, note: { type: "string" }, aisle: { type: "string" }, est_price: { type: "number" }, checked: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  mark_grocery_bought: { properties: { id: ID }, required: ["id"] },
+  remove_grocery_item: { properties: { id: ID }, required: ["id"] },
+  // scheduling / privacy / vault
+  schedule_item: { properties: { kind: { type: "string", enum: ["priorities","tasks","expenses","pawn_items"] }, id: ID, date: ISO_DATE }, required: ["kind","id","date"] },
+  set_item_private: { properties: { kind: { type: "string", enum: ["priorities","tasks","expenses","pawn_items","grocery_items"] }, id: ID, is_private: { type: "boolean" } }, required: ["kind","id","is_private"] },
+  add_vault_note: { properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] },
+  update_vault_note: { properties: { id: ID, title: { type: "string" }, body: { type: "string" } }, required: ["id"] },
+  delete_vault_note: { properties: { id: ID }, required: ["id"] },
+  // admin
+  admin_list_users: { properties: { limit: { type: "number" }, search: { type: "string" } } },
+  admin_list_audit: { properties: { limit: { type: "number" } } },
+  admin_list_messages: { properties: { only_open: { type: "boolean" } } },
+  admin_grant_role: { properties: { user_id: ID, role: { type: "string", enum: ["admin","moderator","user"] } }, required: ["user_id","role"] },
+  admin_revoke_role: { properties: { user_id: ID, role: { type: "string", enum: ["admin","moderator","user"] } }, required: ["user_id","role"] },
+  admin_resolve_message: { properties: { id: ID, resolved: { type: "boolean" } }, required: ["id"] },
+  admin_override_subscription: { properties: { user_id: ID, plan: { type: "string", enum: ["free","pro","family"] }, status: { type: "string", enum: ["trialing","active","past_due","canceled","expired"] }, trial_ends_at: ISO_TS }, required: ["user_id","plan","status"] },
+  admin_end_trial: { properties: { user_id: ID }, required: ["user_id"] },
+};
+
+/** Tools that should require spoken confirmation from the user. */
+const DESTRUCTIVE = new Set<string>([
+  "delete_priority","delete_task","delete_expense","delete_pawn_item",
+  "delete_appointment","delete_vault_note","remove_grocery_item",
+  "admin_grant_role","admin_revoke_role","admin_end_trial","admin_override_subscription",
+]);
+
 type ElResult = { ok: boolean; status: number; body: any };
 async function elFetch(apiKey: string, path: string, init?: RequestInit): Promise<ElResult> {
   const res = await fetch(`https://api.elevenlabs.io${path}`, {
@@ -99,31 +201,39 @@ function buildToolDefs(toolBearer: string) {
     "Content-Type": "application/json",
     "x-tool-bearer": toolBearer,
   };
-  return DISPATCHER_TOOLS.map((name) => ({
+  return DISPATCHER_TOOLS.map((name) => {
+    const schema = ARG_SCHEMAS[name];
+    const argsProp: Record<string, unknown> = {
+      type: "object",
+      description: argsHintFor(name),
+      properties: schema?.properties ?? {},
+    };
+    if (schema?.required?.length) (argsProp as any).required = schema.required;
+    return {
     type: "webhook" as const,
     name,
     description: describeTool(name),
     response_timeout_secs: 20,
+      // ElevenLabs honors this on workspace tools to require spoken
+      // confirmation before the agent invokes the webhook.
+      confirmation_required: DESTRUCTIVE.has(name) ? true : undefined,
     api_schema: {
       url: WEBHOOK_URL,
       method: "POST" as const,
       request_headers,
       request_body_schema: {
         type: "object",
-        required: ["user_id", "tool"],
+          required: ["user_id", "tool"],
         properties: {
           tool: { type: "string", constant_value: name },
           user_id: { type: "string", dynamic_variable: "user_id" },
-          args: {
-            type: "object",
-            description: argsHintFor(name),
-            properties: {},
-            required: [],
-          },
+            conversation_id: { type: "string", dynamic_variable: "conversation_id" },
+            args: argsProp,
         },
       },
     },
-  }));
+    };
+  });
 }
 
 function describeTool(name: string): string {
