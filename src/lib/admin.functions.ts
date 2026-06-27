@@ -159,7 +159,7 @@ export type VoiceToolCallRow = {
   error_code: string | null;
   error_message: string | null;
   latency_ms: number | null;
-  args: Record<string, unknown>;
+  args: Record<string, any>;
 };
 
 export const listVoiceCalls = createServerFn({ method: "POST" })
