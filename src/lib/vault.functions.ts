@@ -110,11 +110,11 @@ export const getVaultLock = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
-      .from("subscriptions")
-      .select("vault_pin_hash")
+      .from("vault_pins")
+      .select("pin_hash")
       .eq("user_id", context.userId)
       .maybeSingle();
-    return { hasPin: !!data?.vault_pin_hash };
+    return { hasPin: !!data?.pin_hash };
   });
 
 async function hashPin(pin: string): Promise<string> {
@@ -135,11 +135,18 @@ export const setVaultPin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const hash = data.pin ? await hashPin(data.pin) : null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("subscriptions")
-      .update({ vault_pin_hash: hash })
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
+    if (hash === null) {
+      const { error } = await supabaseAdmin
+        .from("vault_pins")
+        .delete()
+        .eq("user_id", context.userId);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabaseAdmin
+        .from("vault_pins")
+        .upsert({ user_id: context.userId, pin_hash: hash, updated_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+    }
     return { ok: true };
   });
 
@@ -149,11 +156,11 @@ export const verifyVaultPin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
-      .from("subscriptions")
-      .select("vault_pin_hash")
+      .from("vault_pins")
+      .select("pin_hash")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!row?.vault_pin_hash) return { ok: true };
+    if (!row?.pin_hash) return { ok: true };
     const hash = await hashPin(data.pin);
-    return { ok: hash === row.vault_pin_hash };
+    return { ok: hash === row.pin_hash };
   });
