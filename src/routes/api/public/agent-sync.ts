@@ -203,10 +203,11 @@ function buildToolDefs(toolBearer: string) {
   };
   return DISPATCHER_TOOLS.map((name) => {
     const schema = ARG_SCHEMAS[name];
+    const props = ensureDescriptions(schema?.properties ?? {});
     const argsProp: Record<string, unknown> = {
       type: "object",
       description: argsHintFor(name),
-      properties: schema?.properties ?? {},
+      properties: props,
     };
     if (schema?.required?.length) (argsProp as any).required = schema.required;
     return {
@@ -234,6 +235,27 @@ function buildToolDefs(toolBearer: string) {
     },
     };
   });
+}
+
+/**
+ * ElevenLabs rejects properties that lack a `description`. Walk the schema
+ * and fill in a generic description (using the key name) when missing,
+ * including nested array `items`.
+ */
+function ensureDescriptions(props: Record<string, Prop>): Record<string, Prop> {
+  const out: Record<string, Prop> = {};
+  for (const [key, p] of Object.entries(props)) {
+    const copy: Prop = { ...p };
+    if (!copy.description) {
+      const enumHint = copy.enum?.length ? ` (one of: ${copy.enum.join(", ")})` : "";
+      copy.description = `${key}${enumHint}`;
+    }
+    if (copy.items && !copy.items.description) {
+      copy.items = { ...copy.items, description: `${key} item` };
+    }
+    out[key] = copy;
+  }
+  return out;
 }
 
 function describeTool(name: string): string {
