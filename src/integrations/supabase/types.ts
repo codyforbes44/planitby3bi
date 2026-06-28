@@ -553,7 +553,6 @@ export type Database = {
           trial_ends_at: string | null
           updated_at: string
           user_id: string
-          vault_pin_hash: string | null
         }
         Insert: {
           cancel_at_period_end?: boolean
@@ -569,7 +568,6 @@ export type Database = {
           trial_ends_at?: string | null
           updated_at?: string
           user_id: string
-          vault_pin_hash?: string | null
         }
         Update: {
           cancel_at_period_end?: boolean
@@ -585,7 +583,6 @@ export type Database = {
           trial_ends_at?: string | null
           updated_at?: string
           user_id?: string
-          vault_pin_hash?: string | null
         }
         Relationships: [
           {
@@ -742,6 +739,24 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vault_pins: {
+        Row: {
+          pin_hash: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          pin_hash: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          pin_hash?: string
           updated_at?: string
           user_id?: string
         }
