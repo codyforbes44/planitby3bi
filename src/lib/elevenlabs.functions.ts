@@ -13,19 +13,15 @@ export const getElevenLabsToken = createServerFn({ method: "POST" })
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) throw new Error("ElevenLabs is not connected");
 
-    // Use the WebSocket signed-URL transport. The WebRTC pipeline in
-    // @elevenlabs/react 1.9.x crashes inside handleErrorEvent when the
-    // LiveKit data channel forwards a malformed packet, which terminates
-    // the session within seconds.
     const res = await fetch(
-      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${ELEVENLABS_AGENT_ID}`,
+      `https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${ELEVENLABS_AGENT_ID}`,
       { headers: { "xi-api-key": apiKey } },
     );
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`ElevenLabs token failed: ${res.status} ${body}`);
     }
-    const { signed_url: signedUrl } = (await res.json()) as { signed_url: string };
+    const { token } = (await res.json()) as { token: string };
     // Look up role + email so the agent knows the caller's access level
     // and can offer admin tooling only when appropriate.
     const [{ data: isAdminRow }, { data: claims }] = await Promise.all([
@@ -35,9 +31,7 @@ export const getElevenLabsToken = createServerFn({ method: "POST" })
     const isAdmin = !!isAdminRow;
     const email = (claims as any)?.email ?? "";
     return {
-      signedUrl,
-      // Back-compat alias for older callers; harmless string.
-      token: signedUrl,
+      token,
       userId: context.userId,
       agentId: ELEVENLABS_AGENT_ID,
       isAdmin,

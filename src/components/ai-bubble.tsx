@@ -83,10 +83,10 @@ function AiBubbleBody() {
     setConnecting(true);
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
-      const { signedUrl, userId, isAdmin, email } = await getToken({}) as any;
+      const { token, userId, isAdmin, email } = await getToken({});
       await conversation.startSession({
-        signedUrl,
-        connectionType: "websocket",
+        conversationToken: token,
+        connectionType: "webrtc",
         // Inject the signed-in user's id so every tool call carries the
         // correct user_id without the agent having to invent one.
         dynamicVariables: {
