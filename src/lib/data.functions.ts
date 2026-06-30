@@ -162,6 +162,8 @@ export const togglePaid = createServerFn({ method: "POST" })
           due_date: next,
           paid: false,
           is_private: row.is_private,
+          payment_account_name: row.payment_account_name,
+          payment_account_last4: row.payment_account_last4,
         });
       }
       return { ok: true };
