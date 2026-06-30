@@ -313,6 +313,8 @@ export function ExpensesView() {
                       category: e.category ?? "other", due_date: e.due_date ?? "",
                       recurrence: (e.recurrence as Recurrence) ?? "monthly", paid: e.paid,
                       is_private: !!e.is_private,
+                      payment_account_name: e.payment_account_name ?? "",
+                      payment_account_last4: e.payment_account_last4 ?? "",
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
