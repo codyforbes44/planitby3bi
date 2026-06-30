@@ -49,9 +49,11 @@ type Draft = {
   recurrence: Recurrence;
   paid: boolean;
   is_private: boolean;
+  payment_account_name: string;
+  payment_account_last4: string;
 };
 function emptyDraft(isPrivate = false): Draft {
-  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate };
+  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate, payment_account_name: "", payment_account_last4: "" };
 }
 
 export function ExpensesView() {
@@ -104,6 +106,8 @@ export function ExpensesView() {
         id: d.id, name: d.name, amount: Number(d.amount),
         category: d.category || null, due_date: d.due_date || null,
         recurrence: d.recurrence, paid: d.paid, is_private: d.is_private,
+        payment_account_name: d.payment_account_name.trim() || null,
+        payment_account_last4: d.payment_account_last4.trim() || null,
       } });
     },
     onSuccess: () => {
