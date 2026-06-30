@@ -49,9 +49,11 @@ type Draft = {
   recurrence: Recurrence;
   paid: boolean;
   is_private: boolean;
+  payment_account_name: string;
+  payment_account_last4: string;
 };
 function emptyDraft(isPrivate = false): Draft {
-  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate };
+  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate, payment_account_name: "", payment_account_last4: "" };
 }
 
 export function ExpensesView() {
@@ -104,6 +106,8 @@ export function ExpensesView() {
         id: d.id, name: d.name, amount: Number(d.amount),
         category: d.category || null, due_date: d.due_date || null,
         recurrence: d.recurrence, paid: d.paid, is_private: d.is_private,
+        payment_account_name: d.payment_account_name.trim() || null,
+        payment_account_last4: d.payment_account_last4.trim() || null,
       } });
     },
     onSuccess: () => {
@@ -278,6 +282,11 @@ export function ExpensesView() {
                 {e.recurrence && e.recurrence !== "none" && (
                   <span className="uppercase tracking-wider">{e.recurrence}</span>
                 )}
+                {(e.payment_account_name || e.payment_account_last4) && (
+                  <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-foreground/70">
+                    {e.payment_account_name ?? "Card"}{e.payment_account_last4 ? ` ••${e.payment_account_last4}` : ""}
+                  </span>
+                )}
                 {e.archived_at && (
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                     archived
@@ -309,6 +318,8 @@ export function ExpensesView() {
                       category: e.category ?? "other", due_date: e.due_date ?? "",
                       recurrence: (e.recurrence as Recurrence) ?? "monthly", paid: e.paid,
                       is_private: !!e.is_private,
+                      payment_account_name: e.payment_account_name ?? "",
+                      payment_account_last4: e.payment_account_last4 ?? "",
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
@@ -408,6 +419,31 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
               {RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px]">
+        <div>
+          <Label htmlFor="exp-pay-name">Payment account</Label>
+          <Input
+            id="exp-pay-name"
+            placeholder="e.g. Chase Sapphire"
+            value={d.payment_account_name}
+            maxLength={80}
+            onChange={(e) => setD({ ...d, payment_account_name: e.target.value })}
+            className="h-11"
+          />
+        </div>
+        <div>
+          <Label htmlFor="exp-pay-last4">Last 4</Label>
+          <Input
+            id="exp-pay-last4"
+            placeholder="1234"
+            inputMode="numeric"
+            maxLength={4}
+            value={d.payment_account_last4}
+            onChange={(e) => setD({ ...d, payment_account_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+            className="h-11"
+          />
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm">

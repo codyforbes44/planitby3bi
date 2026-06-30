@@ -390,6 +390,8 @@ async function dispatch(
         user_id, name: required(args.name), amount: Number(args.amount ?? 0),
         category: args.category ?? null, due_date: args.due_date ?? null,
         is_private: !!args.is_private,
+        payment_account_name: args.payment_account_name ?? null,
+        payment_account_last4: args.payment_account_last4 ?? null,
       }).select().single();
       if (error) throw new Error(error.message);
       return data;
@@ -402,7 +404,7 @@ async function dispatch(
     case "update_expense": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private"] as const) {
+      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private","payment_account_name","payment_account_last4"] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
       const { error } = await own(s.from("expenses").update(patch).eq("id", id));

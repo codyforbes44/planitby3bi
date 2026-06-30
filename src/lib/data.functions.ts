@@ -124,6 +124,8 @@ export const upsertExpense = createServerFn({ method: "POST" })
     paid: z.boolean().optional(),
     recurrence: RecurrenceSchema.optional(),
     is_private: z.boolean().optional(),
+    payment_account_name: z.string().max(80).nullable().optional(),
+    payment_account_last4: z.string().regex(/^\d{4}$/).nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -160,6 +162,8 @@ export const togglePaid = createServerFn({ method: "POST" })
           due_date: next,
           paid: false,
           is_private: row.is_private,
+          payment_account_name: row.payment_account_name,
+          payment_account_last4: row.payment_account_last4,
         });
       }
       return { ok: true };

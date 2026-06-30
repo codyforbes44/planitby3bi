@@ -120,8 +120,10 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     name: { type: "string" }, amount: { type: "number" },
     category: { type: "string" }, due_date: ISO_DATE,
     recurrence: RECURRENCE, is_private: { type: "boolean" },
+    payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense (e.g. 'Chase Sapphire')" },
+    payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card (exactly 4 numeric digits)" },
   }, required: ["name","amount"] },
-  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" } }, required: ["id"] },
   mark_expense_paid: { properties: { id: ID, paid: { type: "boolean" } }, required: ["id"] },
   delete_expense: { properties: { id: ID }, required: ["id"] },
   // pawn
