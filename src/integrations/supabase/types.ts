@@ -214,6 +214,8 @@ export type Database = {
           is_private: boolean
           name: string
           paid: boolean
+          payment_account_last4: string | null
+          payment_account_name: string | null
           recurrence: string
           updated_at: string
           user_id: string
@@ -228,6 +230,8 @@ export type Database = {
           is_private?: boolean
           name: string
           paid?: boolean
+          payment_account_last4?: string | null
+          payment_account_name?: string | null
           recurrence?: string
           updated_at?: string
           user_id: string
@@ -242,6 +246,8 @@ export type Database = {
           is_private?: boolean
           name?: string
           paid?: boolean
+          payment_account_last4?: string | null
+          payment_account_name?: string | null
           recurrence?: string
           updated_at?: string
           user_id?: string
