@@ -282,6 +282,11 @@ export function ExpensesView() {
                 {e.recurrence && e.recurrence !== "none" && (
                   <span className="uppercase tracking-wider">{e.recurrence}</span>
                 )}
+                {(e.payment_account_name || e.payment_account_last4) && (
+                  <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-foreground/70">
+                    {e.payment_account_name ?? "Card"}{e.payment_account_last4 ? ` ••${e.payment_account_last4}` : ""}
+                  </span>
+                )}
                 {e.archived_at && (
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                     archived
