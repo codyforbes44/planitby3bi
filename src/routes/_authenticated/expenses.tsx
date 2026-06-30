@@ -421,6 +421,31 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
           </Select>
         </div>
       </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px]">
+        <div>
+          <Label htmlFor="exp-pay-name">Payment account</Label>
+          <Input
+            id="exp-pay-name"
+            placeholder="e.g. Chase Sapphire"
+            value={d.payment_account_name}
+            maxLength={80}
+            onChange={(e) => setD({ ...d, payment_account_name: e.target.value })}
+            className="h-11"
+          />
+        </div>
+        <div>
+          <Label htmlFor="exp-pay-last4">Last 4</Label>
+          <Input
+            id="exp-pay-last4"
+            placeholder="1234"
+            inputMode="numeric"
+            maxLength={4}
+            value={d.payment_account_last4}
+            onChange={(e) => setD({ ...d, payment_account_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+            className="h-11"
+          />
+        </div>
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
       </label>
