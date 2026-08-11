@@ -122,9 +122,12 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     recurrence: RECURRENCE, is_private: { type: "boolean" },
     payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense (e.g. 'Chase Sapphire')" },
     payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card (exactly 4 numeric digits)" },
+    reimbursable: { type: "boolean", description: "True when this expense needs reimbursement (the 'Needs reimbursement' toggle)" },
+    reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. an employer like 'Woody Ford'" },
   }, required: ["name","amount"] },
-  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" } }, required: ["id"] },
+  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" }, reimbursable: { type: "boolean", description: "Set the 'Needs reimbursement' toggle on or off; turning it off clears reimbursement progress" }, reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. 'Woody Ford'" } }, required: ["id"] },
   mark_expense_paid: { properties: { id: ID, paid: { type: "boolean" } }, required: ["id"] },
+  set_expense_reimbursement: { properties: { id: ID, stage: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Reimbursement stage to move this expense to" }, reimburse_from: { type: "string", description: "Optionally set or change who reimburses this expense" } }, required: ["id","stage"] },
   delete_expense: { properties: { id: ID }, required: ["id"] },
   // pawn
   create_pawn_item: { properties: { item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, is_private: { type: "boolean" } }, required: ["item","amount"] },
