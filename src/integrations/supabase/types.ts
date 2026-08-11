@@ -783,6 +783,42 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_sessions: {
+        Row: {
+          conversation_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token_hash: string
+          updated_at: string
+          user_id: string
+          vault_unlocked_until: string | null
+        }
+        Insert: {
+          conversation_id?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          revoked_at?: string | null
+          token_hash: string
+          updated_at?: string
+          user_id: string
+          vault_unlocked_until?: string | null
+        }
+        Update: {
+          conversation_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token_hash?: string
+          updated_at?: string
+          user_id?: string
+          vault_unlocked_until?: string | null
+        }
+        Relationships: []
+      }
       voice_tool_calls: {
         Row: {
           args: Json
@@ -985,6 +1021,14 @@ export type Database = {
         }
       }
       leave_family: { Args: never; Returns: undefined }
+      resolve_voice_session: {
+        Args: { _token_hash: string }
+        Returns: {
+          session_id: string
+          user_id: string
+          vault_unlocked: boolean
+        }[]
+      }
       revoke_family_member: { Args: { _member: string }; Returns: undefined }
       roll_recurring_items: { Args: never; Returns: Json }
       seed_initial_data: { Args: never; Returns: undefined }

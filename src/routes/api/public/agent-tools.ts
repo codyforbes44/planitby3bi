@@ -5,31 +5,46 @@ import { z } from "zod";
 /**
  * ElevenLabs agent tool webhook.
  *
- * The agent (configured in the ElevenLabs dashboard) calls this endpoint
- * for every tool invocation. The request is HMAC-signed with
- * ELEVENLABS_TOOL_SECRET; the body carries:
+ * Two authentication paths, both required to identify the acting user:
  *
- *   {
- *     "tool": "create_task",
- *     "user_id": "<acting user's auth.users.id>",
- *     "args": { ... }
- *   }
+ * 1. Agent path — header `x-tool-bearer: <ELEVENLABS_TOOL_SECRET>` plus a
+ *    `session_token` in the body. The token is minted server-side for the
+ *    signed-in user when the voice bubble starts a call, so the shared bearer
+ *    alone can never act on someone's data. `user_id` in the body is ignored.
  *
- * The dispatcher uses the service-role client to enforce ownership / role,
- * runs the operation, and returns a compact JSON result the agent can read
- * back to the user.
+ * 2. Trusted path — `x-tool-signature` = HMAC-SHA256 over
+ *    `<x-tool-timestamp>.<raw body>` keyed with AGENT_SYNC_ADMIN_TOKEN, with a
+ *    timestamp inside a 5-minute window (replay protection). Only this path,
+ *    used by our own test harness, may name an explicit `user_id`.
+ *
+ * The dispatcher then uses the service-role client scoped to that user id,
+ * and returns a compact JSON result the agent can read back.
  */
 
 const ENVELOPE = z.object({
   tool: z.string().min(1),
-  user_id: z.string().uuid(),
+  user_id: z.string().uuid().optional().nullable(),
+  session_token: z.string().min(16).optional().nullable(),
   args: z.record(z.string(), z.any()).optional().default({}),
   conversation_id: z.string().optional().nullable(),
 });
 
-function verifySignature(body: string, header: string | null, secret: string): boolean {
-  if (!header) return false;
-  const expected = createHmac("sha256", secret).update(body).digest("hex");
+type Envelope = z.infer<typeof ENVELOPE> & { user_id: string };
+
+const SKEW_SECONDS = 300;
+
+function verifySignature(
+  body: string,
+  header: string | null,
+  timestamp: string | null,
+  secret: string,
+): boolean {
+  if (!header || !timestamp) return false;
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts)) return false;
+  const skew = Math.abs(Date.now() / 1000 - ts);
+  if (skew > SKEW_SECONDS) return false;
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
   const a = Buffer.from(header.trim());
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
@@ -47,42 +62,79 @@ function verifyBearer(header: string | null, secret: string): boolean {
 export const Route = createFileRoute("/api/public/agent-tools")({
   server: {
     handlers: {
-      OPTIONS: async () =>
-        new Response(null, {
-          status: 204,
-          headers: {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Headers": "content-type, x-tool-signature",
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
-          },
-        }),
       POST: async ({ request }) => {
-        const secret = process.env.ELEVENLABS_TOOL_SECRET;
-        if (!secret) return json({ error: "tool secret missing" }, 500);
+        const bearerSecret = process.env.ELEVENLABS_TOOL_SECRET;
+        const trustedSecret = process.env.AGENT_SYNC_ADMIN_TOKEN ?? bearerSecret;
+        if (!bearerSecret) return json({ error: "tool secret missing" }, 500);
 
         const raw = await request.text();
         const sig = request.headers.get("x-tool-signature");
+        const ts = request.headers.get("x-tool-timestamp");
         const bearer = request.headers.get("x-tool-bearer");
-        const okSig = verifySignature(raw, sig, secret);
-        const okBearer = verifyBearer(bearer, secret);
-        if (!okSig && !okBearer) {
+        const trusted = !!trustedSecret && verifySignature(raw, sig, ts, trustedSecret);
+        const viaAgent = verifyBearer(bearer, bearerSecret);
+        if (!trusted && !viaAgent) {
           return json({ error: "invalid signature" }, 401);
         }
 
-        let payload: z.infer<typeof ENVELOPE>;
+        let parsed: z.infer<typeof ENVELOPE>;
         try {
-          payload = ENVELOPE.parse(JSON.parse(raw));
+          parsed = ENVELOPE.parse(JSON.parse(raw));
         } catch (e) {
           return json({ error: "invalid body", detail: String(e) }, 400);
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const conversation_id =
-          payload.conversation_id ??
+          parsed.conversation_id ??
           request.headers.get("x-conversation-id") ??
           null;
+
+        // ---- Resolve the acting user ----
+        let userId: string | null = null;
+        let vaultUnlocked = false;
+        if (parsed.session_token) {
+          const resolved = await resolveSession(supabaseAdmin, parsed.session_token);
+          if (!resolved) {
+            return json({
+              ok: false,
+              code: "session_expired",
+              error: "Voice session expired or not found",
+              hint: "Ask the user to start a new voice session from the app.",
+            });
+          }
+          userId = resolved.user_id;
+          vaultUnlocked = resolved.vault_unlocked;
+        } else if (trusted && parsed.user_id) {
+          userId = parsed.user_id;
+          vaultUnlocked = true; // trusted harness path
+        }
+        if (!userId) {
+          return json({
+            ok: false,
+            code: "missing_session",
+            error: "session_token is required",
+            hint: "Pass the session_token dynamic variable on every tool call.",
+          });
+        }
+
+        const payload: Envelope = { ...parsed, user_id: userId };
+
+        // ---- Per-user rate limit ----
+        if (await rateLimited(supabaseAdmin, userId)) {
+          return json({
+            ok: false,
+            code: "rate_limited",
+            error: "Too many tool calls in the last minute",
+            hint: "Wait a few seconds, then retry the single most important action.",
+          });
+        }
+
         const started = Date.now();
         try {
+          if (PRIVATE_TOOLS.has(payload.tool) || payload.args?.include_private === true) {
+            if (!vaultUnlocked) throw new Error("Vault locked — private access is not unlocked");
+          }
           const result = await dispatch(supabaseAdmin, payload);
           void logCall(supabaseAdmin, payload, conversation_id, Date.now() - started, true);
           return json({ ok: true, result });
@@ -98,9 +150,40 @@ export const Route = createFileRoute("/api/public/agent-tools")({
   },
 });
 
+/** Tools that read or write private/vault content. */
+const PRIVATE_TOOLS = new Set<string>([
+  "list_vault_notes", "list_vault_items", "read_vault_note",
+  "add_vault_note", "update_vault_note", "delete_vault_note",
+]);
+
+async function resolveSession(
+  s: any,
+  token: string,
+): Promise<{ user_id: string; vault_unlocked: boolean } | null> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await s.rpc("resolve_voice_session", { _token_hash: hash });
+  if (error) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.user_id) return null;
+  return { user_id: row.user_id, vault_unlocked: !!row.vault_unlocked };
+}
+
+const RATE_LIMIT_PER_MIN = 60;
+async function rateLimited(s: any, userId: string): Promise<boolean> {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count } = await s
+    .from("voice_tool_calls")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", since);
+  return (count ?? 0) >= RATE_LIMIT_PER_MIN;
+}
+
 function classifyError(msg: string): string {
   const m = msg.toLowerCase();
   if (m.includes("forbidden") || m.includes("admin only")) return "forbidden";
+  if (m.includes("vault locked")) return "vault_locked";
   if (m.includes("missing required")) return "missing_argument";
   if (m.includes("unknown tool")) return "unknown_tool";
   if (m.includes("unknown admin")) return "unknown_tool";
@@ -115,6 +198,7 @@ function classifyError(msg: string): string {
 function hintFor(code: string, _msg: string): string | undefined {
   switch (code) {
     case "forbidden": return "This tool requires admin access.";
+    case "vault_locked": return "Ask the user to unlock the vault on screen, then call unlock_private_access before retrying.";
     case "missing_argument": return "Re-check the tool's required arguments and call again with the missing field.";
     case "unknown_tool": return "Pick a tool from the registered list — names are case-sensitive.";
     case "invalid_uuid": return "Pass the id returned from a previous list_* call — do not invent ids.";
@@ -126,7 +210,7 @@ function hintFor(code: string, _msg: string): string | undefined {
 
 async function logCall(
   s: any,
-  payload: z.infer<typeof ENVELOPE>,
+  payload: Envelope,
   conversation_id: string | null,
   latency_ms: number,
   ok: boolean,
@@ -163,10 +247,7 @@ function sanitizeArgs(tool: string, args: Record<string, any>): Record<string, a
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-    },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -179,27 +260,33 @@ async function loadAdmin() {
 
 async function dispatch(
   s: Admin,
-  { tool, user_id, args }: z.infer<typeof ENVELOPE>,
+  { tool, user_id, args }: Envelope,
 ) {
   const own = (q: any) => q.eq("user_id", user_id);
 
   switch (tool) {
     // ----- Reads -----
     case "list_priorities": {
-      const { data, error } = await own(s.from("priorities").select("*").eq("is_private", false).order("position"));
+      const { data, error } = await own(
+        s.from("priorities").select("*").is("deleted_at", null).eq("is_private", false).order("position"),
+      );
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_tasks": {
       const area = (args.area as string | undefined) ?? null;
-      let q = own(s.from("tasks").select("*").eq("is_private", false).eq("done", false).order("created_at"));
+      let q = own(
+        s.from("tasks").select("*").is("deleted_at", null).eq("is_private", false).eq("done", false).order("created_at"),
+      );
       if (area) q = q.eq("area", area);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_expenses": {
-      let q = own(s.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }));
+      let q = own(
+        s.from("expenses").select("*").is("archived_at", null).eq("is_private", false).order("due_date", { nullsFirst: false }),
+      );
       const stage = args.reimbursement_status as string | undefined;
       if (args.reimbursable_only === true || stage) q = q.eq("reimbursable", true);
       if (stage === "pending") q = q.is("submitted_at", null).is("reimbursed_at", null);
@@ -218,7 +305,9 @@ async function dispatch(
       return data;
     }
     case "list_grocery": {
-      const { data, error } = await own(s.from("grocery_items").select("*").eq("is_private", false).eq("checked", false).order("position"));
+      const { data, error } = await own(
+        s.from("grocery_items").select("*").eq("is_private", false).eq("checked", false).order("position"),
+      );
       if (error) throw new Error(error.message);
       return data;
     }
@@ -226,8 +315,8 @@ async function dispatch(
       const from = (args.from as string) ?? new Date().toISOString().slice(0, 10);
       const to = (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
       const [t, e, p, a] = await Promise.all([
-        own(s.from("tasks").select("id,title,area,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("expenses").select("id,name,amount,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
+        own(s.from("tasks").select("id,title,area,due_date").is("deleted_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
+        own(s.from("expenses").select("id,name,amount,due_date").is("archived_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("pawn_items").select("id,item,amount,deadline").is("deleted_at", null).eq("is_private", false).gte("deadline", from).lte("deadline", to)),
         own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
       ]);
@@ -243,6 +332,8 @@ async function dispatch(
       return data;
     }
     case "create_appointment": {
+      const dupe = await recentDuplicate(s, user_id, "appointments", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("appointments").insert({
         user_id,
         title: required(args.title),
@@ -283,16 +374,17 @@ async function dispatch(
     case "list_everything": {
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
+      const CAP = 100;
       const [pri, tsk, exp, paw, gro, app, vau, sub, prof] = await Promise.all([
-        eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
-        eqPriv(own(s.from("pawn_items").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("grocery_items").select("*"))),
-        eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
-        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null)) : Promise.resolve({ data: [] }),
+        eqPriv(own(s.from("priorities").select("id,title,note,due_date,done,recurrence,is_private").is("deleted_at", null).order("position").limit(CAP))),
+        eqPriv(own(s.from("tasks").select("id,title,area,due_date,done,recurrence,is_private").is("deleted_at", null).eq("done", false).order("created_at").limit(CAP))),
+        eqPriv(own(s.from("expenses").select("id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private").is("archived_at", null).order("due_date", { nullsFirst: false }).limit(CAP))),
+        eqPriv(own(s.from("pawn_items").select("id,item,amount,deadline,status,is_private").is("deleted_at", null).order("deadline").limit(CAP))),
+        eqPriv(own(s.from("grocery_items").select("id,name,qty,unit,category,checked,is_private").eq("checked", false).order("position").limit(CAP))),
+        eqPriv(own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence,done,is_private").is("deleted_at", null).order("starts_at").limit(CAP))),
+        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
-        s.from("profiles").select("*").eq("user_id", user_id).maybeSingle(),
+        s.from("profiles").select("full_name,preferred_name,email,phone,timezone,pronouns").eq("user_id", user_id).maybeSingle(),
       ]);
       return {
         generated_at: new Date().toISOString(),
@@ -308,7 +400,17 @@ async function dispatch(
       };
     }
     case "list_vault_notes": {
-      const { data, error } = await own(s.from("vault_notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false }));
+      // Titles only — bodies require read_vault_note, which is gated too.
+      const { data, error } = await own(
+        s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).order("updated_at", { ascending: false }),
+      );
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "read_vault_note": {
+      const { data, error } = await own(
+        s.from("vault_notes").select("id,title,body,updated_at").is("deleted_at", null).eq("id", required(args.id)),
+      ).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -341,6 +443,8 @@ async function dispatch(
 
     // ----- Writes (priorities) -----
     case "create_priority": {
+      const dupe = await recentDuplicate(s, user_id, "priorities", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("priorities").insert({
         user_id, title: required(args.title), note: args.note ?? null,
         due_date: args.due_date ?? null, is_private: !!args.is_private,
@@ -361,13 +465,18 @@ async function dispatch(
       return { ok: true };
     }
     case "delete_priority": {
-      const { error } = await own(s.from("priorities").delete().eq("id", required(args.id)));
+      // Soft delete so the item lands in Trash, exactly like the UI.
+      const { error } = await own(
+        s.from("priorities").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
 
     // ----- Writes (tasks) -----
     case "create_task": {
+      const dupe = await recentDuplicate(s, user_id, "tasks", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("tasks").insert({
         user_id, title: required(args.title), area: (args.area as string) ?? "todo",
         due_date: args.due_date ?? null, is_private: !!args.is_private,
@@ -388,13 +497,17 @@ async function dispatch(
       return { ok: true };
     }
     case "delete_task": {
-      const { error } = await own(s.from("tasks").delete().eq("id", required(args.id)));
+      const { error } = await own(
+        s.from("tasks").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
 
     // ----- Writes (expenses) -----
     case "create_expense": {
+      const dupe = await recentDuplicate(s, user_id, "expenses", "name", required(args.name));
+      if (dupe) return dupe;
       const { data, error } = await s.from("expenses").insert({
         user_id, name: required(args.name), amount: Number(args.amount ?? 0),
         category: args.category ?? null, due_date: args.due_date ?? null,
@@ -448,6 +561,8 @@ async function dispatch(
 
     // ----- Writes (pawn) -----
     case "create_pawn_item": {
+      const dupe = await recentDuplicate(s, user_id, "pawn_items", "item", required(args.item));
+      if (dupe) return dupe;
       const { data, error } = await s.from("pawn_items").insert({
         user_id, item: required(args.item), amount: Number(args.amount ?? 0),
         deadline: args.deadline ?? null, is_private: !!args.is_private,
@@ -482,6 +597,8 @@ async function dispatch(
 
     // ----- Writes (grocery) -----
     case "add_grocery_item": {
+      const dupe = await recentDuplicate(s, user_id, "grocery_items", "name", required(args.name));
+      if (dupe) return dupe;
       const { data, error } = await s.from("grocery_items").insert({
         user_id, name: required(args.name), qty: Number(args.qty ?? 1),
         category: args.category ?? "Other", is_private: !!args.is_private,
@@ -678,4 +795,30 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
 function required<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("Missing required argument");
   return v;
+}
+
+/**
+ * Idempotency for creates: the agent retries a tool call when a response is
+ * slow, which would otherwise duplicate the row. If the same user created a
+ * row with the same label seconds ago, return that row instead of inserting.
+ */
+async function recentDuplicate(
+  s: any,
+  user_id: string,
+  table: string,
+  labelColumn: string,
+  label: unknown,
+): Promise<any | null> {
+  if (typeof label !== "string" || !label.trim()) return null;
+  const since = new Date(Date.now() - 30_000).toISOString();
+  const { data } = await s
+    .from(table)
+    .select("*")
+    .eq("user_id", user_id)
+    .eq(labelColumn, label)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const row = (data ?? [])[0];
+  return row ? { ...row, _deduped: true } : null;
 }

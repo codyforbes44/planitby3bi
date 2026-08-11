@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { agentId, toolWebhookUrl } from "@/lib/agent-config";
 
 /**
  * One-off admin endpoint to inspect and update the configured ElevenLabs
@@ -9,8 +10,6 @@ import { createFileRoute } from "@tanstack/react-router";
  *   GET  /api/public/agent-sync  -> current agent config + dispatcher tools
  *   POST /api/public/agent-sync  -> PATCH the agent with the canonical config
  */
-
-const AGENT_ID = "agent_9601kvxr28rrezbsa0d9wxtgbd3v";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body, null, 2), {
@@ -32,6 +31,7 @@ const DISPATCHER_TOOLS = [
   // reads
   "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
   "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
+  "read_vault_note",
   // profile
   "get_profile","update_profile",
   // appointments
@@ -53,8 +53,6 @@ const DISPATCHER_TOOLS = [
   "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
   "admin_override_subscription","admin_end_trial",
 ] as const;
-
-const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
 
 /**
  * Per-tool argument schemas. Emitting real properties (instead of an empty
@@ -146,6 +144,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   add_vault_note: { properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] },
   update_vault_note: { properties: { id: ID, title: { type: "string" }, body: { type: "string" } }, required: ["id"] },
   delete_vault_note: { properties: { id: ID }, required: ["id"] },
+  read_vault_note: { properties: { id: ID }, required: ["id"] },
   // admin
   admin_list_users: { properties: { limit: { type: "number" }, search: { type: "string" } } },
   admin_list_audit: { properties: { limit: { type: "number" } } },
@@ -207,6 +206,7 @@ function buildToolDefs(toolBearer: string) {
     "Content-Type": "application/json",
     "x-tool-bearer": toolBearer,
   };
+  const webhookUrl = toolWebhookUrl();
   return DISPATCHER_TOOLS.map((name) => {
     const schema = ARG_SCHEMAS[name];
     const props = ensureDescriptions(schema?.properties ?? {});
@@ -225,15 +225,15 @@ function buildToolDefs(toolBearer: string) {
       // confirmation before the agent invokes the webhook.
       confirmation_required: DESTRUCTIVE.has(name) ? true : undefined,
     api_schema: {
-      url: WEBHOOK_URL,
+      url: webhookUrl,
       method: "POST" as const,
       request_headers,
       request_body_schema: {
         type: "object",
-          required: ["user_id", "tool"],
+          required: ["tool", "session_token"],
         properties: {
           tool: { type: "string", constant_value: name },
-          user_id: { type: "string", dynamic_variable: "user_id" },
+            session_token: { type: "string", dynamic_variable: "session_token" },
             conversation_id: { type: "string", dynamic_variable: "conversation_id" },
             args: argsProp,
         },
@@ -329,18 +329,18 @@ function argsHintFor(name: string): string {
 const SYSTEM_PROMPT = `You are Planit's voice assistant. The user manages priorities, tasks, expenses, a pawn ledger, a grocery list, appointments (with recurrence + Google Calendar sync), a private vault, family/subscription settings, and — for admins — platform moderation.
 
 SESSION CONTEXT (injected as dynamic variables)
-- user_id: the signed-in user's auth id. ALWAYS pass this as user_id on every tool call. Never invent a UUID.
+- session_token: a short-lived token identifying the signed-in caller. ALWAYS pass it as session_token on every tool call. The server derives the user from it; never send a user_id and never invent one. If a tool returns code "session_expired" or "missing_session", tell the user the voice session expired and ask them to start a new one.
 - user_email: the user's email address.
 - access_level: either "admin" or "user". When "admin" the user is a sitewide super admin (currently codyforbes@gmail.com) and may invoke admin_* tools.
 - is_admin: "true" or "false" string mirror of access_level.
 
 OPERATING RULES
 1. At the start of EVERY session, call list_everything once to load the user's current state (including profile). Re-call list_everything after any mutation so your view stays fresh. Address the user by their preferred_name (falling back to full_name).
-2. Every tool call MUST include user_id from the session context — never invent or guess an id. The server uses user_id to authorize every read and write under that user's row-level security scope.
+2. Every tool call MUST include session_token from the session context. The server resolves the acting user from it and authorizes every read and write under that user's scope.
 3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, pawn items, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
-6. Privacy: only include vault notes or private items if the user explicitly asks AND you pass include_private:true. Never read private titles aloud unprompted.
+6. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 7. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.
 8. Confirm destructive actions (delete_*, admin_end_trial, admin_revoke_role) by reading back what will happen before calling. Non-destructive writes do not require confirmation.
 9. Time: use ISO 8601 for starts_at/ends_at and due_date. Resolve relative phrases ("tomorrow 3pm") to absolute timestamps in the user's local timezone before calling.
@@ -356,10 +356,10 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const fail = checkAuth(request); if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
-        const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`);
+        const AGENT = agentId();
+        const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT}`);
         const toolIds: string[] = agent.body?.conversation_config?.agent?.prompt?.tool_ids ?? [];
         const existingTools = await listAllTools(apiKey);
-        const byName = new Map(existingTools.map((t) => [t.tool_config?.name, t]));
         const attached = toolIds
           .map((id) => existingTools.find((t) => t.id === id))
           .filter(Boolean)
@@ -367,7 +367,8 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const missing = DISPATCHER_TOOLS.filter((n) => !attached.includes(n));
         return json({
           ok: agent.ok,
-          agent_id: AGENT_ID,
+          agent_id: AGENT,
+          webhook_url: toolWebhookUrl(),
           dispatcher_tools: DISPATCHER_TOOLS,
           attached_tools: attached,
           missing_from_agent: missing,
@@ -382,12 +383,13 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
         if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
+        const AGENT = agentId();
 
         // 1) Upsert each canonical tool in the workspace tool registry.
         const existing = await listAllTools(apiKey);
         const byName = new Map(existing.map((t) => [t.tool_config?.name, t]));
         const defs = buildToolDefs(toolBearer);
-        const created: { name: string; id: string; action: string }[] = [];
+        const resolved: { name: string; id: string; action: string }[] = [];
         const errors: { name: string; error: string }[] = [];
         for (const def of defs) {
           try {
@@ -398,22 +400,38 @@ export const Route = createFileRoute("/api/public/agent-sync")({
                 body: JSON.stringify({ tool_config: def }),
               });
               if (!res.ok) throw new Error(JSON.stringify(res.body));
-              created.push({ name: def.name, id: found.id, action: "updated" });
+              resolved.push({ name: def.name, id: found.id, action: "updated" });
             } else {
               const res = await elFetch(apiKey, `/v1/convai/tools`, {
                 method: "POST",
                 body: JSON.stringify({ tool_config: def }),
               });
               if (!res.ok) throw new Error(JSON.stringify(res.body));
-              created.push({ name: def.name, id: res.body.id, action: "created" });
+              resolved.push({ name: def.name, id: res.body.id, action: "created" });
             }
           } catch (e) {
+            // Keep the existing id attached so a transient failure never
+            // strips a working tool off the agent.
+            const found = byName.get(def.name);
+            if (found) resolved.push({ name: def.name, id: found.id, action: "kept-existing" });
             errors.push({ name: def.name, error: e instanceof Error ? e.message : String(e) });
           }
         }
 
-        // 2) Attach tool IDs + system prompt to the agent.
-        const tool_ids = created.map((c) => c.id);
+        // 2) Attach tool IDs + system prompt to the agent. If any canonical
+        // tool could not be resolved to an id, skip the PATCH entirely rather
+        // than publishing an agent with missing capabilities.
+        const tool_ids = resolved.map((c) => c.id);
+        const unresolved = DISPATCHER_TOOLS.filter((n) => !resolved.some((r) => r.name === n));
+        if (unresolved.length) {
+          return json({
+            ok: false,
+            skipped_agent_patch: true,
+            reason: "some tools failed to upsert; agent left untouched",
+            unresolved,
+            tool_errors: errors,
+          }, 500);
+        }
         const patch = {
           conversation_config: {
             agent: {
@@ -427,14 +445,15 @@ export const Route = createFileRoute("/api/public/agent-sync")({
             },
           },
         };
-        const agentRes = await elFetch(apiKey, `/v1/convai/agents/${AGENT_ID}`, {
+        const agentRes = await elFetch(apiKey, `/v1/convai/agents/${AGENT}`, {
           method: "PATCH",
           body: JSON.stringify(patch),
         });
 
         return json({
           ok: agentRes.ok && errors.length === 0,
-          tool_upsert: created,
+          agent_id: AGENT,
+          tool_upsert: resolved,
           tool_errors: errors,
           agent_patch_status: agentRes.status,
           agent_patch_error: agentRes.ok ? undefined : agentRes.body,
