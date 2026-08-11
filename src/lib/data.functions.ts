@@ -212,6 +212,27 @@ export const setReimbursementStage = createServerFn({ method: "POST" })
   });
 
 // ---------- Pawn ----------
+export const getReimbursementReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const res = await context.supabase
+      .from("expenses")
+      .select("name,amount,category,due_date,paid,reimburse_from,submitted_at,reimbursed_at,payment_account_name,payment_account_last4,created_at")
+      .eq("reimbursable", true)
+      .eq("is_private", false)
+      .order("due_date", { ascending: true, nullsFirst: false });
+    if (res.error) throw new Error(res.error.message);
+    const rows = (res.data ?? []).map((r) => ({
+      ...r,
+      amount: Number(r.amount ?? 0),
+      source: r.reimburse_from ?? "Unassigned",
+      category: r.category ?? "Uncategorized",
+      stage: r.reimbursed_at ? "reimbursed" : r.submitted_at ? "submitted" : "pending",
+    }));
+    const email = (context.claims as { email?: string } | null)?.email ?? null;
+    return { rows, email, generated_at: new Date().toISOString() };
+  });
+
 export const listPawn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
