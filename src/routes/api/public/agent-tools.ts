@@ -332,6 +332,8 @@ async function dispatch(
       return data;
     }
     case "create_appointment": {
+      const dupe = await recentDuplicate(s, user_id, "appointments", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("appointments").insert({
         user_id,
         title: required(args.title),
@@ -408,7 +410,7 @@ async function dispatch(
     case "read_vault_note": {
       const { data, error } = await own(
         s.from("vault_notes").select("id,title,body,updated_at").is("deleted_at", null).eq("id", required(args.id)),
-      ).maybeSingle?.() ?? { data: null, error: null };
+      ).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -441,6 +443,8 @@ async function dispatch(
 
     // ----- Writes (priorities) -----
     case "create_priority": {
+      const dupe = await recentDuplicate(s, user_id, "priorities", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("priorities").insert({
         user_id, title: required(args.title), note: args.note ?? null,
         due_date: args.due_date ?? null, is_private: !!args.is_private,
@@ -471,6 +475,8 @@ async function dispatch(
 
     // ----- Writes (tasks) -----
     case "create_task": {
+      const dupe = await recentDuplicate(s, user_id, "tasks", "title", required(args.title));
+      if (dupe) return dupe;
       const { data, error } = await s.from("tasks").insert({
         user_id, title: required(args.title), area: (args.area as string) ?? "todo",
         due_date: args.due_date ?? null, is_private: !!args.is_private,
@@ -500,6 +506,8 @@ async function dispatch(
 
     // ----- Writes (expenses) -----
     case "create_expense": {
+      const dupe = await recentDuplicate(s, user_id, "expenses", "name", required(args.name));
+      if (dupe) return dupe;
       const { data, error } = await s.from("expenses").insert({
         user_id, name: required(args.name), amount: Number(args.amount ?? 0),
         category: args.category ?? null, due_date: args.due_date ?? null,
@@ -553,6 +561,8 @@ async function dispatch(
 
     // ----- Writes (pawn) -----
     case "create_pawn_item": {
+      const dupe = await recentDuplicate(s, user_id, "pawn_items", "item", required(args.item));
+      if (dupe) return dupe;
       const { data, error } = await s.from("pawn_items").insert({
         user_id, item: required(args.item), amount: Number(args.amount ?? 0),
         deadline: args.deadline ?? null, is_private: !!args.is_private,
@@ -587,6 +597,8 @@ async function dispatch(
 
     // ----- Writes (grocery) -----
     case "add_grocery_item": {
+      const dupe = await recentDuplicate(s, user_id, "grocery_items", "name", required(args.name));
+      if (dupe) return dupe;
       const { data, error } = await s.from("grocery_items").insert({
         user_id, name: required(args.name), qty: Number(args.qty ?? 1),
         category: args.category ?? "Other", is_private: !!args.is_private,
@@ -783,4 +795,30 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
 function required<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("Missing required argument");
   return v;
+}
+
+/**
+ * Idempotency for creates: the agent retries a tool call when a response is
+ * slow, which would otherwise duplicate the row. If the same user created a
+ * row with the same label seconds ago, return that row instead of inserting.
+ */
+async function recentDuplicate(
+  s: any,
+  user_id: string,
+  table: string,
+  labelColumn: string,
+  label: unknown,
+): Promise<any | null> {
+  if (typeof label !== "string" || !label.trim()) return null;
+  const since = new Date(Date.now() - 30_000).toISOString();
+  const { data } = await s
+    .from(table)
+    .select("*")
+    .eq("user_id", user_id)
+    .eq(labelColumn, label)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const row = (data ?? [])[0];
+  return row ? { ...row, _deduped: true } : null;
 }
