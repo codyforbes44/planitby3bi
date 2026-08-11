@@ -522,6 +522,7 @@ export type Database = {
           phone: string | null
           preferred_name: string | null
           pronouns: string | null
+          sidebar_layout: Json
           timezone: string | null
           updated_at: string
           user_id: string
@@ -536,6 +537,7 @@ export type Database = {
           phone?: string | null
           preferred_name?: string | null
           pronouns?: string | null
+          sidebar_layout?: Json
           timezone?: string | null
           updated_at?: string
           user_id: string
@@ -550,6 +552,7 @@ export type Database = {
           phone?: string | null
           preferred_name?: string | null
           pronouns?: string | null
+          sidebar_layout?: Json
           timezone?: string | null
           updated_at?: string
           user_id?: string
