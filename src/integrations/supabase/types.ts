@@ -217,6 +217,10 @@ export type Database = {
           payment_account_last4: string | null
           payment_account_name: string | null
           recurrence: string
+          reimbursable: boolean
+          reimburse_from: string | null
+          reimbursed_at: string | null
+          submitted_at: string | null
           updated_at: string
           user_id: string
         }
@@ -233,6 +237,10 @@ export type Database = {
           payment_account_last4?: string | null
           payment_account_name?: string | null
           recurrence?: string
+          reimbursable?: boolean
+          reimburse_from?: string | null
+          reimbursed_at?: string | null
+          submitted_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -249,6 +257,10 @@ export type Database = {
           payment_account_last4?: string | null
           payment_account_name?: string | null
           recurrence?: string
+          reimbursable?: boolean
+          reimburse_from?: string | null
+          reimbursed_at?: string | null
+          submitted_at?: string | null
           updated_at?: string
           user_id?: string
         }

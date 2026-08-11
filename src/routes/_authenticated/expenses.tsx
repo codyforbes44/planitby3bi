@@ -2,12 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listExpenses, upsertExpense, togglePaid, deleteExpense, bulkDelete } from "@/lib/data.functions";
+import { listExpenses, upsertExpense, togglePaid, deleteExpense, bulkDelete, setReimbursementStage } from "@/lib/data.functions";
 import { PageShell } from "@/components/page-shell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Receipt, Trash2, Plus, Pencil, Check, Circle } from "lucide-react";
+import { Receipt, Trash2, Plus, Pencil, Check, Circle, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,14 @@ export const Route = createFileRoute("/_authenticated/expenses")({
   component: () => <ExpensesView />,
 });
 
-const CATEGORIES = ["utility", "insurance", "loan", "subscription", "other"];
+const CATEGORIES = ["utility", "insurance", "loan", "subscription", "work", "other"];
+
+function reimburseStage(e: any): "pending" | "submitted" | "reimbursed" | null {
+  if (!e.reimbursable) return null;
+  if (e.reimbursed_at) return "reimbursed";
+  if (e.submitted_at) return "submitted";
+  return "pending";
+}
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
@@ -51,9 +58,11 @@ type Draft = {
   is_private: boolean;
   payment_account_name: string;
   payment_account_last4: string;
+  reimbursable: boolean;
+  reimburse_from: string;
 };
 function emptyDraft(isPrivate = false): Draft {
-  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate, payment_account_name: "", payment_account_last4: "" };
+  return { name: "", amount: "", category: "other", due_date: "", recurrence: "monthly", paid: false, is_private: isPrivate, payment_account_name: "", payment_account_last4: "", reimbursable: false, reimburse_from: "" };
 }
 
 export function ExpensesView() {
@@ -71,6 +80,7 @@ export function ExpensesView() {
   const toggle = useServerFn(togglePaid);
   const del = useServerFn(deleteExpense);
   const bulk = useServerFn(bulkDelete);
+  const stage = useServerFn(setReimbursementStage);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: baseKey,
@@ -91,6 +101,11 @@ export function ExpensesView() {
     },
   });
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: inv });
+  const setStage = useMutation({
+    mutationFn: (v: { id: string; stage: "pending" | "submitted" | "reimbursed" }) => stage({ data: v }),
+    onSuccess: () => { inv(); qc.invalidateQueries({ queryKey: ["expenses"] }); },
+    onError: (e: any) => toast.error(e.message),
+  });
   const removeMany = useMutation({
     mutationFn: (ids: string[]) => bulk({ data: { kind: "expenses", ids } }),
     onSuccess: () => { inv(); setSelected(new Set()); setSelectMode(false); },
@@ -108,6 +123,8 @@ export function ExpensesView() {
         recurrence: d.recurrence, paid: d.paid, is_private: d.is_private,
         payment_account_name: d.payment_account_name.trim() || null,
         payment_account_last4: d.payment_account_last4.trim() || null,
+        reimbursable: d.reimbursable,
+        reimburse_from: d.reimburse_from.trim() || null,
       } });
     },
     onSuccess: () => {
@@ -132,7 +149,14 @@ export function ExpensesView() {
 
   const filtered = useMemo(() => {
     let arr = items
-      .filter((e) => status === "all" ? true : status === "unpaid" ? !e.paid : e.paid)
+      .filter((e) =>
+        status === "all" ? true
+          : status === "unpaid" ? !e.paid
+          : status === "paid" ? e.paid
+          : status === "reimbursable" ? !!e.reimbursable
+          : status === "awaiting_reimbursement" ? (!!e.reimbursable && !e.reimbursed_at)
+          : true,
+      )
       .filter((e) => cat === "all" ? true : (e.category ?? "other") === cat)
       .filter((e) => q ? e.name.toLowerCase().includes(q.toLowerCase()) : true)
       .filter((e) => inRange(e.due_date, range.resolved));
@@ -147,6 +171,9 @@ export function ExpensesView() {
 
   const total = filtered.reduce((s, e) => s + Number(e.amount), 0);
   const unpaid = filtered.filter((e) => !e.paid).reduce((s, e) => s + Number(e.amount), 0);
+  const owedBack = filtered
+    .filter((e) => e.reimbursable && !e.reimbursed_at)
+    .reduce((s, e) => s + Number(e.amount), 0);
 
   const toggleSelect = useCallback((id: string, v: boolean) => {
     setSelected((prev) => {
@@ -180,6 +207,11 @@ export function ExpensesView() {
         <Stat label="Total shown" value={fmt(total)} />
         <Stat label="Still due" value={fmt(unpaid)} accent />
       </div>
+      {owedBack > 0 && (
+        <div className="mb-4">
+          <Stat label="Awaiting reimbursement" value={fmt(owedBack)} />
+        </div>
+      )}
 
       <div className="mb-3 flex justify-end">
         <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
@@ -214,6 +246,8 @@ export function ExpensesView() {
           { value: "all", label: "All" },
           { value: "unpaid", label: "Unpaid" },
           { value: "paid", label: "Paid" },
+          { value: "reimbursable", label: "Reimbursable" },
+          { value: "awaiting_reimbursement", label: "Awaiting reimbursement" },
         ]}
         extras={
           <>
@@ -292,6 +326,22 @@ export function ExpensesView() {
                     archived
                   </span>
                 )}
+                {reimburseStage(e) && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${
+                      reimburseStage(e) === "reimbursed"
+                        ? "bg-primary/10 text-primary"
+                        : "border border-primary/40 text-primary"
+                    }`}
+                  >
+                    {reimburseStage(e) === "reimbursed"
+                      ? "reimbursed"
+                      : reimburseStage(e) === "submitted"
+                        ? "submitted"
+                        : "reimbursable"}
+                    {e.reimburse_from ? ` · ${e.reimburse_from}` : ""}
+                  </span>
+                )}
               </>
             );
             return (
@@ -320,9 +370,23 @@ export function ExpensesView() {
                       is_private: !!e.is_private,
                       payment_account_name: e.payment_account_name ?? "",
                       payment_account_last4: e.payment_account_last4 ?? "",
+                      reimbursable: !!e.reimbursable,
+                      reimburse_from: e.reimburse_from ?? "",
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Reimbursement
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={reimburseStage(e) ?? "none"}
+                      onValueChange={(v) => setStage.mutate({ id: e.id, stage: v as "pending" | "submitted" | "reimbursed" })}
+                    >
+                      <DropdownMenuRadioItem value="pending">Needs reimbursement</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="submitted">Submitted</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="reimbursed">Reimbursed</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
                       Category
@@ -449,6 +513,29 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
       </label>
+      <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={d.reimbursable}
+            onCheckedChange={(v) => setD({ ...d, reimbursable: Boolean(v) })}
+          />
+          <HandCoins className="h-4 w-4 text-primary" />
+          Needs reimbursement
+        </label>
+        {d.reimbursable && (
+          <div className="mt-3">
+            <Label htmlFor="exp-reimburse-from">Reimburse from</Label>
+            <Input
+              id="exp-reimburse-from"
+              placeholder="e.g. Woody Ford"
+              maxLength={80}
+              value={d.reimburse_from}
+              onChange={(e) => setD({ ...d, reimburse_from: e.target.value })}
+              className="h-11"
+            />
+          </div>
+        )}
+      </div>
       <VaultToggle
         idSuffix="expense"
         value={d.is_private}
