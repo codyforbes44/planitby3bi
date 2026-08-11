@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { agentId, toolWebhookUrl } from "@/lib/agent-config";
 
 /**
  * One-off admin endpoint to inspect and update the configured ElevenLabs
@@ -9,8 +10,6 @@ import { createFileRoute } from "@tanstack/react-router";
  *   GET  /api/public/agent-sync  -> current agent config + dispatcher tools
  *   POST /api/public/agent-sync  -> PATCH the agent with the canonical config
  */
-
-const AGENT_ID = "agent_9601kvxr28rrezbsa0d9wxtgbd3v";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body, null, 2), {
@@ -32,6 +31,7 @@ const DISPATCHER_TOOLS = [
   // reads
   "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
   "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
+  "read_vault_note",
   // profile
   "get_profile","update_profile",
   // appointments
@@ -53,8 +53,6 @@ const DISPATCHER_TOOLS = [
   "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
   "admin_override_subscription","admin_end_trial",
 ] as const;
-
-const WEBHOOK_URL = "https://planit-me.lovable.app/api/public/agent-tools";
 
 /**
  * Per-tool argument schemas. Emitting real properties (instead of an empty
@@ -146,6 +144,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   add_vault_note: { properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] },
   update_vault_note: { properties: { id: ID, title: { type: "string" }, body: { type: "string" } }, required: ["id"] },
   delete_vault_note: { properties: { id: ID }, required: ["id"] },
+  read_vault_note: { properties: { id: ID }, required: ["id"] },
   // admin
   admin_list_users: { properties: { limit: { type: "number" }, search: { type: "string" } } },
   admin_list_audit: { properties: { limit: { type: "number" } } },
