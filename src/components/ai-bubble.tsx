@@ -30,6 +30,10 @@ function AiBubbleBody() {
   const [muted, setMuted] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [draft, setDraft] = useState("");
+  // Shown when the server says a vault PIN is required to grant the voice
+  // session private-read access.
+  const [pinPrompt, setPinPrompt] = useState(false);
+  const [pin, setPin] = useState("");
 
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -57,10 +61,12 @@ function AiBubbleBody() {
        */
       unlock_private_access: async () => {
         if (!sessionToken.current) return "denied: no active session";
-        if (!vault.unlocked) return "denied: ask the user to unlock the vault on screen first";
         try {
           const res = await unlockVault({ data: { sessionToken: sessionToken.current } });
-          if (!res.ok) return "denied: vault PIN required on screen";
+          if (!res.ok) {
+            setPinPrompt(true);
+            return "denied: a vault PIN is required — the user has been asked to enter it on screen";
+          }
           setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
           return `private access unlocked for ${res.minutes} minutes`;
         } catch {

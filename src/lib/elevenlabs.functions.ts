@@ -3,8 +3,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { agentId, VOICE_SESSION_TTL_MIN, VOICE_VAULT_TTL_MIN } from "@/lib/agent-config";
 
-export const ELEVENLABS_AGENT_ID = "agent_9601kvxr28rrezbsa0d9wxtgbd3v";
-
 /** SHA-256 hex — used so raw session tokens are never stored. */
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
