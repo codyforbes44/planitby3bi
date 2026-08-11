@@ -326,6 +326,32 @@ export function buildPersonalReport(
     doc.setTextColor(...BRAND);
     doc.text(t, MARGIN, atY);
     doc.setTextColor(...INK);
+
+    // Largest outstanding items — fills the lower half of the charts page.
+    sy += panelH2 + 16;
+    const dueItems = [...dueExpenses]
+      .sort((a, b) => num(b.amount) - num(a.amount))
+      .slice(0, 8)
+      .map((e) => ({
+        label: dash(e.name),
+        value: num(e.amount),
+        note: `${e.category ? titleCase(e.category) : "Uncategorized"} · due ${fmtDate(e.due_date)}`,
+        color: (isOverdue(e.due_date, false) ? DANGER : BRAND) as [number, number, number],
+      }));
+    const panelH3 = Math.min(bodyBottom - sy, 44 + Math.max(1, dueItems.length) * 32);
+    if (panelH3 > 80) {
+      const inner4 = panel(
+        MARGIN,
+        sy,
+        contentW,
+        panelH3,
+        "Largest outstanding expenses",
+        dueItems.length
+          ? `${dueExpenses.length} unpaid · ${money(sum(dueExpenses))} outstanding · overdue shown in red`
+          : "Nothing outstanding — everything is paid",
+      );
+      if (dueItems.length) hBars(MARGIN + 14, inner4, contentW - 28, dueItems, money);
+    }
   }
 
   function tableBase(): UserOptions {
