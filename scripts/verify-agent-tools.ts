@@ -281,6 +281,7 @@ async function main() {
   await cycleVaultNote();
   await cycleProfile();
   await cycleSchedulingAndPrivacy();
+  await idempotentCreate();
   await adminGating();
   await unknownTool();
 
