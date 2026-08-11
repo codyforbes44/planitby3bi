@@ -45,3 +45,32 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return row;
   });
+
+const SidebarLayoutSchema = z.object({
+  order: z.object({
+    workspace: z.array(z.string().max(200)).max(200),
+    categories: z.array(z.string().max(200)).max(200),
+  }),
+  pinned: z.array(z.string().max(200)).max(200),
+});
+
+export const getSidebarLayout = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("profiles").select("sidebar_layout").eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error(error.message);
+    const parsed = SidebarLayoutSchema.safeParse(data?.sidebar_layout);
+    return parsed.success ? parsed.data : null;
+  });
+
+export const saveSidebarLayout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => SidebarLayoutSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("profiles")
+      .upsert({ user_id: context.userId, sidebar_layout: data }, { onConflict: "user_id" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
