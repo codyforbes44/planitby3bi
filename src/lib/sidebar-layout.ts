@@ -1,8 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { getSidebarLayout, saveSidebarLayout } from "@/lib/profile.functions";
 
 /**
  * Sidebar arrangement preferences: item order per section plus pinned items.
- * Per-device choice, persisted in localStorage (no backend round trip on nav).
+ * Saved to the signed-in user's profile so it follows them across devices,
+ * with localStorage as an instant-render cache (no backend round trip on nav).
  * Keys are stable ids — route urls for Workspace, area slugs for Categories.
  */
 export type SidebarSection = "workspace" | "categories";
@@ -43,10 +45,39 @@ function read(): SidebarLayout {
   return cache!;
 }
 
-function write(next: SidebarLayout) {
+function setLocal(next: SidebarLayout) {
   cache = next;
   try { window.localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
   listeners.forEach((l) => l());
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function write(next: SidebarLayout) {
+  setLocal(next);
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    void saveSidebarLayout({ data: next }).catch(() => {});
+  }, 400);
+}
+
+/**
+ * Pulls the server copy once per mount so a fresh device/session inherits the
+ * saved arrangement. Local edits made after hydration win (write() re-syncs).
+ */
+export function useSidebarLayoutSync() {
+  useEffect(() => {
+    let alive = true;
+    void getSidebarLayout()
+      .then((remote) => {
+        if (!alive || !remote) return;
+        const local = read();
+        if (JSON.stringify(local) === JSON.stringify(remote)) return;
+        setLocal(remote);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 }
 
 export function useSidebarLayout(): [SidebarLayout, (u: (p: SidebarLayout) => SidebarLayout) => void] {

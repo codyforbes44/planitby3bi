@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS sidebar_layout jsonb NOT NULL DEFAULT '{}'::jsonb;

@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { signOutAndRedirect } from "@/lib/auth";
 import {
-  applyOrder, moveKey, resetLayout, togglePinned, useSidebarLayout, type SidebarSection,
+  applyOrder, moveKey, resetLayout, togglePinned, useSidebarLayout, useSidebarLayoutSync,
+  type SidebarSection,
 } from "@/lib/sidebar-layout";
 
 type NavItem = {
@@ -59,6 +60,7 @@ export function AppSidebar() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [layout, setLayout] = useSidebarLayout();
+  useSidebarLayoutSync();
   const [editing, setEditing] = useState(false);
   const canEdit = Boolean(isAdmin) && !collapsed;
 
