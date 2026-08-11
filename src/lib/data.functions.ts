@@ -470,15 +470,19 @@ function toCsv(rows: Record<string, unknown>[]): string {
 export const exportBundle = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [priorities, expenses, pawn, tasks, grocery, areas, vaultNotes] = await Promise.all([
-      context.supabase.from("priorities").select("*").order("position"),
-      context.supabase.from("expenses").select("*").order("created_at"),
-      context.supabase.from("pawn_items").select("*").order("deadline", { nullsFirst: false }),
-      context.supabase.from("tasks").select("*").order("area").order("created_at"),
-      context.supabase.from("grocery_items").select("*").order("category").order("position"),
-      context.supabase.from("task_areas").select("*").order("position"),
-      context.supabase.from("vault_notes").select("*").order("updated_at", { ascending: false }),
-    ]);
+    const [priorities, expenses, pawn, tasks, grocery, areas, vaultNotes, calls, appointments, profile] =
+      await Promise.all([
+        context.supabase.from("priorities").select("*").is("deleted_at", null).order("position"),
+        context.supabase.from("expenses").select("*").order("due_date", { nullsFirst: false }).order("created_at"),
+        context.supabase.from("pawn_items").select("*").is("deleted_at", null).order("deadline", { nullsFirst: false }),
+        context.supabase.from("tasks").select("*").is("deleted_at", null).order("area").order("created_at"),
+        context.supabase.from("grocery_items").select("*").order("category").order("position"),
+        context.supabase.from("task_areas").select("*").order("position"),
+        context.supabase.from("vault_notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false }),
+        context.supabase.from("calls").select("*").order("status").order("created_at"),
+        context.supabase.from("appointments").select("*").is("deleted_at", null).order("starts_at"),
+        context.supabase.from("profiles").select("*").eq("user_id", context.userId).maybeSingle(),
+      ]);
     return {
       priorities: priorities.data ?? [],
       expenses: expenses.data ?? [],
@@ -487,6 +491,9 @@ export const exportBundle = createServerFn({ method: "GET" })
       grocery: grocery.data ?? [],
       areas: areas.data ?? [],
       vaultNotes: vaultNotes.data ?? [],
+      calls: calls.data ?? [],
+      appointments: appointments.data ?? [],
+      profile: profile.data ?? null,
       user: { email: context.claims?.email ?? null, id: context.userId },
       csv: {
         "priorities.csv": toCsv((priorities.data ?? []) as any),
@@ -496,6 +503,8 @@ export const exportBundle = createServerFn({ method: "GET" })
         "grocery.csv": toCsv((grocery.data ?? []) as any),
         "areas.csv": toCsv((areas.data ?? []) as any),
         "vault-notes.csv": toCsv((vaultNotes.data ?? []) as any),
+        "calls.csv": toCsv((calls.data ?? []) as any),
+        "appointments.csv": toCsv((appointments.data ?? []) as any),
       },
     };
   });
