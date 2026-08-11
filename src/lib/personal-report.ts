@@ -837,8 +837,26 @@ export function buildPersonalReport(
 
   // --- Vault notes (titles only) ---
   if (opt.sections.vault) {
-    let sy = startSection("Vault notes", `${notes.length} notes · titles only, contents never exported`);
+    const withBodies = opt.includeVaultContents;
+    let sy = startSection(
+      "Vault notes",
+      withBodies
+        ? `${notes.length} notes · contents included — handle this file carefully`
+        : `${notes.length} notes · titles only, contents excluded`,
+    );
     if (!notes.length) emptyNote(sy, "No notes saved.");
+    else if (withBodies)
+      autoTable(doc, {
+        ...tableBase(),
+        startY: sy,
+        head: [["Note", "Contents", "Last updated"]],
+        body: notes.map((n) => [
+          dash(n.title || "Untitled"),
+          dash(String(n.body ?? "").trim() || "—"),
+          fmtDate(n.updated_at),
+        ]),
+        columnStyles: { 0: { cellWidth: 118, fontStyle: "bold" }, 2: { cellWidth: 84 } },
+      });
     else
       autoTable(doc, {
         ...tableBase(),
