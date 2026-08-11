@@ -3,9 +3,9 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useConversation, ConversationProvider } from "@elevenlabs/react";
 import { useServerFn } from "@tanstack/react-start";
-import { getElevenLabsToken } from "@/lib/elevenlabs.functions";
+import { getElevenLabsToken, unlockVoiceVault, endVoiceSession } from "@/lib/elevenlabs.functions";
 import { useVault } from "@/stores/vault";
-import { Mic, MicOff, X, PhoneOff, Loader2, AudioLines } from "lucide-react";
+import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -28,12 +28,17 @@ function AiBubbleBody() {
   const [transcript, setTranscript] = useState<{ role: "user" | "agent"; text: string; id: string }[]>([]);
   const [activity, setActivity] = useState<string[]>([]);
   const [muted, setMuted] = useState(false);
+  const [textMode, setTextMode] = useState(false);
+  const [draft, setDraft] = useState("");
 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const vault = useVault();
   const getToken = useServerFn(getElevenLabsToken);
+  const unlockVault = useServerFn(unlockVoiceVault);
+  const endSession = useServerFn(endVoiceSession);
   const wasConnected = useRef(false);
+  const sessionToken = useRef<string | null>(null);
 
   const conversation = useConversation({
     clientTools: {
@@ -45,6 +50,23 @@ function AiBubbleBody() {
       },
       open_vault: () => { navigate({ to: "/vault" }); vault.unlock(); return "vault opened"; },
       close_vault: () => { vault.lock(); return "vault closed"; },
+      /**
+       * Grants the server-side session temporary permission to read private
+       * items. Only possible once the user has unlocked the vault on screen,
+       * so a leaked webhook secret can never reach private data.
+       */
+      unlock_private_access: async () => {
+        if (!sessionToken.current) return "denied: no active session";
+        if (!vault.unlocked) return "denied: ask the user to unlock the vault on screen first";
+        try {
+          const res = await unlockVault({ data: { sessionToken: sessionToken.current } });
+          if (!res.ok) return "denied: vault PIN required on screen";
+          setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+          return `private access unlocked for ${res.minutes} minutes`;
+        } catch {
+          return "denied: could not unlock";
+        }
+      },
       show_toast: ({ title, message }: { title: string; message?: string }) => {
         toast(title, { description: message });
         return "shown";
@@ -68,7 +90,8 @@ function AiBubbleBody() {
       } else if (msg?.type === "client_tool_call") {
         setActivity((a) => [`tool: ${msg.client_tool_call?.tool_name}`, ...a].slice(0, 8));
       } else if (msg?.type === "agent_tool_response") {
-        setActivity((a) => [`done: ${msg.tool_name ?? "tool"}`, ...a].slice(0, 8));
+        const failed = msg?.tool_has_been_called === false || msg?.is_error === true;
+        setActivity((a) => [`${failed ? "failed" : "done"}: ${msg.tool_name ?? "tool"}`, ...a].slice(0, 8));
       }
     },
     onError: (err: any) => {
@@ -79,24 +102,36 @@ function AiBubbleBody() {
   const status = conversation.status as "connected" | "disconnected" | string;
   const isSpeaking = conversation.isSpeaking;
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (opts?: { text?: boolean }) => {
     setConnecting(true);
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
-      const { token, userId, isAdmin, email } = await getToken({});
+      const wantText = !!opts?.text;
+      if (!wantText) {
+        try {
+          await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          setTextMode(true);
+          toast("Microphone unavailable", { description: "Switched to typing mode." });
+          setConnecting(false);
+          return;
+        }
+      }
+      const { token, userId, isAdmin, email, sessionToken: st, conversationId } = await getToken({});
+      sessionToken.current = st;
       await conversation.startSession({
         conversationToken: token,
         connectionType: "webrtc",
-        // Inject the signed-in user's id so every tool call carries the
-        // correct user_id without the agent having to invent one.
+        // The session token is what authorizes every tool call server-side;
+        // user_id is informational only.
         dynamicVariables: {
+          session_token: st,
           user_id: userId,
           user_email: email ?? "",
           is_admin: isAdmin ? "true" : "false",
           access_level: isAdmin ? "admin" : "user",
           // Threaded into every tool webhook payload so admin/voice logs
           // can correlate tool calls back to one conversation.
-          conversation_id: crypto.randomUUID(),
+          conversation_id: conversationId,
         },
       } as any);
     } catch (e: any) {
@@ -108,12 +143,40 @@ function AiBubbleBody() {
 
   const stop = useCallback(async () => {
     await conversation.endSession();
+    const st = sessionToken.current;
+    sessionToken.current = null;
+    if (st) { try { await endSession({ data: { sessionToken: st } }); } catch {} }
     setTranscript([]);
-  }, [conversation]);
+  }, [conversation, endSession]);
+
+  // Never leave a live microphone behind when the panel unmounts or the tab
+  // goes away.
+  useEffect(() => {
+    const teardown = () => {
+      try { void conversation.endSession(); } catch {}
+      const st = sessionToken.current;
+      sessionToken.current = null;
+      if (st) { try { void endSession({ data: { sessionToken: st } }); } catch {} }
+    };
+    window.addEventListener("pagehide", teardown);
+    return () => {
+      window.removeEventListener("pagehide", teardown);
+      teardown();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     try { void (conversation.setVolume({ volume: muted ? 0 : 1 } as any) as any); } catch {}
   }, [muted, conversation]);
+
+  const send = useCallback(() => {
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    setTranscript((m) => [...m, { role: "user", text, id: crypto.randomUUID() }]);
+    try { (conversation as any).sendUserMessage?.(text); } catch {}
+  }, [draft, conversation]);
 
   const recent = transcript.slice(-6);
 
@@ -194,28 +257,58 @@ function AiBubbleBody() {
 
           <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-3">
             {status !== "connected" ? (
-              <button
-                onClick={start}
-                disabled={connecting}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
-              >
-                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-                {connecting ? "Connecting\u2026" : "Start"}
-              </button>
+              <div className="flex flex-1 flex-col gap-2">
+                <button
+                  onClick={() => start()}
+                  disabled={connecting}
+                  className="flex items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                >
+                  {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+                  {connecting ? "Connecting\u2026" : "Start voice"}
+                </button>
+                <button
+                  onClick={() => { setTextMode(true); void start({ text: true }); }}
+                  disabled={connecting}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  Type instead
+                </button>
+              </div>
             ) : (
               <>
                 <button
                   onClick={() => setMuted((m) => !m)}
                   className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
-                  aria-label={muted ? "Unmute" : "Mute"}
+                  aria-label={muted ? "Unmute assistant voice" : "Mute assistant voice"}
+                  title={muted ? "Unmute assistant voice" : "Mute assistant voice"}
                 >
-                  {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
+                {textMode && (
+                  <form
+                    onSubmit={(e) => { e.preventDefault(); send(); }}
+                    className="flex flex-1 items-center gap-1"
+                  >
+                    <input
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder="Type a request\u2026"
+                      aria-label="Message the assistant"
+                      className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                    />
+                    <button type="submit" aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground">
+                      <Send className="h-4 w-4" />
+                    </button>
+                  </form>
+                )}
                 <button
                   onClick={stop}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-full bg-destructive py-2 text-sm font-medium text-destructive-foreground transition hover:opacity-90"
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-full bg-destructive py-2 text-sm font-medium text-destructive-foreground transition hover:opacity-90",
+                    textMode ? "px-3" : "flex-1",
+                  )}
                 >
-                  <PhoneOff className="h-4 w-4" /> End
+                  <PhoneOff className="h-4 w-4" /> {textMode ? "" : "End"}
                 </button>
               </>
             )}
