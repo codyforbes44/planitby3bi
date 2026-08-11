@@ -593,7 +593,7 @@ export function buildPersonalReport(
     sy += panelH2 + 16;
     const dueItems = [...dueExpenses]
       .sort((a, b) => num(b.amount) - num(a.amount))
-      .slice(0, 8)
+      .slice(0, 6)
       .map((e) => ({
         label: dash(e.name),
         value: num(e.amount),
