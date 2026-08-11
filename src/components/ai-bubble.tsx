@@ -261,6 +261,49 @@ function AiBubbleBody() {
             )}
           </div>
 
+          {pinPrompt && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!sessionToken.current) return;
+                const res = await unlockVault({ data: { sessionToken: sessionToken.current, pin } });
+                setPin("");
+                if (res.ok) {
+                  setPinPrompt(false);
+                  vault.unlock();
+                  setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+                  toast.success("Private access unlocked for this call");
+                } else {
+                  toast.error("Incorrect vault PIN");
+                }
+              }}
+              className="flex items-center gap-2 border-t border-border/60 bg-muted/40 px-3 py-2"
+            >
+              <label htmlFor="voice-pin" className="text-xs text-muted-foreground">
+                Vault PIN
+              </label>
+              <input
+                id="voice-pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
+              />
+              <button type="submit" className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+                Unlock
+              </button>
+              <button
+                type="button"
+                onClick={() => { setPinPrompt(false); setPin(""); }}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+
           <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-3">
             {status !== "connected" ? (
               <div className="flex flex-1 flex-col gap-2">
