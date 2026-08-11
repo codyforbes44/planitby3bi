@@ -41,7 +41,7 @@ const DISPATCHER_TOOLS = [
   // tasks
   "create_task","update_task","complete_task","delete_task",
   // expenses
-  "create_expense","update_expense","mark_expense_paid","delete_expense",
+  "create_expense","update_expense","mark_expense_paid","delete_expense","set_expense_reimbursement",
   // pawn
   "create_pawn_item","update_pawn_item","update_pawn_status","delete_pawn_item",
   // grocery
@@ -79,6 +79,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   list_everything: { properties: { include_private: { type: "boolean", description: "Only true after user explicitly unlocks the vault." } } },
   list_calendar: { properties: { from: ISO_DATE, to: ISO_DATE } },
   list_tasks: { properties: { area: { type: "string", enum: ["todo","house","business"] } } },
+  list_expenses: { properties: { reimbursable_only: { type: "boolean", description: "Only return expenses flagged as needing reimbursement" }, reimbursement_status: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Only return reimbursable expenses in this stage" } } },
   // profile
   update_profile: { properties: {
     full_name: { type: "string" }, preferred_name: { type: "string" },
@@ -122,9 +123,12 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     recurrence: RECURRENCE, is_private: { type: "boolean" },
     payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense (e.g. 'Chase Sapphire')" },
     payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card (exactly 4 numeric digits)" },
+    reimbursable: { type: "boolean", description: "True when this expense needs reimbursement (the 'Needs reimbursement' toggle)" },
+    reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. an employer like 'Woody Ford'" },
   }, required: ["name","amount"] },
-  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" } }, required: ["id"] },
+  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" }, reimbursable: { type: "boolean", description: "Set the 'Needs reimbursement' toggle on or off; turning it off clears reimbursement progress" }, reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. 'Woody Ford'" } }, required: ["id"] },
   mark_expense_paid: { properties: { id: ID, paid: { type: "boolean" } }, required: ["id"] },
+  set_expense_reimbursement: { properties: { id: ID, stage: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Reimbursement stage to move this expense to" }, reimburse_from: { type: "string", description: "Optionally set or change who reimburses this expense" } }, required: ["id","stage"] },
   delete_expense: { properties: { id: ID }, required: ["id"] },
   // pawn
   create_pawn_item: { properties: { item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, is_private: { type: "boolean" } }, required: ["item","amount"] },
@@ -266,7 +270,7 @@ function describeTool(name: string): string {
     list_calendar: "Date-range view across tasks, expenses, pawn deadlines, and appointments.",
     list_priorities: "List the user's top priorities.",
     list_tasks: "List active tasks. Optional area filter (todo/house/business/...).",
-    list_expenses: "List the user's expenses with due dates.",
+    list_expenses: "List the user's expenses with due dates, payment account, whether reimbursement is needed (reimbursable), who reimburses (reimburse_from), and reimbursement_status (not_reimbursable|pending|submitted|reimbursed). Optional filters: reimbursable_only, reimbursement_status.",
     list_pawn: "List active pawn items with deadlines.",
     list_grocery: "List unchecked grocery items.",
     list_appointments: "List appointments. Includes recurrence info.",
@@ -286,9 +290,10 @@ function describeTool(name: string): string {
     update_task: "Update a task by id.",
     complete_task: "Mark a task done by id.",
     delete_task: "Delete a task by id.",
-    create_expense: "Add an expense. Required: name, amount.",
-    update_expense: "Update fields on an expense by id (name, amount, category, due_date, recurrence, paid, is_private).",
+    create_expense: "Add an expense. Required: name, amount. Optional: reimbursable (needs reimbursement) and reimburse_from (who pays it back).",
+    update_expense: "Update fields on an expense by id (name, amount, category, due_date, recurrence, paid, is_private, payment account, reimbursable, reimburse_from).",
     mark_expense_paid: "Mark an expense paid/unpaid by id.",
+    set_expense_reimbursement: "Move an expense through reimbursement stages: pending (needs submitting), submitted (sent for reimbursement), reimbursed (money received). Optionally set reimburse_from at the same time.",
     delete_expense: "Archive (soft-delete) an expense by id.",
     create_pawn_item: "Add a pawn item. Required: item, amount.",
     update_pawn_item: "Update a pawn item by id (item, amount, deadline, status, is_private).",

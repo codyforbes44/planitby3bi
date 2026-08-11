@@ -199,9 +199,18 @@ async function dispatch(
       return data;
     }
     case "list_expenses": {
-      const { data, error } = await own(s.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }));
+      let q = own(s.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }));
+      const stage = args.reimbursement_status as string | undefined;
+      if (args.reimbursable_only === true || stage) q = q.eq("reimbursable", true);
+      if (stage === "pending") q = q.is("submitted_at", null).is("reimbursed_at", null);
+      if (stage === "submitted") q = q.not("submitted_at", "is", null).is("reimbursed_at", null);
+      if (stage === "reimbursed") q = q.not("reimbursed_at", "is", null);
+      const { data, error } = await q;
       if (error) throw new Error(error.message);
-      return data;
+      return (data ?? []).map((r: any) => ({
+        ...r,
+        reimbursement_status: r.reimbursed_at ? "reimbursed" : r.submitted_at ? "submitted" : r.reimbursable ? "pending" : "not_reimbursable",
+      }));
     }
     case "list_pawn": {
       const { data, error } = await own(s.from("pawn_items").select("*").is("deleted_at", null).eq("is_private", false).eq("status", "active").order("deadline"));
@@ -392,6 +401,8 @@ async function dispatch(
         is_private: !!args.is_private,
         payment_account_name: args.payment_account_name ?? null,
         payment_account_last4: args.payment_account_last4 ?? null,
+        reimbursable: !!args.reimbursable,
+        reimburse_from: args.reimburse_from ?? null,
       }).select().single();
       if (error) throw new Error(error.message);
       return data;
@@ -404,12 +415,28 @@ async function dispatch(
     case "update_expense": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private","payment_account_name","payment_account_last4"] as const) {
+      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private","payment_account_name","payment_account_last4","reimbursable","reimburse_from"] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
+      if (patch.reimbursable === false) { patch.submitted_at = null; patch.reimbursed_at = null; patch.reimburse_from = null; }
       const { error } = await own(s.from("expenses").update(patch).eq("id", id));
       if (error) throw new Error(error.message);
       return { ok: true };
+    }
+    case "set_expense_reimbursement": {
+      const id = required(args.id);
+      const stage = required(args.stage) as "pending" | "submitted" | "reimbursed";
+      const now = new Date().toISOString();
+      const patch: any =
+        stage === "reimbursed"
+          ? { reimbursable: true, reimbursed_at: now }
+          : stage === "submitted"
+            ? { reimbursable: true, submitted_at: now, reimbursed_at: null }
+            : { reimbursable: true, submitted_at: null, reimbursed_at: null };
+      if (args.reimburse_from !== undefined) patch.reimburse_from = args.reimburse_from;
+      const { error } = await own(s.from("expenses").update(patch).eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true, stage };
     }
     case "delete_expense": {
       const { error } = await own(
