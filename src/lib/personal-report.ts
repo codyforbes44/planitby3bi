@@ -628,7 +628,7 @@ export function buildPersonalReport(
   }
 
   // --- Tasks grouped by area ---
-  {
+  if (opt.sections.tasks) {
     const open = tasks.filter((t) => !t.done);
     let sy = startSection("Tasks", `${open.length} open · ${tasks.length} total · grouped by area`);
     if (!tasks.length) emptyNote(sy, "No tasks recorded.");
@@ -674,7 +674,7 @@ export function buildPersonalReport(
   }
 
   // --- Appointments ---
-  {
+  if (opt.sections.appointments) {
     let sy = startSection(
       "Appointments",
       `${upcomingAppts.length} upcoming · ${appointments.length} total`,
@@ -698,7 +698,7 @@ export function buildPersonalReport(
   }
 
   // --- Phone calls ---
-  {
+  if (opt.sections.calls) {
     let sy = startSection("Phone calls", `${openCalls.length} to make · ${calls.length} total`);
     if (!calls.length) emptyNote(sy, "No calls logged.");
     else
@@ -719,7 +719,7 @@ export function buildPersonalReport(
   }
 
   // --- Expenses ---
-  {
+  if (opt.sections.expenses) {
     let sy = startSection(
       "Expenses",
       `${dueExpenses.length} due (${money(sum(dueExpenses))}) · ${paidExpenses.length} paid (${money(sum(paidExpenses))})${archivedExpenses.length ? ` · ${archivedExpenses.length} archived` : ""}`,
@@ -764,7 +764,7 @@ export function buildPersonalReport(
   }
 
   // --- One-off's ---
-  {
+  if (opt.sections.pawn) {
     const active = pawn.filter((p) => p.status === "active");
     let sy = startSection(
       "One off's",
@@ -794,7 +794,7 @@ export function buildPersonalReport(
   }
 
   // --- Grocery grouped by aisle/category ---
-  {
+  if (opt.sections.grocery) {
     const open = grocery.filter((g) => !g.checked);
     let sy = startSection(
       "Grocery list",
@@ -836,7 +836,7 @@ export function buildPersonalReport(
   }
 
   // --- Vault notes (titles only) ---
-  {
+  if (opt.sections.vault) {
     let sy = startSection("Vault notes", `${notes.length} notes · titles only, contents never exported`);
     if (!notes.length) emptyNote(sy, "No notes saved.");
     else
