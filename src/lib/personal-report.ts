@@ -116,6 +116,8 @@ function isOverdue(v: unknown, done: boolean) {
 function sum(rows: Row[], key = "amount") {
   return rows.reduce((a, r) => a + num(r[key]), 0);
 }
+/** Letter-spaced eyebrow text (helvetica has no tracking control). */
+const spaced = (s: string) => s.split("").join(" ");
 
 /* ----------------------------- builder ----------------------------- */
 
