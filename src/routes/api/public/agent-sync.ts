@@ -79,6 +79,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   list_everything: { properties: { include_private: { type: "boolean", description: "Only true after user explicitly unlocks the vault." } } },
   list_calendar: { properties: { from: ISO_DATE, to: ISO_DATE } },
   list_tasks: { properties: { area: { type: "string", enum: ["todo","house","business"] } } },
+  list_expenses: { properties: { reimbursable_only: { type: "boolean", description: "Only return expenses flagged as needing reimbursement" }, reimbursement_status: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Only return reimbursable expenses in this stage" } } },
   // profile
   update_profile: { properties: {
     full_name: { type: "string" }, preferred_name: { type: "string" },
