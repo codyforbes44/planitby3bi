@@ -372,16 +372,17 @@ async function dispatch(
     case "list_everything": {
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
+      const CAP = 100;
       const [pri, tsk, exp, paw, gro, app, vau, sub, prof] = await Promise.all([
-        eqPriv(own(s.from("priorities").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("tasks").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("expenses").select("*").is("archived_at", null))),
-        eqPriv(own(s.from("pawn_items").select("*").is("deleted_at", null))),
-        eqPriv(own(s.from("grocery_items").select("*"))),
-        eqPriv(own(s.from("appointments").select("*").is("deleted_at", null))),
-        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null)) : Promise.resolve({ data: [] }),
+        eqPriv(own(s.from("priorities").select("id,title,note,due_date,done,recurrence,is_private").is("deleted_at", null).order("position").limit(CAP))),
+        eqPriv(own(s.from("tasks").select("id,title,area,due_date,done,recurrence,is_private").is("deleted_at", null).eq("done", false).order("created_at").limit(CAP))),
+        eqPriv(own(s.from("expenses").select("id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private").is("archived_at", null).order("due_date", { nullsFirst: false }).limit(CAP))),
+        eqPriv(own(s.from("pawn_items").select("id,item,amount,deadline,status,is_private").is("deleted_at", null).order("deadline").limit(CAP))),
+        eqPriv(own(s.from("grocery_items").select("id,name,qty,unit,category,checked,is_private").eq("checked", false).order("position").limit(CAP))),
+        eqPriv(own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence,done,is_private").is("deleted_at", null).order("starts_at").limit(CAP))),
+        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
-        s.from("profiles").select("*").eq("user_id", user_id).maybeSingle(),
+        s.from("profiles").select("full_name,preferred_name,email,phone,timezone,pronouns").eq("user_id", user_id).maybeSingle(),
       ]);
       return {
         generated_at: new Date().toISOString(),
@@ -397,7 +398,17 @@ async function dispatch(
       };
     }
     case "list_vault_notes": {
-      const { data, error } = await own(s.from("vault_notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false }));
+      // Titles only — bodies require read_vault_note, which is gated too.
+      const { data, error } = await own(
+        s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).order("updated_at", { ascending: false }),
+      );
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "read_vault_note": {
+      const { data, error } = await own(
+        s.from("vault_notes").select("id,title,body,updated_at").is("deleted_at", null).eq("id", required(args.id)),
+      ).maybeSingle?.() ?? { data: null, error: null };
       if (error) throw new Error(error.message);
       return data;
     }
@@ -450,7 +461,10 @@ async function dispatch(
       return { ok: true };
     }
     case "delete_priority": {
-      const { error } = await own(s.from("priorities").delete().eq("id", required(args.id)));
+      // Soft delete so the item lands in Trash, exactly like the UI.
+      const { error } = await own(
+        s.from("priorities").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
@@ -477,7 +491,9 @@ async function dispatch(
       return { ok: true };
     }
     case "delete_task": {
-      const { error } = await own(s.from("tasks").delete().eq("id", required(args.id)));
+      const { error } = await own(
+        s.from("tasks").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+      );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
