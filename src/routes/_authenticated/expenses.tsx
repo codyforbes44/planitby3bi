@@ -326,6 +326,22 @@ export function ExpensesView() {
                     archived
                   </span>
                 )}
+                {reimburseStage(e) && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${
+                      reimburseStage(e) === "reimbursed"
+                        ? "bg-primary/10 text-primary"
+                        : "border border-primary/40 text-primary"
+                    }`}
+                  >
+                    {reimburseStage(e) === "reimbursed"
+                      ? "reimbursed"
+                      : reimburseStage(e) === "submitted"
+                        ? "submitted"
+                        : "reimbursable"}
+                    {e.reimburse_from ? ` · ${e.reimburse_from}` : ""}
+                  </span>
+                )}
               </>
             );
             return (
@@ -354,9 +370,23 @@ export function ExpensesView() {
                       is_private: !!e.is_private,
                       payment_account_name: e.payment_account_name ?? "",
                       payment_account_last4: e.payment_account_last4 ?? "",
+                      reimbursable: !!e.reimbursable,
+                      reimburse_from: e.reimburse_from ?? "",
                     })}>
                       <Pencil className="h-4 w-4 mr-2" />Edit
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Reimbursement
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={reimburseStage(e) ?? "none"}
+                      onValueChange={(v) => setStage.mutate({ id: e.id, stage: v as "pending" | "submitted" | "reimbursed" })}
+                    >
+                      <DropdownMenuRadioItem value="pending">Needs reimbursement</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="submitted">Submitted</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="reimbursed">Reimbursed</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
                       Category
