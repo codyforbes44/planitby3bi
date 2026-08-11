@@ -513,6 +513,29 @@ function ExpenseForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={d.paid} onCheckedChange={(v) => setD({ ...d, paid: Boolean(v) })} /> Marked paid
       </label>
+      <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={d.reimbursable}
+            onCheckedChange={(v) => setD({ ...d, reimbursable: Boolean(v) })}
+          />
+          <HandCoins className="h-4 w-4 text-primary" />
+          Needs reimbursement
+        </label>
+        {d.reimbursable && (
+          <div className="mt-3">
+            <Label htmlFor="exp-reimburse-from">Reimburse from</Label>
+            <Input
+              id="exp-reimburse-from"
+              placeholder="e.g. Woody Ford"
+              maxLength={80}
+              value={d.reimburse_from}
+              onChange={(e) => setD({ ...d, reimburse_from: e.target.value })}
+              className="h-11"
+            />
+          </div>
+        )}
+      </div>
       <VaultToggle
         idSuffix="expense"
         value={d.is_private}
