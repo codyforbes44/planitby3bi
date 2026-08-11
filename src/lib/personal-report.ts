@@ -376,8 +376,222 @@ export function buildPersonalReport(
     doc.setTextColor(...INK);
   }
 
+  /* ------------------------- chart primitives ------------------------- */
+
+  function panel(px: number, py: number, pw: number, ph: number, title: string, sub?: string) {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.6);
+    doc.roundedRect(px, py, pw, ph, 6, 6, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...INK);
+    doc.text(title, px + 14, py + 20);
+    if (sub) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...MUTED);
+      doc.text(sub, px + 14, py + 32);
+    }
+    doc.setTextColor(...INK);
+    return py + (sub ? 44 : 32);
+  }
+
+  function hBars(
+    bx: number,
+    by: number,
+    bw: number,
+    items: Array<{ label: string; value: number; note?: string; color: [number, number, number] }>,
+    formatVal: (v: number) => string,
+  ) {
+    const labelW = 104;
+    const valueW = 88;
+    const trackX = bx + labelW + 8;
+    const trackW = Math.max(40, bw - labelW - valueW - 16);
+    const max = Math.max(1, ...items.map((i) => i.value));
+    let cy = by;
+    for (const it of items) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(it.label, bx, cy + 8, { maxWidth: labelW });
+      doc.setFillColor(...TINT);
+      doc.roundedRect(trackX, cy, trackW, 11, 3, 3, "F");
+      const w = Math.max(it.value > 0 ? 3 : 0, (it.value / max) * trackW);
+      if (w > 0) {
+        doc.setFillColor(...it.color);
+        doc.roundedRect(trackX, cy, w, 11, 3, 3, "F");
+      }
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(formatVal(it.value), bx + bw, cy + 8.5, { align: "right" });
+      if (it.note) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(...MUTED);
+        doc.text(it.note, trackX, cy + 21);
+        cy += 32;
+      } else {
+        cy += 22;
+      }
+      doc.setTextColor(...INK);
+    }
+    return cy;
+  }
+
+  function donut(
+    cx: number,
+    cy: number,
+    r: number,
+    segs: Array<{ label: string; value: number; color: [number, number, number] }>,
+    centerTop: string,
+    centerSub: string,
+  ) {
+    const total = segs.reduce((a, s) => a + s.value, 0);
+    let angle = -Math.PI / 2;
+    if (total <= 0) {
+      doc.setFillColor(...TINT);
+      doc.circle(cx, cy, r, "F");
+    }
+    for (const s of segs) {
+      if (s.value <= 0) continue;
+      const sweep = (s.value / total) * Math.PI * 2;
+      const steps = Math.max(2, Math.ceil(sweep / 0.08));
+      doc.setFillColor(...s.color);
+      for (let i = 0; i < steps; i++) {
+        const a0 = angle + (sweep * i) / steps;
+        const a1 = angle + (sweep * (i + 1)) / steps;
+        doc.triangle(
+          cx,
+          cy,
+          cx + Math.cos(a0) * r,
+          cy + Math.sin(a0) * r,
+          cx + Math.cos(a1) * r,
+          cy + Math.sin(a1) * r,
+          "F",
+        );
+      }
+      angle += sweep;
+    }
+    doc.setFillColor(255, 255, 255);
+    doc.circle(cx, cy, r * 0.62, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(...INK);
+    doc.text(centerTop, cx, cy + 1, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    doc.setTextColor(...MUTED);
+    doc.text(centerSub.toUpperCase(), cx, cy + 12, { align: "center" });
+    doc.setTextColor(...INK);
+  }
+
+  function legend(lx: number, ly: number, segs: Array<{ label: string; value: number; color: [number, number, number] }>) {
+    let cy = ly;
+    for (const s of segs) {
+      doc.setFillColor(...s.color);
+      doc.roundedRect(lx, cy - 6, 8, 8, 2, 2, "F");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(`${s.label} — ${s.value}`, lx + 14, cy + 1);
+      cy += 15;
+    }
+  }
+
+  /* --------------------------- charts page --------------------------- */
+  if (opt.includeCharts) {
+    let sy = startSection("Summary charts", "Visual snapshot of money and progress");
+
+    const stages = ["pending", "submitted", "reimbursed"] as const;
+    const stageColor: Record<string, [number, number, number]> = {
+      pending: [201, 128, 44],
+      submitted: BRAND,
+      reimbursed: OK,
+    };
+    const stageItems = stages.map((s) => {
+      const rows = reimbursable.filter((e) => stageOf(e) === s);
+      return {
+        label: titleCase(s),
+        value: sum(rows),
+        note: `${rows.length} item${rows.length === 1 ? "" : "s"}`,
+        color: stageColor[s],
+      };
+    });
+    const panelH1 = 148;
+    const inner1 = panel(
+      MARGIN,
+      sy,
+      contentW,
+      panelH1,
+      "Reimbursement pipeline by stage",
+      reimbursable.length
+        ? `${reimbursable.length} reimbursable · ${money(sum(reimbursable))} total · ${money(sum(awaiting))} outstanding`
+        : "No reimbursable expenses flagged yet",
+    );
+    hBars(MARGIN + 14, inner1, contentW - 28, stageItems, money);
+    sy += panelH1 + 16;
+
+    // Expenses by category (top 6, active only)
+    const topCats = [...byCategory.entries()]
+      .map(([k, v]) => ({ label: k, value: v.due + v.paid, note: `${v.count} item${v.count === 1 ? "" : "s"} · ${money(v.due)} due`, color: BRAND }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+    const halfW = (contentW - 16) / 2;
+    const panelH2 = 210;
+    const inner2 = panel(
+      MARGIN,
+      sy,
+      halfW,
+      panelH2,
+      "Expenses by category",
+      topCats.length ? `Top ${topCats.length} of ${byCategory.size}` : "No active expenses",
+    );
+    if (topCats.length) hBars(MARGIN + 14, inner2, halfW - 28, topCats, money);
+
+    // Completion donut
+    const doneCount = [...priorities, ...tasks].filter((r) => r.done).length;
+    const openCount = [...priorities, ...tasks].filter((r) => !r.done).length;
+    const segs: Array<{ label: string; value: number; color: [number, number, number] }> = [
+      { label: "Open", value: openCount, color: BRAND },
+      { label: "Completed", value: doneCount, color: OK },
+    ];
+    const totalItems = doneCount + openCount;
+    const cx2 = MARGIN + halfW + 16;
+    const inner3 = panel(
+      cx2,
+      sy,
+      halfW,
+      panelH2,
+      "Progress across priorities & tasks",
+      `${totalItems} tracked item${totalItems === 1 ? "" : "s"}`,
+    );
+    donut(
+      cx2 + halfW * 0.34,
+      inner3 + 58,
+      50,
+      segs,
+      totalItems ? `${Math.round((doneCount / totalItems) * 100)}%` : "—",
+      "complete",
+    );
+    legend(cx2 + halfW * 0.62, inner3 + 44, segs);
+
+    // Workload strip
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      `${upcomingAppts.length} upcoming appointment${upcomingAppts.length === 1 ? "" : "s"} · ${openCalls.length} call${openCalls.length === 1 ? "" : "s"} to make · ${grocery.filter((g) => !g.checked).length} grocery item${grocery.filter((g) => !g.checked).length === 1 ? "" : "s"} to buy`,
+      cx2 + 14,
+      sy + panelH2 - 18,
+      { maxWidth: halfW - 28 },
+    );
+    doc.setTextColor(...INK);
+  }
+
   // --- Priorities ---
-  {
+  if (opt.sections.priorities) {
     const open = priorities.filter((p) => !p.done);
     let sy = startSection(
       "Priorities",
