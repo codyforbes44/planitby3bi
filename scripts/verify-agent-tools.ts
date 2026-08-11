@@ -108,9 +108,14 @@ async function cyclePriority() {
   assert(list?.find((p: any) => p.id === id)?.title?.endsWith("✎"), "priority title updated");
 
   await expectOk("complete_priority", call("complete_priority", { id }));
-  await expectOk("delete_priority (hard)", call("delete_priority", { id }));
+  await expectOk("delete_priority (soft)", call("delete_priority", { id }));
   list = await expectOk("list_priorities (after delete)", call("list_priorities"));
-  assert(!list?.some((p: any) => p.id === id), "priority gone after delete");
+  assert(!list?.some((p: any) => p.id === id), "soft-deleted priority hidden from list");
+  const all = await expectOk("list_everything (after delete)", call("list_everything"));
+  assert(
+    !all?.priorities?.some((p: any) => p.id === id),
+    "soft-deleted priority hidden from list_everything",
+  );
 }
 
 async function cycleTask() {
@@ -126,7 +131,19 @@ async function cycleTask() {
   const list = await expectOk("list_tasks (open only)", call("list_tasks", { area: "todo" }));
   assert(!list?.some((t: any) => t.id === id), "completed task hidden from open list");
 
-  await expectOk("delete_task (hard)", call("delete_task", { id }));
+  await expectOk("delete_task (soft)", call("delete_task", { id }));
+  const after = await expectOk("list_tasks (after delete)", call("list_tasks", { area: "todo" }));
+  assert(!after?.some((t: any) => t.id === id), "soft-deleted task hidden from list");
+}
+
+// ---------- Create idempotency ----------
+async function idempotentCreate() {
+  console.log("\n── create idempotency ──");
+  const title = `Dupe ${tag()}`;
+  const a = await expectOk("create_priority (first)", call("create_priority", { title }));
+  const b = await expectOk("create_priority (retry)", call("create_priority", { title }));
+  assert(a?.id && b?.id === a.id, "retried create returns the same row instead of duplicating");
+  await call("delete_priority", { id: a?.id });
 }
 
 async function cycleExpense() {
