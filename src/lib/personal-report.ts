@@ -119,7 +119,17 @@ function sum(rows: Row[], key = "amount") {
 
 /* ----------------------------- builder ----------------------------- */
 
-export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: ReportBundle) {
+export function buildPersonalReport(
+  doc: jsPDF,
+  autoTable: AutoTable,
+  data: ReportBundle,
+  options?: Partial<ReportOptions>,
+) {
+  const opt: ReportOptions = {
+    ...DEFAULT_REPORT_OPTIONS,
+    ...options,
+    sections: { ...DEFAULT_REPORT_OPTIONS.sections, ...(options?.sections ?? {}) },
+  };
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const contentW = pageW - MARGIN * 2;
@@ -195,13 +205,22 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   let y = bodyTop;
   doc.setTextColor(...INK);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(24);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...BRAND);
+  doc.text(spaced("PERSONAL ORGANIZATION EXPORT"), MARGIN, y - 14);
+  doc.setTextColor(...INK);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(28);
   doc.text("Personal Report", MARGIN, y);
-  y += 18;
+  y += 20;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
+  doc.setFontSize(10);
   doc.setTextColor(...MUTED);
   doc.text(ownerContact || "—", MARGIN, y);
+  y += 12;
+  doc.setDrawColor(...BRAND);
+  doc.setLineWidth(1.6);
+  doc.line(MARGIN, y, MARGIN + 54, y);
   y += 26;
 
   // KPI cards — 4 across, 2 rows
