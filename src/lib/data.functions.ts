@@ -126,6 +126,10 @@ export const upsertExpense = createServerFn({ method: "POST" })
     is_private: z.boolean().optional(),
     payment_account_name: z.string().max(80).nullable().optional(),
     payment_account_last4: z.string().regex(/^\d{4}$/).nullable().optional(),
+    reimbursable: z.boolean().optional(),
+    reimburse_from: z.string().max(80).nullable().optional(),
+    submitted_at: z.string().nullable().optional(),
+    reimbursed_at: z.string().nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -164,6 +168,8 @@ export const togglePaid = createServerFn({ method: "POST" })
           is_private: row.is_private,
           payment_account_name: row.payment_account_name,
           payment_account_last4: row.payment_account_last4,
+          reimbursable: row.reimbursable,
+          reimburse_from: row.reimburse_from,
         });
       }
       return { ok: true };
@@ -182,6 +188,25 @@ export const deleteExpense = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("expenses").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const setReimbursementStage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    stage: z.enum(["pending", "submitted", "reimbursed"]),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const now = new Date().toISOString();
+    const patch =
+      data.stage === "reimbursed"
+        ? { reimbursable: true, reimbursed_at: now }
+        : data.stage === "submitted"
+          ? { reimbursable: true, submitted_at: now, reimbursed_at: null }
+          : { reimbursable: true, submitted_at: null, reimbursed_at: null };
+    const { error } = await context.supabase.from("expenses").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
