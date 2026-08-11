@@ -22,6 +22,55 @@ export type ReportBundle = {
 
 type AutoTable = (doc: jsPDF, opts: UserOptions) => void;
 
+/* --------------------------- options --------------------------- */
+
+export type ReportSectionKey =
+  | "priorities"
+  | "tasks"
+  | "appointments"
+  | "calls"
+  | "expenses"
+  | "pawn"
+  | "grocery"
+  | "vault";
+
+export const REPORT_SECTIONS: Array<{ key: ReportSectionKey; label: string; hint: string }> = [
+  { key: "priorities", label: "Priorities", hint: "Today's ranked focus list" },
+  { key: "tasks", label: "Tasks", hint: "Grouped by area" },
+  { key: "appointments", label: "Appointments", hint: "Schedule and Google sync state" },
+  { key: "calls", label: "Phone calls", hint: "Contacts, purpose, follow ups" },
+  { key: "expenses", label: "Expenses", hint: "Amounts, accounts, reimbursement" },
+  { key: "pawn", label: "One off's", hint: "Deadlines and amounts" },
+  { key: "grocery", label: "Grocery list", hint: "Grouped by aisle" },
+  { key: "vault", label: "Vault notes", hint: "Titles always; contents optional" },
+];
+
+export type ReportOptions = {
+  sections: Record<ReportSectionKey, boolean>;
+  /** When true, vault note bodies are printed. Off by default. */
+  includeVaultContents: boolean;
+  /** Summary charts page (pipeline, categories, completion). */
+  includeCharts: boolean;
+  /** Cover KPI cards + financial snapshot tables. */
+  includeSummary: boolean;
+};
+
+export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
+  sections: {
+    priorities: true,
+    tasks: true,
+    appointments: true,
+    calls: true,
+    expenses: true,
+    pawn: true,
+    grocery: true,
+    vault: true,
+  },
+  includeVaultContents: false,
+  includeCharts: true,
+  includeSummary: true,
+};
+
 /* ----------------------------- theme ----------------------------- */
 
 const BRAND: [number, number, number] = [180, 84, 26];
