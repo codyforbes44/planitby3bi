@@ -209,7 +209,8 @@ export function buildPersonalReport(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...BRAND);
-  doc.text(spaced("PERSONAL ORGANIZATION EXPORT"), MARGIN, y - 14);
+  doc.text(spaced("PERSONAL ORGANIZATION EXPORT"), MARGIN, y);
+  y += 30;
   doc.setTextColor(...INK);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(28);
@@ -461,7 +462,7 @@ export function buildPersonalReport(
       doc.setFillColor(...s.color);
       for (let i = 0; i < steps; i++) {
         const a0 = angle + (sweep * i) / steps;
-        const a1 = angle + (sweep * (i + 1)) / steps;
+        const a1 = angle + (sweep * (i + 1)) / steps + 0.006;
         doc.triangle(
           cx,
           cy,
