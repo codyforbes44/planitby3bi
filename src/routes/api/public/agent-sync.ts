@@ -41,7 +41,7 @@ const DISPATCHER_TOOLS = [
   // tasks
   "create_task","update_task","complete_task","delete_task",
   // expenses
-  "create_expense","update_expense","mark_expense_paid","delete_expense",
+  "create_expense","update_expense","mark_expense_paid","delete_expense","set_expense_reimbursement",
   // pawn
   "create_pawn_item","update_pawn_item","update_pawn_status","delete_pawn_item",
   // grocery
