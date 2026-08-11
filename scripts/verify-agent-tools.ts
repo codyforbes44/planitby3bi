@@ -7,7 +7,8 @@
  * /api/public/agent-tools, plus admin negative paths.
  *
  * Usage:
- *   ELEVENLABS_TOOL_SECRET=...        # required: HMAC secret (same value as server)
+ *   AGENT_SYNC_ADMIN_TOKEN=...        # required: HMAC secret for the trusted path
+ *                                     # (falls back to ELEVENLABS_TOOL_SECRET)
  *   TEST_USER_ID=<uuid>               # required: a real auth.users.id to act as
  *   TEST_ADMIN_USER_ID=<uuid>         # optional: a user with role=admin (runs admin suite)
  *   TARGET_URL=https://planit-me.lovable.app   # optional, defaults to published
@@ -19,11 +20,11 @@
 import { createHmac } from "node:crypto";
 
 const TARGET = (process.env.TARGET_URL ?? "https://planit-me.lovable.app").replace(/\/+$/, "");
-const SECRET = process.env.ELEVENLABS_TOOL_SECRET ?? "";
+const SECRET = process.env.AGENT_SYNC_ADMIN_TOKEN ?? process.env.ELEVENLABS_TOOL_SECRET ?? "";
 const USER = process.env.TEST_USER_ID ?? "";
 const ADMIN = process.env.TEST_ADMIN_USER_ID ?? "";
 
-if (!SECRET) fail("ELEVENLABS_TOOL_SECRET env var is required");
+if (!SECRET) fail("AGENT_SYNC_ADMIN_TOKEN (or ELEVENLABS_TOOL_SECRET) env var is required");
 if (!USER) fail("TEST_USER_ID env var is required");
 
 const ENDPOINT = `${TARGET}/api/public/agent-tools`;
@@ -33,10 +34,17 @@ const results: Result[] = [];
 
 async function call(tool: string, args: Record<string, unknown> = {}, user_id = USER) {
   const body = JSON.stringify({ tool, user_id, args });
-  const sig = createHmac("sha256", SECRET).update(body).digest("hex");
+  // Trusted path: HMAC over `<timestamp>.<raw body>` inside the server's
+  // 5-minute replay window.
+  const ts = Math.floor(Date.now() / 1000).toString();
+  const sig = createHmac("sha256", SECRET).update(`${ts}.${body}`).digest("hex");
   const res = await fetch(ENDPOINT, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-tool-signature": sig },
+    headers: {
+      "content-type": "application/json",
+      "x-tool-signature": sig,
+      "x-tool-timestamp": ts,
+    },
     body,
   });
   let json: any = null;
