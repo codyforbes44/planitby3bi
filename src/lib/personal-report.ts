@@ -22,6 +22,55 @@ export type ReportBundle = {
 
 type AutoTable = (doc: jsPDF, opts: UserOptions) => void;
 
+/* --------------------------- options --------------------------- */
+
+export type ReportSectionKey =
+  | "priorities"
+  | "tasks"
+  | "appointments"
+  | "calls"
+  | "expenses"
+  | "pawn"
+  | "grocery"
+  | "vault";
+
+export const REPORT_SECTIONS: Array<{ key: ReportSectionKey; label: string; hint: string }> = [
+  { key: "priorities", label: "Priorities", hint: "Today's ranked focus list" },
+  { key: "tasks", label: "Tasks", hint: "Grouped by area" },
+  { key: "appointments", label: "Appointments", hint: "Schedule and Google sync state" },
+  { key: "calls", label: "Phone calls", hint: "Contacts, purpose, follow ups" },
+  { key: "expenses", label: "Expenses", hint: "Amounts, accounts, reimbursement" },
+  { key: "pawn", label: "One off's", hint: "Deadlines and amounts" },
+  { key: "grocery", label: "Grocery list", hint: "Grouped by aisle" },
+  { key: "vault", label: "Vault notes", hint: "Titles always; contents optional" },
+];
+
+export type ReportOptions = {
+  sections: Record<ReportSectionKey, boolean>;
+  /** When true, vault note bodies are printed. Off by default. */
+  includeVaultContents: boolean;
+  /** Summary charts page (pipeline, categories, completion). */
+  includeCharts: boolean;
+  /** Cover KPI cards + financial snapshot tables. */
+  includeSummary: boolean;
+};
+
+export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
+  sections: {
+    priorities: true,
+    tasks: true,
+    appointments: true,
+    calls: true,
+    expenses: true,
+    pawn: true,
+    grocery: true,
+    vault: true,
+  },
+  includeVaultContents: false,
+  includeCharts: true,
+  includeSummary: true,
+};
+
 /* ----------------------------- theme ----------------------------- */
 
 const BRAND: [number, number, number] = [180, 84, 26];
@@ -67,10 +116,22 @@ function isOverdue(v: unknown, done: boolean) {
 function sum(rows: Row[], key = "amount") {
   return rows.reduce((a, r) => a + num(r[key]), 0);
 }
+/** Letter-spaced eyebrow text (helvetica has no tracking control). */
+const spaced = (s: string) => s.split("").join(" ");
 
 /* ----------------------------- builder ----------------------------- */
 
-export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: ReportBundle) {
+export function buildPersonalReport(
+  doc: jsPDF,
+  autoTable: AutoTable,
+  data: ReportBundle,
+  options?: Partial<ReportOptions>,
+) {
+  const opt: ReportOptions = {
+    ...DEFAULT_REPORT_OPTIONS,
+    ...options,
+    sections: { ...DEFAULT_REPORT_OPTIONS.sections, ...(options?.sections ?? {}) },
+  };
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const contentW = pageW - MARGIN * 2;
@@ -146,17 +207,28 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   let y = bodyTop;
   doc.setTextColor(...INK);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(24);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...BRAND);
+  doc.text(spaced("PERSONAL ORGANIZATION EXPORT"), MARGIN, y);
+  y += 30;
+  doc.setTextColor(...INK);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(28);
   doc.text("Personal Report", MARGIN, y);
-  y += 18;
+  y += 20;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
+  doc.setFontSize(10);
   doc.setTextColor(...MUTED);
   doc.text(ownerContact || "—", MARGIN, y);
+  y += 12;
+  doc.setDrawColor(...BRAND);
+  doc.setLineWidth(1.6);
+  doc.line(MARGIN, y, MARGIN + 54, y);
   y += 26;
 
   // KPI cards — 4 across, 2 rows
-  const kpis: Array<[string, string, string?]> = [
+  const kpis: Array<[string, string, string?]> = opt.includeSummary
+    ? [
     ["Open priorities", `${priorities.filter((p) => !p.done).length}`, `of ${priorities.length}`],
     ["Open tasks", `${tasks.filter((t) => !t.done).length}`, `of ${tasks.length}`],
     ["Expenses due", money(sum(dueExpenses)), `${dueExpenses.length} items`],
@@ -165,7 +237,8 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
     ["Active one-off's", money(sum(pawn.filter((p) => p.status === "active"))), `${pawn.filter((p) => p.status === "active").length} items`],
     ["Upcoming appointments", `${upcomingAppts.length}`, `${appointments.length} total`],
     ["Calls to make", `${openCalls.length}`, `${calls.length} total`],
-  ];
+      ]
+    : [];
   const cardGap = 12;
   const cardW = (contentW - cardGap * 3) / 4;
   const cardH = 56;
@@ -191,7 +264,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
       doc.text(sub, cx + 10, cy + 48);
     }
   });
-  y += cardH * 2 + cardGap + 24;
+  if (kpis.length) y += cardH * Math.ceil(kpis.length / 4) + cardGap * (Math.ceil(kpis.length / 4) - 1) + 24;
 
   // Financial snapshot — expenses by category
   const byCategory = new Map<string, { count: number; due: number; paid: number }>();
@@ -207,6 +280,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
     .sort((a, b) => b[1].due + b[1].paid - (a[1].due + a[1].paid))
     .map(([k, v]) => [k, String(v.count), money(v.due), money(v.paid), money(v.due + v.paid)]);
 
+  if (opt.includeSummary) {
   sectionTitle("Financial snapshot", y);
   autoTable(doc, {
     ...tableBase(),
@@ -218,9 +292,10 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
       : undefined,
     columnStyles: { 1: { halign: "right", cellWidth: 44 }, 2: { halign: "right", cellWidth: 76 }, 3: { halign: "right", cellWidth: 76 }, 4: { halign: "right", cellWidth: 82 } },
   });
+  }
 
   // Reimbursement snapshot
-  if (reimbursable.length) {
+  if (opt.includeSummary && reimbursable.length) {
     const stages = ["pending", "submitted", "reimbursed"] as const;
     const ry = lastY() + 22;
     sectionTitle("Reimbursement pipeline", ry);
@@ -238,7 +313,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // Reserve the TOC block on the cover; filled in after sections render.
-  const tocY = lastY() + 22;
+  const tocY = opt.includeSummary ? lastY() + 22 : y;
   const tocAvailable = bodyBottom - tocY > 90;
 
   /* --------------------------- sections --------------------------- */
@@ -302,8 +377,247 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
     doc.setTextColor(...INK);
   }
 
+  /* ------------------------- chart primitives ------------------------- */
+
+  function panel(px: number, py: number, pw: number, ph: number, title: string, sub?: string) {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.6);
+    doc.roundedRect(px, py, pw, ph, 6, 6, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...INK);
+    doc.text(title, px + 14, py + 20);
+    if (sub) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...MUTED);
+      doc.text(sub, px + 14, py + 32);
+    }
+    doc.setTextColor(...INK);
+    return py + (sub ? 44 : 32);
+  }
+
+  function hBars(
+    bx: number,
+    by: number,
+    bw: number,
+    items: Array<{ label: string; value: number; note?: string; color: [number, number, number] }>,
+    formatVal: (v: number) => string,
+  ) {
+    const labelW = 104;
+    const valueW = 88;
+    const trackX = bx + labelW + 8;
+    const trackW = Math.max(40, bw - labelW - valueW - 16);
+    const max = Math.max(1, ...items.map((i) => i.value));
+    let cy = by;
+    for (const it of items) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(it.label, bx, cy + 8, { maxWidth: labelW });
+      doc.setFillColor(...TINT);
+      doc.roundedRect(trackX, cy, trackW, 11, 3, 3, "F");
+      const w = Math.max(it.value > 0 ? 3 : 0, (it.value / max) * trackW);
+      if (w > 0) {
+        doc.setFillColor(...it.color);
+        doc.roundedRect(trackX, cy, w, 11, 3, 3, "F");
+      }
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(formatVal(it.value), bx + bw, cy + 8.5, { align: "right" });
+      if (it.note) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(...MUTED);
+        doc.text(it.note, trackX, cy + 21);
+        cy += 32;
+      } else {
+        cy += 22;
+      }
+      doc.setTextColor(...INK);
+    }
+    return cy;
+  }
+
+  function donut(
+    cx: number,
+    cy: number,
+    r: number,
+    segs: Array<{ label: string; value: number; color: [number, number, number] }>,
+    centerTop: string,
+    centerSub: string,
+  ) {
+    const total = segs.reduce((a, s) => a + s.value, 0);
+    let angle = -Math.PI / 2;
+    if (total <= 0) {
+      doc.setFillColor(...TINT);
+      doc.circle(cx, cy, r, "F");
+    }
+    for (const s of segs) {
+      if (s.value <= 0) continue;
+      const sweep = (s.value / total) * Math.PI * 2;
+      const steps = Math.max(2, Math.ceil(sweep / 0.08));
+      doc.setFillColor(...s.color);
+      for (let i = 0; i < steps; i++) {
+        const a0 = angle + (sweep * i) / steps;
+        const a1 = angle + (sweep * (i + 1)) / steps + 0.006;
+        doc.triangle(
+          cx,
+          cy,
+          cx + Math.cos(a0) * r,
+          cy + Math.sin(a0) * r,
+          cx + Math.cos(a1) * r,
+          cy + Math.sin(a1) * r,
+          "F",
+        );
+      }
+      angle += sweep;
+    }
+    doc.setFillColor(255, 255, 255);
+    doc.circle(cx, cy, r * 0.62, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(...INK);
+    doc.text(centerTop, cx, cy + 1, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    doc.setTextColor(...MUTED);
+    doc.text(centerSub.toUpperCase(), cx, cy + 12, { align: "center" });
+    doc.setTextColor(...INK);
+  }
+
+  function legend(lx: number, ly: number, segs: Array<{ label: string; value: number; color: [number, number, number] }>) {
+    let cy = ly;
+    for (const s of segs) {
+      doc.setFillColor(...s.color);
+      doc.roundedRect(lx, cy - 6, 8, 8, 2, 2, "F");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(`${s.label} — ${s.value}`, lx + 14, cy + 1);
+      cy += 15;
+    }
+  }
+
+  /* --------------------------- charts page --------------------------- */
+  if (opt.includeCharts) {
+    let sy = startSection("Summary charts", "Visual snapshot of money and progress");
+
+    const stages = ["pending", "submitted", "reimbursed"] as const;
+    const stageColor: Record<string, [number, number, number]> = {
+      pending: [201, 128, 44],
+      submitted: BRAND,
+      reimbursed: OK,
+    };
+    const stageItems = stages.map((s) => {
+      const rows = reimbursable.filter((e) => stageOf(e) === s);
+      return {
+        label: titleCase(s),
+        value: sum(rows),
+        note: `${rows.length} item${rows.length === 1 ? "" : "s"}`,
+        color: stageColor[s],
+      };
+    });
+    const panelH1 = 148;
+    const inner1 = panel(
+      MARGIN,
+      sy,
+      contentW,
+      panelH1,
+      "Reimbursement pipeline by stage",
+      reimbursable.length
+        ? `${reimbursable.length} reimbursable · ${money(sum(reimbursable))} total · ${money(sum(awaiting))} outstanding`
+        : "No reimbursable expenses flagged yet",
+    );
+    hBars(MARGIN + 14, inner1, contentW - 28, stageItems, money);
+    sy += panelH1 + 16;
+
+    // Expenses by category (top 6, active only)
+    const topCats = [...byCategory.entries()]
+      .map(([k, v]) => ({ label: k, value: v.due + v.paid, note: `${v.count} item${v.count === 1 ? "" : "s"} · ${money(v.due)} due`, color: BRAND }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+    const halfW = (contentW - 16) / 2;
+    const panelH2 = 210;
+    const inner2 = panel(
+      MARGIN,
+      sy,
+      halfW,
+      panelH2,
+      "Expenses by category",
+      topCats.length ? `Top ${topCats.length} of ${byCategory.size}` : "No active expenses",
+    );
+    if (topCats.length) hBars(MARGIN + 14, inner2, halfW - 28, topCats, money);
+
+    // Completion donut
+    const doneCount = [...priorities, ...tasks].filter((r) => r.done).length;
+    const openCount = [...priorities, ...tasks].filter((r) => !r.done).length;
+    const segs: Array<{ label: string; value: number; color: [number, number, number] }> = [
+      { label: "Open", value: openCount, color: BRAND },
+      { label: "Completed", value: doneCount, color: OK },
+    ];
+    const totalItems = doneCount + openCount;
+    const cx2 = MARGIN + halfW + 16;
+    const inner3 = panel(
+      cx2,
+      sy,
+      halfW,
+      panelH2,
+      "Progress across priorities & tasks",
+      `${totalItems} tracked item${totalItems === 1 ? "" : "s"}`,
+    );
+    donut(
+      cx2 + halfW * 0.34,
+      inner3 + 58,
+      50,
+      segs,
+      totalItems ? `${Math.round((doneCount / totalItems) * 100)}%` : "—",
+      "complete",
+    );
+    legend(cx2 + halfW * 0.62, inner3 + 44, segs);
+
+    // Workload strip
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      `${upcomingAppts.length} upcoming appointment${upcomingAppts.length === 1 ? "" : "s"} · ${openCalls.length} call${openCalls.length === 1 ? "" : "s"} to make · ${grocery.filter((g) => !g.checked).length} grocery item${grocery.filter((g) => !g.checked).length === 1 ? "" : "s"} to buy`,
+      cx2 + 14,
+      sy + panelH2 - 18,
+      { maxWidth: halfW - 28 },
+    );
+    doc.setTextColor(...INK);
+    // Largest outstanding items — fills the lower half of the charts page.
+    sy += panelH2 + 16;
+    const dueItems = [...dueExpenses]
+      .sort((a, b) => num(b.amount) - num(a.amount))
+      .slice(0, 6)
+      .map((e) => ({
+        label: dash(e.name),
+        value: num(e.amount),
+        note: `${e.category ? titleCase(e.category) : "Uncategorized"} · due ${fmtDate(e.due_date)}`,
+        color: (isOverdue(e.due_date, false) ? DANGER : BRAND) as [number, number, number],
+      }));
+    const panelH3 = Math.min(bodyBottom - sy, 44 + Math.max(1, dueItems.length) * 32);
+    if (panelH3 > 80) {
+      const inner4 = panel(
+        MARGIN,
+        sy,
+        contentW,
+        panelH3,
+        "Largest outstanding expenses",
+        dueItems.length
+          ? `${dueExpenses.length} unpaid · ${money(sum(dueExpenses))} outstanding · overdue shown in red`
+          : "Nothing outstanding — everything is paid",
+      );
+      if (dueItems.length) hBars(MARGIN + 14, inner4, contentW - 28, dueItems, money);
+    }
+  }
+
   // --- Priorities ---
-  {
+  if (opt.sections.priorities) {
     const open = priorities.filter((p) => !p.done);
     let sy = startSection(
       "Priorities",
@@ -340,7 +654,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Tasks grouped by area ---
-  {
+  if (opt.sections.tasks) {
     const open = tasks.filter((t) => !t.done);
     let sy = startSection("Tasks", `${open.length} open · ${tasks.length} total · grouped by area`);
     if (!tasks.length) emptyNote(sy, "No tasks recorded.");
@@ -386,7 +700,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Appointments ---
-  {
+  if (opt.sections.appointments) {
     let sy = startSection(
       "Appointments",
       `${upcomingAppts.length} upcoming · ${appointments.length} total`,
@@ -410,7 +724,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Phone calls ---
-  {
+  if (opt.sections.calls) {
     let sy = startSection("Phone calls", `${openCalls.length} to make · ${calls.length} total`);
     if (!calls.length) emptyNote(sy, "No calls logged.");
     else
@@ -431,7 +745,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Expenses ---
-  {
+  if (opt.sections.expenses) {
     let sy = startSection(
       "Expenses",
       `${dueExpenses.length} due (${money(sum(dueExpenses))}) · ${paidExpenses.length} paid (${money(sum(paidExpenses))})${archivedExpenses.length ? ` · ${archivedExpenses.length} archived` : ""}`,
@@ -476,7 +790,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- One-off's ---
-  {
+  if (opt.sections.pawn) {
     const active = pawn.filter((p) => p.status === "active");
     let sy = startSection(
       "One off's",
@@ -506,7 +820,7 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Grocery grouped by aisle/category ---
-  {
+  if (opt.sections.grocery) {
     const open = grocery.filter((g) => !g.checked);
     let sy = startSection(
       "Grocery list",
@@ -548,9 +862,27 @@ export function buildPersonalReport(doc: jsPDF, autoTable: AutoTable, data: Repo
   }
 
   // --- Vault notes (titles only) ---
-  {
-    let sy = startSection("Vault notes", `${notes.length} notes · titles only, contents never exported`);
+  if (opt.sections.vault) {
+    const withBodies = opt.includeVaultContents;
+    let sy = startSection(
+      "Vault notes",
+      withBodies
+        ? `${notes.length} notes · contents included — handle this file carefully`
+        : `${notes.length} notes · titles only, contents excluded`,
+    );
     if (!notes.length) emptyNote(sy, "No notes saved.");
+    else if (withBodies)
+      autoTable(doc, {
+        ...tableBase(),
+        startY: sy,
+        head: [["Note", "Contents", "Last updated"]],
+        body: notes.map((n) => [
+          dash(n.title || "Untitled"),
+          dash(String(n.body ?? "").trim() || "—"),
+          fmtDate(n.updated_at),
+        ]),
+        columnStyles: { 0: { cellWidth: 118, fontStyle: "bold" }, 2: { cellWidth: 84 } },
+      });
     else
       autoTable(doc, {
         ...tableBase(),
