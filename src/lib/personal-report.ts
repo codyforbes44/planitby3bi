@@ -226,7 +226,8 @@ export function buildPersonalReport(
   y += 26;
 
   // KPI cards — 4 across, 2 rows
-  const kpis: Array<[string, string, string?]> = [
+  const kpis: Array<[string, string, string?]> = opt.includeSummary
+    ? [
     ["Open priorities", `${priorities.filter((p) => !p.done).length}`, `of ${priorities.length}`],
     ["Open tasks", `${tasks.filter((t) => !t.done).length}`, `of ${tasks.length}`],
     ["Expenses due", money(sum(dueExpenses)), `${dueExpenses.length} items`],
@@ -235,7 +236,8 @@ export function buildPersonalReport(
     ["Active one-off's", money(sum(pawn.filter((p) => p.status === "active"))), `${pawn.filter((p) => p.status === "active").length} items`],
     ["Upcoming appointments", `${upcomingAppts.length}`, `${appointments.length} total`],
     ["Calls to make", `${openCalls.length}`, `${calls.length} total`],
-  ];
+      ]
+    : [];
   const cardGap = 12;
   const cardW = (contentW - cardGap * 3) / 4;
   const cardH = 56;
@@ -261,7 +263,7 @@ export function buildPersonalReport(
       doc.text(sub, cx + 10, cy + 48);
     }
   });
-  y += cardH * 2 + cardGap + 24;
+  if (kpis.length) y += cardH * Math.ceil(kpis.length / 4) + cardGap * (Math.ceil(kpis.length / 4) - 1) + 24;
 
   // Financial snapshot — expenses by category
   const byCategory = new Map<string, { count: number; due: number; paid: number }>();
@@ -277,6 +279,7 @@ export function buildPersonalReport(
     .sort((a, b) => b[1].due + b[1].paid - (a[1].due + a[1].paid))
     .map(([k, v]) => [k, String(v.count), money(v.due), money(v.paid), money(v.due + v.paid)]);
 
+  if (opt.includeSummary) {
   sectionTitle("Financial snapshot", y);
   autoTable(doc, {
     ...tableBase(),
@@ -288,9 +291,10 @@ export function buildPersonalReport(
       : undefined,
     columnStyles: { 1: { halign: "right", cellWidth: 44 }, 2: { halign: "right", cellWidth: 76 }, 3: { halign: "right", cellWidth: 76 }, 4: { halign: "right", cellWidth: 82 } },
   });
+  }
 
   // Reimbursement snapshot
-  if (reimbursable.length) {
+  if (opt.includeSummary && reimbursable.length) {
     const stages = ["pending", "submitted", "reimbursed"] as const;
     const ry = lastY() + 22;
     sectionTitle("Reimbursement pipeline", ry);
@@ -308,7 +312,7 @@ export function buildPersonalReport(
   }
 
   // Reserve the TOC block on the cover; filled in after sections render.
-  const tocY = lastY() + 22;
+  const tocY = opt.includeSummary ? lastY() + 22 : y;
   const tocAvailable = bodyBottom - tocY > 90;
 
   /* --------------------------- sections --------------------------- */
