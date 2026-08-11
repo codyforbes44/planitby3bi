@@ -267,20 +267,26 @@ async function dispatch(
   switch (tool) {
     // ----- Reads -----
     case "list_priorities": {
-      const { data, error } = await own(s.from("priorities").select("*").eq("is_private", false).order("position"));
+      const { data, error } = await own(
+        s.from("priorities").select("*").is("deleted_at", null).eq("is_private", false).order("position"),
+      );
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_tasks": {
       const area = (args.area as string | undefined) ?? null;
-      let q = own(s.from("tasks").select("*").eq("is_private", false).eq("done", false).order("created_at"));
+      let q = own(
+        s.from("tasks").select("*").is("deleted_at", null).eq("is_private", false).eq("done", false).order("created_at"),
+      );
       if (area) q = q.eq("area", area);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_expenses": {
-      let q = own(s.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }));
+      let q = own(
+        s.from("expenses").select("*").is("archived_at", null).eq("is_private", false).order("due_date", { nullsFirst: false }),
+      );
       const stage = args.reimbursement_status as string | undefined;
       if (args.reimbursable_only === true || stage) q = q.eq("reimbursable", true);
       if (stage === "pending") q = q.is("submitted_at", null).is("reimbursed_at", null);
@@ -299,7 +305,9 @@ async function dispatch(
       return data;
     }
     case "list_grocery": {
-      const { data, error } = await own(s.from("grocery_items").select("*").eq("is_private", false).eq("checked", false).order("position"));
+      const { data, error } = await own(
+        s.from("grocery_items").select("*").eq("is_private", false).eq("checked", false).order("position"),
+      );
       if (error) throw new Error(error.message);
       return data;
     }
@@ -307,8 +315,8 @@ async function dispatch(
       const from = (args.from as string) ?? new Date().toISOString().slice(0, 10);
       const to = (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
       const [t, e, p, a] = await Promise.all([
-        own(s.from("tasks").select("id,title,area,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("expenses").select("id,name,amount,due_date").eq("is_private", false).gte("due_date", from).lte("due_date", to)),
+        own(s.from("tasks").select("id,title,area,due_date").is("deleted_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
+        own(s.from("expenses").select("id,name,amount,due_date").is("archived_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
         own(s.from("pawn_items").select("id,item,amount,deadline").is("deleted_at", null).eq("is_private", false).gte("deadline", from).lte("deadline", to)),
         own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
       ]);
