@@ -3,6 +3,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Download, FileText, FileArchive } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { exportBundle } from "@/lib/data.functions";
+import { buildPersonalReport, type ReportBundle } from "@/lib/personal-report";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
