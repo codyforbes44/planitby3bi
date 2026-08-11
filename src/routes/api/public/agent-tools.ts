@@ -5,31 +5,46 @@ import { z } from "zod";
 /**
  * ElevenLabs agent tool webhook.
  *
- * The agent (configured in the ElevenLabs dashboard) calls this endpoint
- * for every tool invocation. The request is HMAC-signed with
- * ELEVENLABS_TOOL_SECRET; the body carries:
+ * Two authentication paths, both required to identify the acting user:
  *
- *   {
- *     "tool": "create_task",
- *     "user_id": "<acting user's auth.users.id>",
- *     "args": { ... }
- *   }
+ * 1. Agent path — header `x-tool-bearer: <ELEVENLABS_TOOL_SECRET>` plus a
+ *    `session_token` in the body. The token is minted server-side for the
+ *    signed-in user when the voice bubble starts a call, so the shared bearer
+ *    alone can never act on someone's data. `user_id` in the body is ignored.
  *
- * The dispatcher uses the service-role client to enforce ownership / role,
- * runs the operation, and returns a compact JSON result the agent can read
- * back to the user.
+ * 2. Trusted path — `x-tool-signature` = HMAC-SHA256 over
+ *    `<x-tool-timestamp>.<raw body>` keyed with AGENT_SYNC_ADMIN_TOKEN, with a
+ *    timestamp inside a 5-minute window (replay protection). Only this path,
+ *    used by our own test harness, may name an explicit `user_id`.
+ *
+ * The dispatcher then uses the service-role client scoped to that user id,
+ * and returns a compact JSON result the agent can read back.
  */
 
 const ENVELOPE = z.object({
   tool: z.string().min(1),
-  user_id: z.string().uuid(),
+  user_id: z.string().uuid().optional().nullable(),
+  session_token: z.string().min(16).optional().nullable(),
   args: z.record(z.string(), z.any()).optional().default({}),
   conversation_id: z.string().optional().nullable(),
 });
 
-function verifySignature(body: string, header: string | null, secret: string): boolean {
-  if (!header) return false;
-  const expected = createHmac("sha256", secret).update(body).digest("hex");
+type Envelope = z.infer<typeof ENVELOPE> & { user_id: string };
+
+const SKEW_SECONDS = 300;
+
+function verifySignature(
+  body: string,
+  header: string | null,
+  timestamp: string | null,
+  secret: string,
+): boolean {
+  if (!header || !timestamp) return false;
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts)) return false;
+  const skew = Math.abs(Date.now() / 1000 - ts);
+  if (skew > SKEW_SECONDS) return false;
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
   const a = Buffer.from(header.trim());
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
@@ -47,42 +62,79 @@ function verifyBearer(header: string | null, secret: string): boolean {
 export const Route = createFileRoute("/api/public/agent-tools")({
   server: {
     handlers: {
-      OPTIONS: async () =>
-        new Response(null, {
-          status: 204,
-          headers: {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Headers": "content-type, x-tool-signature",
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
-          },
-        }),
       POST: async ({ request }) => {
-        const secret = process.env.ELEVENLABS_TOOL_SECRET;
-        if (!secret) return json({ error: "tool secret missing" }, 500);
+        const bearerSecret = process.env.ELEVENLABS_TOOL_SECRET;
+        const trustedSecret = process.env.AGENT_SYNC_ADMIN_TOKEN ?? bearerSecret;
+        if (!bearerSecret) return json({ error: "tool secret missing" }, 500);
 
         const raw = await request.text();
         const sig = request.headers.get("x-tool-signature");
+        const ts = request.headers.get("x-tool-timestamp");
         const bearer = request.headers.get("x-tool-bearer");
-        const okSig = verifySignature(raw, sig, secret);
-        const okBearer = verifyBearer(bearer, secret);
-        if (!okSig && !okBearer) {
+        const trusted = !!trustedSecret && verifySignature(raw, sig, ts, trustedSecret);
+        const viaAgent = verifyBearer(bearer, bearerSecret);
+        if (!trusted && !viaAgent) {
           return json({ error: "invalid signature" }, 401);
         }
 
-        let payload: z.infer<typeof ENVELOPE>;
+        let parsed: z.infer<typeof ENVELOPE>;
         try {
-          payload = ENVELOPE.parse(JSON.parse(raw));
+          parsed = ENVELOPE.parse(JSON.parse(raw));
         } catch (e) {
           return json({ error: "invalid body", detail: String(e) }, 400);
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const conversation_id =
-          payload.conversation_id ??
+          parsed.conversation_id ??
           request.headers.get("x-conversation-id") ??
           null;
+
+        // ---- Resolve the acting user ----
+        let userId: string | null = null;
+        let vaultUnlocked = false;
+        if (parsed.session_token) {
+          const resolved = await resolveSession(supabaseAdmin, parsed.session_token);
+          if (!resolved) {
+            return json({
+              ok: false,
+              code: "session_expired",
+              error: "Voice session expired or not found",
+              hint: "Ask the user to start a new voice session from the app.",
+            });
+          }
+          userId = resolved.user_id;
+          vaultUnlocked = resolved.vault_unlocked;
+        } else if (trusted && parsed.user_id) {
+          userId = parsed.user_id;
+          vaultUnlocked = true; // trusted harness path
+        }
+        if (!userId) {
+          return json({
+            ok: false,
+            code: "missing_session",
+            error: "session_token is required",
+            hint: "Pass the session_token dynamic variable on every tool call.",
+          });
+        }
+
+        const payload: Envelope = { ...parsed, user_id: userId };
+
+        // ---- Per-user rate limit ----
+        if (await rateLimited(supabaseAdmin, userId)) {
+          return json({
+            ok: false,
+            code: "rate_limited",
+            error: "Too many tool calls in the last minute",
+            hint: "Wait a few seconds, then retry the single most important action.",
+          });
+        }
+
         const started = Date.now();
         try {
+          if (PRIVATE_TOOLS.has(payload.tool) || payload.args?.include_private === true) {
+            if (!vaultUnlocked) throw new Error("Vault locked — private access is not unlocked");
+          }
           const result = await dispatch(supabaseAdmin, payload);
           void logCall(supabaseAdmin, payload, conversation_id, Date.now() - started, true);
           return json({ ok: true, result });
@@ -98,9 +150,40 @@ export const Route = createFileRoute("/api/public/agent-tools")({
   },
 });
 
+/** Tools that read or write private/vault content. */
+const PRIVATE_TOOLS = new Set<string>([
+  "list_vault_notes", "list_vault_items", "read_vault_note",
+  "add_vault_note", "update_vault_note", "delete_vault_note",
+]);
+
+async function resolveSession(
+  s: any,
+  token: string,
+): Promise<{ user_id: string; vault_unlocked: boolean } | null> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await s.rpc("resolve_voice_session", { _token_hash: hash });
+  if (error) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.user_id) return null;
+  return { user_id: row.user_id, vault_unlocked: !!row.vault_unlocked };
+}
+
+const RATE_LIMIT_PER_MIN = 60;
+async function rateLimited(s: any, userId: string): Promise<boolean> {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count } = await s
+    .from("voice_tool_calls")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", since);
+  return (count ?? 0) >= RATE_LIMIT_PER_MIN;
+}
+
 function classifyError(msg: string): string {
   const m = msg.toLowerCase();
   if (m.includes("forbidden") || m.includes("admin only")) return "forbidden";
+  if (m.includes("vault locked")) return "vault_locked";
   if (m.includes("missing required")) return "missing_argument";
   if (m.includes("unknown tool")) return "unknown_tool";
   if (m.includes("unknown admin")) return "unknown_tool";
@@ -115,6 +198,7 @@ function classifyError(msg: string): string {
 function hintFor(code: string, _msg: string): string | undefined {
   switch (code) {
     case "forbidden": return "This tool requires admin access.";
+    case "vault_locked": return "Ask the user to unlock the vault on screen, then call unlock_private_access before retrying.";
     case "missing_argument": return "Re-check the tool's required arguments and call again with the missing field.";
     case "unknown_tool": return "Pick a tool from the registered list — names are case-sensitive.";
     case "invalid_uuid": return "Pass the id returned from a previous list_* call — do not invent ids.";
@@ -126,7 +210,7 @@ function hintFor(code: string, _msg: string): string | undefined {
 
 async function logCall(
   s: any,
-  payload: z.infer<typeof ENVELOPE>,
+  payload: Envelope,
   conversation_id: string | null,
   latency_ms: number,
   ok: boolean,
@@ -163,10 +247,7 @@ function sanitizeArgs(tool: string, args: Record<string, any>): Record<string, a
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-    },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -179,7 +260,7 @@ async function loadAdmin() {
 
 async function dispatch(
   s: Admin,
-  { tool, user_id, args }: z.infer<typeof ENVELOPE>,
+  { tool, user_id, args }: Envelope,
 ) {
   const own = (q: any) => q.eq("user_id", user_id);
 
