@@ -1,0 +1,251 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  DOC_BUCKET, DOC_CATEGORIES, createDocument, deleteDocument,
+  getDocumentLink, listDocuments, updateDocument,
+} from "@/lib/documents.functions";
+import { appMeta } from "@/lib/seo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/documents")({
+  head: () => appMeta("Documents"),
+  component: DocumentsPage,
+});
+
+const CATEGORY_LABELS: Record<string, string> = {
+  bill: "Bill", receipt: "Receipt", statement: "Statement", insurance: "Insurance",
+  tax: "Tax", contract: "Contract", id: "ID", medical: "Medical",
+  vehicle: "Vehicle", other: "Other",
+};
+
+function formatSize(bytes: number) {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function DocumentsPage() {
+  const qc = useQueryClient();
+  const list = useServerFn(listDocuments);
+  const create = useServerFn(createDocument);
+  const update = useServerFn(updateDocument);
+  const del = useServerFn(deleteDocument);
+  const link = useServerFn(getDocumentLink);
+
+  const docsQ = useQuery({ queryKey: ["documents"], queryFn: () => list({}) });
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<string>("bill");
+  const [docDate, setDocDate] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [filter, setFilter] = useState<string>("all");
+
+  const reset = () => {
+    setFile(null); setTitle(""); setDescription(""); setDocDate(""); setIsPrivate(false);
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const upload = async () => {
+    if (!file) return toast.error("Choose a file first");
+    if (file.size > 25 * 1024 * 1024) return toast.error("Files must be under 25 MB");
+    setUploading(true);
+    try {
+      const { data: session } = await supabase.auth.getUser();
+      const uid = session.user?.id;
+      if (!uid) throw new Error("Not signed in");
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${uid}/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from(DOC_BUCKET).upload(path, file, {
+        cacheControl: "3600", upsert: false, contentType: file.type || undefined,
+      });
+      if (error) throw new Error(error.message);
+      await create({
+        data: {
+          title: (title.trim() || file.name).slice(0, 200),
+          description: description.trim() || undefined,
+          category: category as (typeof DOC_CATEGORIES)[number],
+          storage_path: path,
+          file_name: file.name,
+          file_size: file.size,
+          mime_type: file.type || undefined,
+          doc_date: docDate || undefined,
+          is_private: isPrivate,
+        },
+      });
+      toast.success("Document uploaded");
+      reset();
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const open = useMutation({
+    mutationFn: (id: string) => link({ data: { id } }),
+    onSuccess: (r) => window.open(r.url, "_blank", "noopener,noreferrer"),
+    onError: () => toast.error("Could not open document"),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { id, purge: true } }),
+    onSuccess: () => {
+      toast.success("Document deleted");
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    },
+  });
+
+  const togglePrivate = useMutation({
+    mutationFn: (v: { id: string; is_private: boolean }) => update({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
+  });
+
+  const docs = (docsQ.data ?? []).filter((d) => filter === "all" || d.category === filter);
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 md:pb-10">
+      <header className="mb-5">
+        <div className="text-[10px] uppercase tracking-[0.25em] text-primary">Files</div>
+        <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Documents</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Upload bills, receipts, and statements. Files are private to your account and referenced across the app.
+        </p>
+      </header>
+
+      <Card className="mb-6 space-y-3 p-4 paper">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="doc-file">File</Label>
+            <Input
+              id="doc-file" ref={fileRef} type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.heic,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFile(f);
+                if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, ""));
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-title">Title</Label>
+            <Input id="doc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Electric bill – August" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DOC_CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-date">Document date</Label>
+            <Input id="doc-date" type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          </div>
+          <div className="flex items-end gap-2 pb-1">
+            <Switch id="doc-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
+            <Label htmlFor="doc-private" className="text-sm text-muted-foreground">Mark private</Label>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="doc-desc">Notes</Label>
+            <Textarea id="doc-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional details, amount due, account…" />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={upload} disabled={uploading || !file}>
+            {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+            Upload document
+          </Button>
+        </div>
+      </Card>
+
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="font-serif text-lg">Library</h2>
+        <Select value={filter} onValueChange={setFilter}>
+          <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {DOC_CATEGORIES.map((c) => (
+              <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {docsQ.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : docs.length === 0 ? (
+        <p className="text-sm italic text-muted-foreground">No documents yet.</p>
+      ) : (
+        <ul className="space-y-2">
+          {docs.map((d) => (
+            <li key={d.id}>
+              <Card className="flex items-start gap-3 p-4 paper">
+                <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border/60 bg-muted/40">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-medium">{d.title}</span>
+                    <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {CATEGORY_LABELS[d.category] ?? d.category}
+                    </span>
+                    {d.is_private && <Lock className="h-3.5 w-3.5 text-primary" aria-label="Private" />}
+                  </div>
+                  {d.description && (
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.description}</p>
+                  )}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {d.file_name}
+                    {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
+                    {d.doc_date ? ` · dated ${d.doc_date}` : ""}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => open.mutate(d.id)} aria-label="Open document">
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost" size="sm" aria-label="Toggle private"
+                    onClick={() => togglePrivate.mutate({ id: d.id, is_private: !d.is_private })}
+                  >
+                    <Lock className={d.is_private ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"} />
+                  </Button>
+                  <Button
+                    variant="ghost" size="sm" aria-label="Delete document"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => remove.mutate(d.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

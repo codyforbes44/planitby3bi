@@ -400,12 +400,38 @@ async function dispatch(
       };
     }
     case "list_vault_notes": {
+      // (documents tools live just below)
       // Titles only — bodies require read_vault_note, which is gated too.
       const { data, error } = await own(
         s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).order("updated_at", { ascending: false }),
       );
       if (error) throw new Error(error.message);
       return data;
+    }
+    case "list_documents": {
+      let q = s
+        .from("documents")
+        .select("id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at")
+        .is("deleted_at", null)
+        .eq("is_private", false)
+        .order("created_at", { ascending: false });
+      if (args.category) q = q.eq("category", String(args.category));
+      if (args.search) q = q.ilike("title", `%${String(args.search)}%`);
+      const { data, error } = await own(q);
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "get_document_link": {
+      const { data: row, error } = await own(
+        s.from("documents").select("id,title,file_name,storage_path").eq("is_private", false).eq("id", required(args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("document not found");
+      const { data: signed, error: sErr } = await s.storage
+        .from("documents")
+        .createSignedUrl(row.storage_path, 600);
+      if (sErr) throw new Error(sErr.message);
+      return { id: row.id, title: row.title, file_name: row.file_name, url: signed.signedUrl, expires_in_seconds: 600 };
     }
     case "read_vault_note": {
       const { data, error } = await own(
