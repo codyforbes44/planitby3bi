@@ -12,6 +12,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import { appMeta } from "@/lib/seo";
+import { AGENT_ID, AGENT_PHONE_NUMBER, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
 
 export const Route = createFileRoute("/_authenticated/admin/voice")({
   head: () => appMeta("Voice usage"),
@@ -52,6 +53,28 @@ function VoicePage() {
 
   return (
     <div className="space-y-4">
+      <div className="rounded-lg border bg-card p-3 text-sm">
+        <div className="font-medium">plan.It voice agent</div>
+        <dl className="mt-2 grid gap-1 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Phone</dt>
+            <dd>
+              <a className="underline" href={`tel:${AGENT_PHONE_NUMBER}`}>
+                (817) 533-8844
+              </a>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Agent ID</dt>
+            <dd className="truncate font-mono text-xs">{AGENT_ID}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Phone number ID</dt>
+            <dd className="truncate font-mono text-xs">{AGENT_PHONE_NUMBER_ID}</dd>
+          </div>
+        </dl>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Calls" value={stats.total} />
         <Stat label="Errors" value={`${stats.errors} (${stats.errorRate}%)`} tone={stats.errors ? "warn" : "ok"} />

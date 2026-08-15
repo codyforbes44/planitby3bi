@@ -1,6 +1,8 @@
 # ElevenLabs Agent Setup — plan.It
 
-The voice agent (ID `agent_8301kvp6xaayemebqz9bnwevrq56`) is wired to the floating bubble in the app. The bubble mints a short-lived WebRTC conversation token server-side; the API key never reaches the browser.
+Telephony: `+1 (817) 533-8844` — phone number ID `phnum_8501kzwjrce8fs8rmz2em867qen2`, assigned to the plan.It agent (inbound + outbound, Twilio). Override with `ELEVENLABS_PHONE_NUMBER_ID` / `ELEVENLABS_AGENT_ID` env vars.
+
+The voice agent (ID `agent_9601kvxr28rrezbsa0d9wxtgbd3v`) is wired to the floating bubble in the app. The bubble mints a short-lived WebRTC conversation token server-side; the API key never reaches the browser.
 
 For the agent to actually administer the platform — read/write tasks, schedule, manage admin — configure the following **webhook tools** in the ElevenLabs dashboard. All tools point at the **same endpoint**:
 
