@@ -277,6 +277,8 @@ function describeTool(name: string): string {
     list_grocery: "List unchecked grocery items.",
     list_appointments: "List appointments. Includes recurrence info.",
     list_vault_notes: "List private vault notes (titles only).",
+    list_documents: "List uploaded documents (bills, receipts, statements). Optional args: category (bill|receipt|statement|insurance|tax|contract|id|medical|vehicle|other), search (title contains).",
+    get_document_link: "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     list_vault_items: "List all items flagged private across every list.",
     get_profile: "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
     update_profile: "Update one or more profile fields. Args may include any of: full_name, preferred_name, email, phone, address, birthday (YYYY-MM-DD), timezone, pronouns, notes. Only send keys that change.",
