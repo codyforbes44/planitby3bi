@@ -32,6 +32,8 @@ const DISPATCHER_TOOLS = [
   "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
   "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
   "read_vault_note",
+  // documents
+  "list_documents","get_document_link",
   // profile
   "get_profile","update_profile",
   // appointments
