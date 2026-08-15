@@ -479,7 +479,7 @@ async function dispatch(
       for (const k of ["contact_name","phone","purpose","scheduled_at","status","disposition","follow_up_at","is_private"] as const) {
         if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
       }
-      const { data, error } = await own(s.from("calls").update(patch).eq("id", id)).select().single();
+      const { data, error } = await own(s.from("calls").update(patch as any).eq("id", id)).select().single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -555,11 +555,6 @@ async function dispatch(
       return await cancelOutboundCall(String(required(args.batch_id)));
     }
 
-    case "__unused_get_profile": {
-      const { data, error } = await s.from("profiles").select("*").eq("user_id", user_id).maybeSingle();
-      if (error) throw new Error(error.message);
-      return data;
-    }
     case "update_profile": {
       const patch: Record<string, unknown> = {};
       for (const k of ["full_name","preferred_name","email","phone","address","birthday","timezone","pronouns","notes"] as const) {
