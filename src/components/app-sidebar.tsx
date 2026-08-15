@@ -5,6 +5,7 @@ import {
   Home, Star, Receipt, Coins, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, CalendarClock, Archive, ShoppingBasket, FolderCog, CreditCard,
   Shield, Lock, Phone, Trash2, Pin, PinOff, ChevronUp, ChevronDown, Check, SlidersHorizontal, RotateCcw,
+  FileText,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,6 +41,7 @@ const sections: NavItem[] = [
   { key: "/pawn", title: "One Off's", icon: Coins, to: "/pawn" },
   { key: "/calls", title: "Calls", icon: Phone, to: "/calls" },
   { key: "/grocery", title: "Grocery", icon: ShoppingBasket, to: "/grocery" },
+  { key: "/documents", title: "Documents", icon: FileText, to: "/documents" },
   { key: "/history", title: "History", icon: Archive, to: "/history" },
   { key: "/vault", title: "Vault", icon: Lock, to: "/vault" },
   { key: "/trash", title: "Trash", icon: Trash2, to: "/trash" },
