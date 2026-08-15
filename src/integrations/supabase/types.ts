@@ -203,6 +203,68 @@ export type Database = {
         }
         Relationships: []
       }
+      documents: {
+        Row: {
+          category: string
+          created_at: string
+          deleted_at: string | null
+          description: string | null
+          doc_date: string | null
+          expense_id: string | null
+          file_name: string
+          file_size: number
+          id: string
+          is_private: boolean
+          mime_type: string | null
+          storage_path: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          description?: string | null
+          doc_date?: string | null
+          expense_id?: string | null
+          file_name: string
+          file_size?: number
+          id?: string
+          is_private?: boolean
+          mime_type?: string | null
+          storage_path: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          description?: string | null
+          doc_date?: string | null
+          expense_id?: string | null
+          file_name?: string
+          file_size?: number
+          id?: string
+          is_private?: boolean
+          mime_type?: string | null
+          storage_path?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
