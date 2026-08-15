@@ -413,6 +413,7 @@ async function dispatch(
         .from("documents")
         .select("id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at")
         .is("deleted_at", null)
+        .eq("is_private", false)
         .order("created_at", { ascending: false });
       if (args.category) q = q.eq("category", String(args.category));
       if (args.search) q = q.ilike("title", `%${String(args.search)}%`);
@@ -422,7 +423,7 @@ async function dispatch(
     }
     case "get_document_link": {
       const { data: row, error } = await own(
-        s.from("documents").select("id,title,file_name,storage_path").eq("id", required(args.id)),
+        s.from("documents").select("id,title,file_name,storage_path").eq("is_private", false).eq("id", required(args.id)),
       ).maybeSingle();
       if (error) throw new Error(error.message);
       if (!row) throw new Error("document not found");
