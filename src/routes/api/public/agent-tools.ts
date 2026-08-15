@@ -445,6 +445,121 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return data;
     }
+
+    // ----- Phone calls (call list + real outbound telephony) -----
+    case "list_calls": {
+      let q = own(
+        s.from("calls").select("*").eq("is_private", false).order("scheduled_at", { nullsFirst: false }),
+      );
+      if (args.status) q = q.eq("status", String(args.status));
+      else if (args.open_only !== false) q = q.in("status", ["pending", "follow_up", "scheduled"]);
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "create_call": {
+      const contact_name = String(required(args.contact_name));
+      const dupe = await recentDuplicate(s, user_id, "calls", "contact_name", contact_name);
+      if (dupe) return dupe;
+      const { data, error } = await s.from("calls").insert({
+        user_id,
+        contact_name,
+        phone: args.phone ?? null,
+        purpose: args.purpose ?? null,
+        scheduled_at: args.scheduled_at ?? null,
+        status: (args.status as string) ?? "pending",
+        is_private: args.is_private === true,
+      }).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "update_call": {
+      const id = required(args.id);
+      const patch: Record<string, unknown> = {};
+      for (const k of ["contact_name","phone","purpose","scheduled_at","status","disposition","follow_up_at","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
+      }
+      const { data, error } = await own(s.from("calls").update(patch).eq("id", id)).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "complete_call": {
+      const id = required(args.id);
+      const { data, error } = await own(
+        s.from("calls").update({
+          status: "completed",
+          disposition: args.disposition ?? null,
+        }).eq("id", id),
+      ).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "delete_call": {
+      const id = required(args.id);
+      const { error } = await own(s.from("calls").delete().eq("id", id));
+      if (error) throw new Error(error.message);
+      return { ok: true, id };
+    }
+    case "schedule_outbound_call": {
+      const { placeOutboundCall } = await import("@/lib/outbound-calls.server");
+      // Resolve the number: explicit arg, an existing call-list row, or profile.
+      let phone = args.phone ? String(args.phone) : null;
+      let contact = args.contact_name ? String(args.contact_name) : null;
+      if (!phone && args.call_id) {
+        const { data: row } = await own(s.from("calls").select("contact_name,phone,purpose").eq("id", args.call_id)).maybeSingle();
+        if (!row) throw new Error("call not found");
+        phone = row.phone;
+        contact = contact ?? row.contact_name;
+        if (!args.purpose) args.purpose = row.purpose;
+      }
+      if (!phone && contact) {
+        const { data: match } = await own(
+          s.from("calls").select("contact_name,phone,purpose").ilike("contact_name", `%${contact}%`).not("phone", "is", null).limit(1),
+        );
+        const row = (match ?? [])[0];
+        if (row) { phone = row.phone; if (!args.purpose) args.purpose = row.purpose; }
+      }
+      if (!phone && args.call_me === true) {
+        const { data: prof } = await s.from("profiles").select("phone,preferred_name,full_name").eq("user_id", user_id).maybeSingle();
+        phone = prof?.phone ?? null;
+        contact = contact ?? prof?.preferred_name ?? prof?.full_name ?? null;
+      }
+      if (!phone) throw new Error("Missing required argument: phone (or a contact/call_id with a saved number)");
+
+      const result = await placeOutboundCall({
+        toNumber: phone,
+        whenIso: (args.scheduled_at as string | undefined) ?? null,
+        purpose: (args.purpose as string | undefined) ?? null,
+        contactName: contact,
+        userId: user_id,
+        firstMessage: (args.first_message as string | undefined) ?? null,
+      });
+
+      // Track it on the call list so it shows up in the UI and future reads.
+      const { data: logged } = await s.from("calls").insert({
+        user_id,
+        contact_name: contact ?? result.to_number,
+        phone: result.to_number,
+        purpose: (args.purpose as string | undefined) ?? "Automated outbound agent call",
+        scheduled_at: result.scheduled_at,
+        status: result.mode === "scheduled" ? "pending" : "completed",
+        disposition: result.mode === "scheduled"
+          ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
+          : "Outbound agent call placed",
+      }).select().single();
+
+      return { ...result, call: logged };
+    }
+    case "cancel_outbound_call": {
+      const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
+      return await cancelOutboundCall(String(required(args.batch_id)));
+    }
+
+    case "__unused_get_profile": {
+      const { data, error } = await s.from("profiles").select("*").eq("user_id", user_id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
     case "update_profile": {
       const patch: Record<string, unknown> = {};
       for (const k of ["full_name","preferred_name","email","phone","address","birthday","timezone","pronouns","notes"] as const) {
