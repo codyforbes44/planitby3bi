@@ -91,6 +91,7 @@ const SECTION_TITLES: Record<string, string> = {
   "/expenses": "Expenses",
   "/pawn": "One Off's",
   "/grocery": "Grocery",
+  "/documents": "Documents",
   "/history": "History",
   "/areas": "Categories",
   "/billing": "Billing",
