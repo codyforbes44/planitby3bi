@@ -118,3 +118,21 @@ After registering the tools:
 3. Say: "add 'pick up dry cleaning' to my todo list" — new task appears.
 4. Say: "open the vault" — navigates to `/vault` and unlocks.
 5. Sign in as `codyforbes@gmail.com` and ask "list all admin users" — should succeed; any other user is denied.
+## Document reference disambiguation
+
+`list_documents` searches title, file name, notes and the cached summary, and
+returns rows ranked best-match-first with `date` and `short_summary`.
+
+When a spoken reference ("the water bill") matches several files and no single
+one is clearly ahead, document tools (`attach_document`, `detach_document`,
+`confirm_outbound_call`, `schedule_outbound_call`, …) return:
+
+```json
+{ "ok": false, "code": "needs_choice", "search": "water bill",
+  "message": "1) Water bill August — dated Aug 1, 2026 — bill — Amount due $84.20\n2) …",
+  "candidates": [{ "id": "…", "title": "…", "date": "…", "summary": "…" }] }
+```
+
+The agent reads the numbered options back, asks which file(s), then retries with
+explicit `document_ids`. Ranking lives in `src/lib/document-match.ts` and is
+shared with the Documents page search so voice and UI agree on the best match.
