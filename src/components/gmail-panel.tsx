@@ -437,3 +437,101 @@ function IconAction({
     </Button>
   );
 }
+/**
+ * Slack tab: wiring status for Jessica's Slack app, a test post into #plan-it
+ * and the most recent commands she handled from Slack.
+ */
+function SlackPanel() {
+  const status = useServerFn(getSlackStatus);
+  const fetchLog = useServerFn(listSlackIntakeLog);
+  const test = useServerFn(sendSlackTest);
+  const queryClient = useQueryClient();
+
+  const info = useQuery({ queryKey: ["slack", "status"], queryFn: () => status({}), staleTime: 60_000 });
+  const log = useQuery({
+    queryKey: ["slack", "log"],
+    queryFn: () => fetchLog({ data: { limit: 15 } }),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
+  const ping = useMutation({
+    mutationFn: () => test({ data: { text: "plan.It is connected. Send me a command like “add todo: call the bank”." } }),
+    onSuccess: () => {
+      toast.success("Posted to #plan-it");
+      queryClient.invalidateQueries({ queryKey: ["slack"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const s = info.data as
+    | { configured: boolean; bot?: string | null; channel?: string | null; error?: string }
+    | undefined;
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
+        {info.isLoading ? (
+          <Skeleton className="h-10 w-full" />
+        ) : !s?.configured ? (
+          <p className="text-xs leading-snug text-muted-foreground">
+            Slack isn’t connected yet. Create Jessica’s Slack app from the manifest in{" "}
+            <span className="font-medium">docs/slack-setup.md</span>, then add her bot token and
+            signing secret.
+          </p>
+        ) : s.error ? (
+          <p className="text-xs leading-snug text-destructive">{s.error}</p>
+        ) : (
+          <>
+            <p className="text-xs">
+              Connected as <span className="font-medium">{s.bot}</span>
+              {s.channel ? " · #plan-it linked" : " · #plan-it not found (invite her to the channel)"}
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-2 h-9 w-full text-xs"
+              disabled={ping.isPending || !s.channel}
+              onClick={() => ping.mutate()}
+            >
+              {ping.isPending ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Post test message
+            </Button>
+          </>
+        )}
+        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+          In #plan-it or a DM, messages like “add todo: call the bank”, “add expense-re”, “add
+          document-bill” (with a file) or “upd wf-task” run instantly and Jessica replies in thread.
+        </p>
+      </div>
+
+      <div className="space-y-1.5 p-3">
+        {log.isLoading ? (
+          <Skeleton className="h-10 w-full" />
+        ) : log.data?.length ? (
+          log.data.map((row) => (
+            <div key={row.id} className="flex items-start gap-2 rounded-md bg-muted/40 px-2 py-1.5">
+              {row.status === "done" ? (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium">{row.text || row.command || "(no text)"}</p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {row.detail || row.status} · {when(row.created_at)}
+                </p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-[11px] text-muted-foreground">No Slack activity yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
