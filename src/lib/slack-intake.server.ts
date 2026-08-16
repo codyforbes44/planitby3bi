@@ -182,12 +182,17 @@ async function say(channel: string, thread: string | undefined, text: string): P
   }
 }
 
-/** True when this event should be treated as a command source. */
+/**
+ * True when this event should be treated as a command source: any DM, any
+ * mention, #plan-it, or any channel Jessica has been invited to.
+ */
 export async function inScope(event: SlackEvent): Promise<boolean> {
   if (event.channel_type === "im") return true;
   if (event.type === "app_mention") return true;
   const planit = await planitChannelId().catch(() => null);
-  return !!planit && event.channel === planit;
+  if (planit && event.channel === planit) return true;
+  const members = await memberChannelIds().catch(() => [] as string[]);
+  return !!event.channel && members.includes(event.channel);
 }
 
 /**
@@ -199,18 +204,41 @@ export async function handleSlackEvent(
   event: SlackEvent,
   eventId: string,
 ): Promise<SlackOutcome | null> {
+  const ignore = async (reason: string): Promise<null> => {
+    await s
+      .from("slack_intake_log")
+      .insert({
+        event_id: eventId,
+        channel: String(event.channel ?? ""),
+        channel_type: String(event.channel_type ?? ""),
+        message_ts: event.ts ?? "",
+        slack_user: String(event.user ?? ""),
+        sender: "",
+        user_id: null,
+        text: String(event.text ?? "").slice(0, 2000),
+        command: null,
+        status: "ignored",
+        detail: reason,
+      })
+      .then(() => undefined, () => undefined);
+    return null;
+  };
+
   // Ignore bots, edits, joins and our own messages so Jessica never loops.
-  if (event.bot_id || (event.subtype && event.subtype !== "file_share")) return null;
-  if (!event.user) return null;
-  if (event.type !== "message" && event.type !== "app_mention") return null;
-  if (!(await inScope(event))) return null;
+  if (event.bot_id || (event.subtype && event.subtype !== "file_share"))
+    return ignore(`Ignored ${event.bot_id ? "bot message" : `subtype ${event.subtype}`}.`);
+  if (!event.user) return ignore("Event had no sender.");
+  if (event.type !== "message" && event.type !== "app_mention")
+    return ignore(`Ignored event type ${event.type ?? "unknown"}.`);
+  if (!(await inScope(event)))
+    return ignore(`Channel ${event.channel ?? "?"} is not in scope — invite Jessica to it.`);
 
   const { data: seen } = await s
     .from("slack_intake_log")
     .select("id")
     .eq("event_id", eventId)
     .maybeSingle();
-  if (seen) return null;
+  if (seen) return null; // Slack retry of an event already handled
 
   const channel = String(event.channel ?? "");
   const thread = event.thread_ts ?? event.ts;
@@ -234,14 +262,14 @@ export async function handleSlackEvent(
   try {
     const email = await userEmail(String(event.user));
     outcome.sender = email ?? "";
-    userId = email ? await userForSender(s, email) : null;
+    userId = await resolveSender(s, String(event.user), email);
     if (!userId) {
-      // Only speak up when actually addressed, so #plan-it stays quiet.
+      // Always answer a DM or a mention, even when we can't act.
       if (isDm || mentioned) {
         await say(
           channel,
           thread,
-          `I don't recognise ${email ?? "that Slack account"} as a plan.It account, so I can't make changes from it.`,
+          `I can't act on that yet — ${email ?? "your Slack account"} isn't linked to a plan.It account. Ask an admin to link this Slack user in the app (side panel → Slack tab) and I'll pick up right where you left off.`,
         );
       }
       outcome = { ...outcome, status: "skipped", detail: `Unknown sender ${email ?? event.user}.` };
