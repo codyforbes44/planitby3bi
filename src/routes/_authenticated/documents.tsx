@@ -402,6 +402,25 @@ function DocumentsPage() {
                     {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
                     {formatDocDate(d as any) ? ` · ${d.doc_date ? "dated" : "added"} ${formatDocDate(d as any)}` : ""}
                   </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Bucket</span>
+                    <Select
+                      value={d.bucket_id ?? "none"}
+                      onValueChange={(v) =>
+                        assignBucket.mutate({ id: d.id, bucket_id: v === "none" ? null : v })
+                      }
+                    >
+                      <SelectTrigger className="h-10 max-w-[16rem] flex-1" aria-label="Move to bucket">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Unfiled</SelectItem>
+                        {buckets.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>{bucketLabel(b.id)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-border/40 pt-2 sm:mt-2 sm:border-0 sm:pt-0">
