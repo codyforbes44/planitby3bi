@@ -13,6 +13,106 @@ export const ACTIONABLE_KINDS = [
   "due_date", "notice_date", "required_document", "appointment", "action",
 ] as const;
 
+// ---------------------------------------------------------------------------
+// Buckets (user-defined folders, optionally tied to an app category)
+// ---------------------------------------------------------------------------
+
+export const listDocumentBuckets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("document_buckets")
+      .select("*")
+      .order("position", { ascending: true })
+      .order("name", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const createDocumentBucket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        name: z.string().min(1).max(80),
+        description: z.string().max(500).optional(),
+        area_slug: z.string().max(60).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { count } = await context.supabase
+      .from("document_buckets")
+      .select("id", { count: "exact", head: true });
+    const { data: row, error } = await context.supabase
+      .from("document_buckets")
+      .insert({
+        user_id: context.userId,
+        name: data.name.trim(),
+        description: data.description?.trim() || null,
+        area_slug: data.area_slug || null,
+        position: count ?? 0,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const updateDocumentBucket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        name: z.string().min(1).max(80).optional(),
+        description: z.string().max(500).nullable().optional(),
+        area_slug: z.string().max(60).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { id, ...patch } = data;
+    const { error } = await context.supabase
+      .from("document_buckets")
+      .update({
+        ...patch,
+        ...(patch.name ? { name: patch.name.trim() } : {}),
+        ...("area_slug" in patch ? { area_slug: patch.area_slug || null } : {}),
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Deleting a bucket keeps its documents — they simply become unfiled. */
+export const deleteDocumentBucket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("document_buckets")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Move one document into a bucket (or out of every bucket when null). */
+export const setDocumentBucket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), bucket_id: z.string().uuid().nullable() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("documents")
+      .update({ bucket_id: data.bucket_id })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 /**
  * Generate (or refresh) the cached structured summary for one document.
  *
@@ -176,6 +276,7 @@ export const createDocument = createServerFn({ method: "POST" })
         mime_type: z.string().max(200).optional(),
         doc_date: z.string().optional(),
         expense_id: z.string().uuid().optional(),
+        bucket_id: z.string().uuid().nullable().optional(),
         is_private: z.boolean().default(false),
       })
       .parse(d),
@@ -186,7 +287,12 @@ export const createDocument = createServerFn({ method: "POST" })
     }
     const { data: row, error } = await context.supabase
       .from("documents")
-      .insert({ ...data, doc_date: data.doc_date || null, user_id: context.userId })
+      .insert({
+        ...data,
+        doc_date: data.doc_date || null,
+        bucket_id: data.bucket_id || null,
+        user_id: context.userId,
+      })
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -204,6 +310,7 @@ export const updateDocument = createServerFn({ method: "POST" })
         category: z.enum(DOC_CATEGORIES).optional(),
         doc_date: z.string().nullable().optional(),
         expense_id: z.string().uuid().nullable().optional(),
+        bucket_id: z.string().uuid().nullable().optional(),
         is_private: z.boolean().optional(),
       })
       .parse(d),
