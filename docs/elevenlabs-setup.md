@@ -52,6 +52,14 @@ Every tool below uses the same endpoint. Field names match exactly.
 - `get_document_link` `{ user_id, id }` — 10-minute signed download link
 - `read_document` `{ user_id, id, question?, fresh? }` — answers about a document; uses the stored structured summary when it can, only re-reading the file (PDF, image/scan, text/CSV) when needed
 - `summarize_document` `{ user_id, id, force? }` — builds and caches a structured digest (headline, amounts, dates, reference numbers, action items) so follow-up questions are answered instantly
+
+Outbound calls can carry **several** documents at once: pass `document_ids` (array) and/or
+`document_searches` (array of titles) — or a single `document_search` phrase like
+"the water bill and the proposal", which is split into separate matches — to BOTH
+`confirm_outbound_call` and `schedule_outbound_call`. Matches are de-duped, the spoken
+confirmation names every document by title, `document_titles` is returned for read-back,
+each file's signed link and cached summary is handed to the outbound agent, and all of
+them are filed against the logged call.
 - `attach_document` `{ user_id, kind, id, document_id? , document_search? }` — files a document against an expense/task/priority/appointment/pawn item/call/contact/grocery item
 - `detach_document` `{ user_id, kind, id, document_id?, document_search? }`
 - `list_attached_documents` `{ user_id, kind, id }`

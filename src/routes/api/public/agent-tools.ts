@@ -1127,11 +1127,8 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         needs_confirmation: true,
         ...readback,
         documents: docs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
-        spoken_confirmation:
-          readback.spoken_confirmation +
-          (docs.length
-            ? ` I'll bring ${docs.length === 1 ? `the document "${docs[0].title}"` : `${docs.length} documents`} along for that call.`
-            : ""),
+        document_titles: docs.map((d) => d.title),
+        spoken_confirmation: readback.spoken_confirmation + documentsSentence(docs),
         confirmation_token: await mintCallConfirmation(
           user_id,
           readback.to_number,
@@ -1196,7 +1193,11 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
           conversation_id: result.conversation_id ?? null,
           placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
           contact_id: target.contact_id,
-          notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
+          notes:
+            `Confirmed by voice: ${readback.spoken_confirmation}` +
+            (callDocs.length
+              ? `\nDocuments: ${callDocs.map((d) => d.title).join(", ")}`
+              : ""),
           disposition:
             result.mode === "scheduled"
               ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
@@ -1223,6 +1224,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         confirmed: true,
         call: logged,
         documents: callDocs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+        document_titles: callDocs.map((d) => d.title),
       };
     }
     case "cancel_outbound_call": {
@@ -1842,31 +1844,113 @@ type CallDocument = {
  * `document_ids` / `document_id` / `document_search`, each with a 2-hour signed
  * link so the callee-facing agent can reference or send the file.
  */
+/** Normalize a tool arg that may arrive as an array, a JSON array string, or a comma/"and"-separated phrase. */
+function toStringList(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) {
+    return value.flatMap((v) => toStringList(v));
+  }
+  const raw = String(value).trim();
+  if (!raw) return [];
+  if (raw.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return toStringList(parsed);
+    } catch {
+      /* fall through to delimiter split */
+    }
+  }
+  return raw
+    .split(/\s*(?:,|;|\||\band\b)\s*/i)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+/** Human list: "A", "A and B", "A, B and C". */
+function joinTitles(titles: string[]): string {
+  if (titles.length <= 1) return titles[0] ?? "";
+  if (titles.length === 2) return `${titles[0]} and ${titles[1]}`;
+  return `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
+}
+
+/** Read-back clause naming every document going along on the call. */
+function documentsSentence(docs: Array<{ title: string }>): string {
+  if (!docs.length) return "";
+  const titles = joinTitles(docs.map((d) => `"${d.title}"`));
+  return docs.length === 1
+    ? ` I'll bring the document ${titles} along for that call.`
+    : ` I'll bring ${docs.length} documents along for that call: ${titles}.`;
+}
+
+/**
+ * Resolve every document the user wants carried on a call.
+ *
+ * Accepts any mix of:
+ *   document_ids: ["uuid", ...]  (or a single document_id / doc_id)
+ *   document_searches: ["water bill", "proposal"]  (or document_search /
+ *   document_title, which may itself be "the water bill and the proposal")
+ *
+ * Titles are matched case-insensitively; an unmatched or ambiguous term throws
+ * so the agent can ask the user which file they meant. Results are de-duped by
+ * document id and each gets a 2h signed link plus its cached AI summary.
+ */
 async function collectCallDocuments(
   s: Admin,
   own: (q: any) => any,
   args: Record<string, any>,
 ): Promise<CallDocument[]> {
-  const ids: string[] = Array.isArray(args.document_ids)
-    ? args.document_ids.map((v: unknown) => String(v))
-    : [];
-  const docs: any[] = [];
-  if (ids.length) {
-    const { data, error } = await own(
+  const select = "id,title,file_name,description,storage_path,summary";
+  const base = () =>
+    own(
       s
         .from("documents")
-        .select("id,title,file_name,description,storage_path")
+        .select(select)
         .is("deleted_at", null)
-        .eq("is_private", false)
-        .in("id", ids),
+        .eq("is_private", false),
     );
+
+  const ids = Array.from(
+    new Set([...toStringList(args.document_ids), ...toStringList(args.document_id ?? args.doc_id)]),
+  );
+  const searches = Array.from(
+    new Set([
+      ...toStringList(args.document_searches ?? args.document_titles),
+      ...toStringList(args.document_search ?? args.document_title),
+    ]),
+  );
+
+  const found = new Map<string, any>();
+
+  if (ids.length) {
+    const { data, error } = await base().in("id", ids);
     if (error) throw new Error(error.message);
-    docs.push(...(data ?? []));
-  } else if (args.document_id || args.document_search || args.document_title) {
-    docs.push(await resolveDocument(s, own, args));
+    for (const row of (data ?? []) as any[]) found.set(row.id, row);
+    const missing = ids.filter((id) => !found.has(id));
+    if (missing.length) {
+      throw new Error(
+        `Document not found: ${missing.join(", ")}. Use list_documents to get valid ids.`,
+      );
+    }
   }
+
+  for (const term of searches) {
+    const { data, error } = await base().ilike("title", `%${term}%`).limit(4);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as any[];
+    if (!rows.length) throw new Error(`No document matching "${term}"`);
+    if (rows.length > 1) {
+      // Already-selected match wins, otherwise ask the user.
+      const already = rows.find((r) => found.has(r.id));
+      if (already) continue;
+      throw new Error(
+        `Ambiguous document "${term}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
+      );
+    }
+    found.set(rows[0].id, rows[0]);
+  }
+
   const out: CallDocument[] = [];
-  for (const d of docs) {
+  for (const d of found.values()) {
     let url: string | null = null;
     if (d.storage_path) {
       const { data: signed } = await s.storage
@@ -1879,7 +1963,7 @@ async function collectCallDocuments(
       title: d.title,
       file_name: d.file_name,
       url,
-      summary: d.description ?? null,
+      summary: d.summary ?? d.description ?? null,
     });
   }
   return out;
