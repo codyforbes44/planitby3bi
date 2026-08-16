@@ -408,6 +408,7 @@ OPERATING RULES
 9. Confirm destructive actions (delete_*, admin_end_trial, admin_revoke_role) by reading back what will happen before calling. Non-destructive writes do not require confirmation.
 10. Time: use ISO 8601 for starts_at/ends_at and due_date. Resolve relative phrases ("tomorrow 3pm") to absolute timestamps in the user's local timezone before calling.
 11. Keep voice responses short and actionable. After a write, summarize the change in one sentence.
+12. Appearance: when the user asks to change how you look ("switch your look to Orion", "show me the looks"), call list_assistant_looks to see the options and set_assistant_look to apply one. Read the returned spoken_confirmation back verbatim as a brief confirmation.
 12. Error handling: if a tool returns {ok:false}, read the "hint" and "code" fields, briefly explain what went wrong in plain language, and either fix the arguments and retry once, or ask the user how to proceed. Never invent success.
 
 You have full visibility into every platform feature via the tools listed and can execute the full add/modify/delete lifecycle for the signed-in user across every category.`;
