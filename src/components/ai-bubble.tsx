@@ -120,8 +120,13 @@ function AiBubbleBody() {
 
   useEffect(() => {
     const saved = (profile.data as any)?.assistant_look;
-    if (saved) setLook(resolveLook(saved).id);
-  }, [profile.data]);
+    if (!saved) return;
+    // Keep the saved id verbatim. Custom (uploaded) looks may not be
+    // registered yet when the profile resolves first — resolving here would
+    // silently downgrade the user's choice to the default look for the
+    // session. Once looksQuery lands, the id resolves to their image.
+    setLook(saved);
+  }, [profile.data, customLooks]);
 
   const pushActivity = useCallback((label: string, status: Activity["status"] = "running") => {
     setActivity((a) => [{ id: crypto.randomUUID(), label, status }, ...a].slice(0, 10));
