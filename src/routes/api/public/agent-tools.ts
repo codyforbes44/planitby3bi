@@ -1001,9 +1001,16 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
     case "confirm_outbound_call": {
       const target = await resolveOutboundTarget(s, own, user_id, args);
       const readback = await buildReadback(s, user_id, target);
+      const docs = await collectCallDocuments(s, own, args);
       return {
         needs_confirmation: true,
         ...readback,
+        documents: docs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+        spoken_confirmation:
+          readback.spoken_confirmation +
+          (docs.length
+            ? ` I'll bring ${docs.length === 1 ? `the document "${docs[0].title}"` : `${docs.length} documents`} along for that call.`
+            : ""),
         confirmation_token: await mintCallConfirmation(
           user_id,
           readback.to_number,
