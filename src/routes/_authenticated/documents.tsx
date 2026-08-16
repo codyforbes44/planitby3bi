@@ -19,7 +19,14 @@ import {
 } from "@/components/ui/select";
 import { DocumentReminders } from "@/components/document-reminders";
 import { SummaryVersionsDialog } from "@/components/summary-versions-dialog";
-import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw } from "lucide-react";
+import { rankDocuments, formatDocDate } from "@/lib/document-match";
+import {
+  Collapsible, CollapsibleContent, CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw,
+  Search, ChevronDown, X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/documents")({
