@@ -25,6 +25,13 @@ const LABELS = [
   { id: "SENT", label: "Sent" },
 ] as const;
 
+type Account = "primary" | "cron";
+
+const ACCOUNTS = [
+  { id: "primary", label: "Cody", email: "codyforbes@gmail.com" },
+  { id: "cron", label: "Jessica", email: "planit.cron@gmail.com" },
+] as const;
+
 function when(iso: string | null) {
   if (!iso) return "";
   const d = parseISO(iso);
@@ -58,26 +65,27 @@ function GmailBody() {
   const send = useServerFn(sendGmailReply);
 
   const [labelId, setLabelId] = useState<string>("INBOX");
+  const [account, setAccount] = useState<Account>("primary");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
 
   const messages = useQuery({
-    queryKey: ["gmail", "list", labelId, query],
-    queryFn: () => list({ data: { labelId, ...(query ? { q: query } : {}) } }),
+    queryKey: ["gmail", "list", account, labelId, query],
+    queryFn: () => list({ data: { account, labelId, ...(query ? { q: query } : {}) } }),
     staleTime: 30_000,
   });
 
   const message = useQuery({
-    queryKey: ["gmail", "message", openId],
-    queryFn: () => get({ data: { id: openId! } }),
+    queryKey: ["gmail", "message", account, openId],
+    queryFn: () => get({ data: { id: openId!, account } }),
     enabled: !!openId,
   });
 
   const act = useMutation({
     mutationFn: (vars: { id: string; action: "read" | "unread" | "star" | "unstar" | "archive" | "trash" }) =>
-      modify({ data: vars }),
+      modify({ data: { ...vars, account } }),
     onSuccess: (_r, vars) => {
       queryClient.invalidateQueries({ queryKey: ["gmail"] });
       if (vars.action === "archive" || vars.action === "trash") setOpenId(null);
@@ -91,6 +99,7 @@ function GmailBody() {
       if (!m) throw new Error("No message selected");
       return send({
         data: {
+          account,
           to: m.fromEmail,
           subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
           body: reply,
