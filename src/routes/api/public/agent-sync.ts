@@ -1047,6 +1047,8 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
+        const { syncTargetAgentIds } = await import("@/lib/agent-assignments.server");
+        const targets = await syncTargetAgentIds();
         const AGENT = agentId();
         const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT}`);
         const toolIds: string[] = agent.body?.conversation_config?.agent?.prompt?.tool_ids ?? [];
@@ -1059,6 +1061,7 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         return json({
           ok: agent.ok,
           agent_id: AGENT,
+          target_agent_ids: targets,
           webhook_url: toolWebhookUrl(),
           dispatcher_tools: DISPATCHER_TOOLS,
           attached_tools: attached,
@@ -1076,6 +1079,10 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
         if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
+        const { syncTargetAgentIds } = await import("@/lib/agent-assignments.server");
+        // Default platform agent + every agent an admin assigned to a user, so
+        // per-user agents always run the same tools and prompt.
+        const targets = await syncTargetAgentIds();
         const AGENT = agentId();
 
         // 1) Upsert each canonical tool in the workspace tool registry.
@@ -1141,21 +1148,32 @@ export const Route = createFileRoute("/api/public/agent-sync")({
             },
           },
         };
-        const agentRes = await elFetch(apiKey, `/v1/convai/agents/${AGENT}`, {
-          method: "PATCH",
-          body: JSON.stringify(patch),
-        });
+        const agentResults: Array<{ agent_id: string; status: number; ok: boolean; error?: unknown }> = [];
+        for (const target of targets) {
+          const res = await elFetch(apiKey, `/v1/convai/agents/${target}`, {
+            method: "PATCH",
+            body: JSON.stringify(patch),
+          });
+          agentResults.push({
+            agent_id: target,
+            status: res.status,
+            ok: res.ok,
+            ...(res.ok ? {} : { error: res.body }),
+          });
+        }
+        const allOk = agentResults.every((r) => r.ok);
 
         return json(
           {
-            ok: agentRes.ok && errors.length === 0,
+            ok: allOk && errors.length === 0,
             agent_id: AGENT,
+            target_agent_ids: targets,
+            agents: agentResults,
             tool_upsert: resolved,
             tool_errors: errors,
-            agent_patch_status: agentRes.status,
-            agent_patch_error: agentRes.ok ? undefined : agentRes.body,
+            agent_patch_status: agentResults.find((r) => r.agent_id === AGENT)?.status ?? 0,
           },
-          agentRes.ok && errors.length === 0 ? 200 : 500,
+          allOk && errors.length === 0 ? 200 : 500,
         );
       },
     },

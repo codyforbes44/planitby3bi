@@ -180,3 +180,105 @@ export const listVoiceCalls = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return (rows ?? []) as VoiceToolCallRow[];
   });
+/* ------------------------------------------------------------------ *
+ * Per-user ElevenLabs agent assignment (scalability)
+ * ------------------------------------------------------------------ */
+
+export type AgentAssignmentRow = {
+  user_id: string;
+  email: string;
+  plan: string | null;
+  status: string | null;
+  agent_id: string | null;
+  phone_number_id: string | null;
+  label: string | null;
+  notes: string | null;
+  active: boolean;
+  assigned_by_email: string | null;
+  updated_at: string | null;
+};
+
+export const listAgentAssignments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        search: z.string().nullable().optional(),
+        limit: z.number().min(1).max(1000).default(200),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await (context.supabase.rpc as any)("admin_list_agent_assignments", {
+      _limit: data.limit,
+      _search: data.search ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as AgentAssignmentRow[];
+  });
+
+export const setAgentAssignment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        agentId: z.string().trim().min(6),
+        phoneNumberId: z.string().trim().nullable().optional(),
+        label: z.string().trim().max(80).nullable().optional(),
+        notes: z.string().trim().max(500).nullable().optional(),
+        active: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { error } = await (context.supabase.rpc as any)("admin_set_agent_assignment", {
+      _user: data.userId,
+      _agent_id: data.agentId,
+      _phone_number_id: data.phoneNumberId ?? null,
+      _label: data.label ?? null,
+      _notes: data.notes ?? null,
+      _active: data.active,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+export const clearAgentAssignment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { error } = await (context.supabase.rpc as any)("admin_clear_agent_assignment", {
+      _user: data.userId,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+/**
+ * Push the canonical tool catalog + prompt to every agent (default plus each
+ * assigned one) so a newly assigned agent is immediately fully capable.
+ */
+export const syncAssignedAgents = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
+    if (!token) throw new Error("AGENT_SYNC_ADMIN_TOKEN is not configured");
+    const { publicBaseUrl } = await import("@/lib/agent-config");
+    const res = await fetch(`${publicBaseUrl()}/api/public/agent-sync`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const body = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok) {
+      throw new Error(`Agent sync failed [${res.status}]: ${JSON.stringify(body).slice(0, 400)}`);
+    }
+    return {
+      ok: true as const,
+      agents: (body.agents ?? []) as Array<{ agent_id: string; ok: boolean; status: number }>,
+      tools: Array.isArray(body.tool_upsert) ? body.tool_upsert.length : 0,
+    };
+  });

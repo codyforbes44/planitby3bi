@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { Loader2, ShieldAlert, LayoutDashboard, Users, CreditCard, UsersRound, Mail, History, Mic } from "lucide-react";
+import { Loader2, ShieldAlert, LayoutDashboard, Users, CreditCard, UsersRound, Mail, History, Mic, Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -17,6 +17,7 @@ const TABS = [
   { to: "/admin/messages", label: "Messages", icon: Mail },
   { to: "/admin/audit", label: "Audit", icon: History },
   { to: "/admin/voice", label: "Voice", icon: Mic },
+  { to: "/admin/agents", label: "Agents", icon: Bot },
 ] as const;
 
 function AdminLayout() {

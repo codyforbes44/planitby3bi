@@ -6,7 +6,7 @@
  *  - scheduled   -> POST /v1/convai/batch-calling/submit with
  *                   scheduled_time_unix (ElevenLabs dials at that time)
  */
-import { agentId, agentPhoneNumberId } from "./agent-config";
+import { resolveAgentForUser } from "./agent-assignments.server";
 
 export type OutboundResult = {
   mode: "immediate" | "scheduled";
@@ -66,8 +66,10 @@ export async function placeOutboundCall(opts: {
   documents?: Array<{ title: string; file_name: string; url?: string | null; summary?: string | null }>;
 }): Promise<OutboundResult> {
   const to_number = toE164(opts.toNumber);
-  const agent_id = agentId();
-  const agent_phone_number_id = agentPhoneNumberId();
+  // Use the agent assigned to this user when an admin has set one.
+  const resolvedAgent = await resolveAgentForUser(opts.userId);
+  const agent_id = resolvedAgent.agentId;
+  const agent_phone_number_id = resolvedAgent.phoneNumberId;
 
   const dynamic_variables: Record<string, string> = {
     outbound_purpose: opts.purpose ?? "",
