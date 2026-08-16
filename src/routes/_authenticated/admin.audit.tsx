@@ -11,6 +11,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import { appMeta } from "@/lib/seo";
+import { RecordCard, RecordCards, RecordEmpty, RecordField, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/audit")({
   head: () => appMeta("Audit log"),
@@ -51,20 +52,40 @@ function AuditPage() {
           value={actorSearch}
           onChange={(e) => setActorSearch(e.target.value)}
           placeholder="Filter by email…"
-          className="max-w-sm"
+          className="w-full sm:max-w-sm"
+          autoCapitalize="none"
+          spellCheck={false}
         />
         <select
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          aria-label="Filter by action"
+          className="h-10 flex-1 rounded-md border border-input bg-background px-2 text-sm sm:h-9 sm:flex-none"
         >
           <option value="all">All actions</option>
           {actions.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
         <span className="ml-auto text-xs text-muted-foreground">{filtered.length} of {rows.length}</span>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm">
+
+      <RecordCards>
+        {isLoading || filtered.length === 0 ? (
+          <RecordEmpty loading={isLoading} empty="No admin actions yet." />
+        ) : filtered.map((r) => (
+          <RecordCard
+            key={r.id}
+            onClick={() => setSelected(r)}
+            title={r.actor_email ?? r.actor.slice(0, 8)}
+            meta={format(new Date(r.created_at), "MMM d, yyyy 'at' h:mm a")}
+            badges={<Badge variant="outline" className="font-mono text-[10px]">{r.action}</Badge>}
+          >
+            <RecordField label="Target">{r.target_email ?? r.target_user?.slice(0, 8) ?? "—"}</RecordField>
+            <RecordField label="Details">Tap to view</RecordField>
+          </RecordCard>
+        ))}
+      </RecordCards>
+
+      <RecordTable>
         <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">When</th>
@@ -91,8 +112,7 @@ function AuditPage() {
             </tr>
           ))}
         </tbody>
-        </table>
-      </div>
+      </RecordTable>
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full sm:max-w-lg">

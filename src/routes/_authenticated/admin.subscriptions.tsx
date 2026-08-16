@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { listAdminUsers, overrideSubscription, type AdminUserRow } from "@/lib/admin.functions";
 import { appMeta } from "@/lib/seo";
+import { RecordCard, RecordCards, RecordEmpty, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/subscriptions")({
   head: () => appMeta("Subscriptions"),
@@ -59,24 +60,57 @@ function SubsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={planFilter} onValueChange={setPlanFilter}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="Plan" /></SelectTrigger>
+          <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-36 sm:flex-none"><SelectValue placeholder="Plan" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All plans</SelectItem>
             {PLANS.map((p) => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="h-10 min-w-0 flex-1 sm:h-9 sm:w-40 sm:flex-none"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             {STATUSES.map((s) => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="text-xs text-muted-foreground">{filtered.length} of {users.length}</div>
+        <div className="w-full text-xs text-muted-foreground sm:w-auto">{filtered.length} of {users.length}</div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm">
+      {/* Phones: each subscription is its own editable card */}
+      <RecordCards>
+        {filtered.length === 0 ? (
+          <RecordEmpty empty="No subscriptions match." />
+        ) : filtered.map((u: AdminUserRow) => (
+          <RecordCard key={u.user_id} title={u.email}>
+            <form
+              onSubmit={(e) => { e.preventDefault(); save(u, new FormData(e.currentTarget)); }}
+              className="col-span-2 space-y-3"
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Plan
+                  <select name="plan" defaultValue={u.plan ?? "free"} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm capitalize text-foreground">
+                    {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </label>
+                <label className="space-y-1 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Status
+                  <select name="status" defaultValue={u.status ?? "expired"} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm capitalize text-foreground">
+                    {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="block space-y-1 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Trial ends
+                <Input name="trial" type="date" defaultValue={u.trial_ends_at ? u.trial_ends_at.slice(0, 10) : ""} className="h-10 text-foreground" />
+              </label>
+              <Button size="sm" type="submit" className="min-h-10 w-full">Save changes</Button>
+            </form>
+          </RecordCard>
+        ))}
+      </RecordCards>
+
+      <RecordTable>
           <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">User</th>
@@ -117,8 +151,7 @@ function SubsPage() {
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+      </RecordTable>
     </div>
   );
 }
