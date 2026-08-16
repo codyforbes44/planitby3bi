@@ -9,30 +9,56 @@ export const DOC_CATEGORIES = [
   "contract", "id", "medical", "vehicle", "other",
 ] as const;
 
+export const ACTIONABLE_KINDS = [
+  "due_date", "notice_date", "required_document", "appointment", "action",
+] as const;
+
 /**
  * Generate (or refresh) the cached structured summary for one document.
- * Called right after upload and from the Documents UI; failures are recorded on
- * the row so the UI can show a retry instead of blocking the upload.
+ *
+ * Called right after upload and from the Documents UI. Every successful run is
+ * archived as a new row in `document_summary_versions` (version 1, 2, 3 …) so an
+ * older digest can be compared against a fresh one, and reminder-worthy items
+ * (due dates, notice windows, required documents) are extracted into
+ * `document_actionables` as pending suggestions awaiting confirmation.
+ * Failures are recorded on the row so the UI can show a retry instead of
+ * blocking the upload.
  */
 export const summarizeDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ id: z.string().uuid(), force: z.boolean().default(false) }).parse(d),
+    z
+      .object({
+        id: z.string().uuid(),
+        force: z.boolean().default(false),
+        timezone: z.string().max(64).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("documents")
-      .select("id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at")
+      .select(
+        "id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at,summary_version",
+      )
       .eq("id", data.id)
       .single();
     if (error) throw new Error(error.message);
 
     if (!data.force && row.summarized_at && row.summary) {
-      return { ok: true, cached: true, summary: row.summary, summary_json: row.summary_json };
+      return {
+        ok: true,
+        cached: true,
+        version: row.summary_version ?? 1,
+        summary: row.summary,
+        summary_json: row.summary_json,
+      };
     }
 
-    const { isSummarizableMime, generateDocumentSummary, summaryToText, SUMMARY_MODEL } =
-      await import("./document-summary.server");
+    const {
+      isSummarizableMime, generateDocumentSummary, summaryToText, SUMMARY_MODEL,
+      extractActionables, actionableFingerprint,
+    } = await import("./document-summary.server");
 
     if (!isSummarizableMime(row.mime_type)) {
       await context.supabase
@@ -57,6 +83,7 @@ export const summarizeDocument = createServerFn({ method: "POST" })
         title: row.title,
       });
       const text = summaryToText(summary);
+      const version = (row.summary_version ?? 0) + 1;
       const { error: uErr } = await context.supabase
         .from("documents")
         .update({
@@ -64,11 +91,55 @@ export const summarizeDocument = createServerFn({ method: "POST" })
           summary_json: JSON.parse(JSON.stringify(summary)),
           summary_model: SUMMARY_MODEL,
           summary_error: null,
+          summary_version: version,
           summarized_at: new Date().toISOString(),
         })
         .eq("id", row.id);
       if (uErr) throw new Error(uErr.message);
-      return { ok: true, cached: false, summary: text, summary_json: summary };
+
+      // Archive this digest as its own version so older ones stay comparable.
+      await context.supabase.from("document_summary_versions").insert({
+        user_id: context.userId,
+        document_id: row.id,
+        version,
+        summary: text,
+        summary_json: JSON.parse(JSON.stringify(summary)),
+        summary_model: SUMMARY_MODEL,
+      });
+
+      // Extract reminders. Non-fatal: a summary is still useful without them.
+      let actionables = 0;
+      try {
+        const items = await extractActionables({
+          title: row.title,
+          summary,
+          today: new Date().toISOString().slice(0, 10),
+          timezone: data.timezone ?? null,
+        });
+        if (items.length) {
+          const { error: aErr } = await context.supabase.from("document_actionables").upsert(
+            items.map((a) => ({
+              user_id: context.userId,
+              document_id: row.id,
+              summary_version: version,
+              kind: a.kind,
+              title: a.title,
+              detail: a.detail ?? null,
+              due_date: a.due_date ?? null,
+              due_time: a.due_time ?? null,
+              all_day: !a.due_time,
+              lead_days: a.lead_days ?? 0,
+              fingerprint: actionableFingerprint(a),
+            })),
+            { onConflict: "document_id,fingerprint", ignoreDuplicates: true },
+          );
+          if (!aErr) actionables = items.length;
+        }
+      } catch (e) {
+        console.error("actionable extraction failed (non-fatal)", e);
+      }
+
+      return { ok: true, cached: false, version, actionables, summary: text, summary_json: summary };
     } catch (e: any) {
       const message = String(e?.message ?? e).slice(0, 500);
       await context.supabase
