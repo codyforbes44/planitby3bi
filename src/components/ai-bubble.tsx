@@ -82,7 +82,17 @@ function AiBubbleBody() {
   const [manageOpen, setManageOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactId, setContactId] = useState<string>(DEFAULT_AGENT_CONTACT);
-  const activeContact = resolveAgentContact(contactId);
+  const fetchAgentContacts = useServerFn(listAgentContacts);
+  const agentContactsQuery = useQuery({
+    queryKey: ["agent-contacts"],
+    queryFn: () => fetchAgentContacts({}),
+    staleTime: 60_000,
+  });
+  const contactProfiles = useMemo(
+    () => mergeAgentContacts(agentContactsQuery.data as AgentContactRow[] | undefined),
+    [agentContactsQuery.data],
+  );
+  const activeContact = resolveAgentContact(contactId, contactProfiles);
   useEffect(() => {
     setContactId(readStoredAgentContact());
   }, []);
