@@ -1047,6 +1047,8 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
+        const { syncTargetAgentIds } = await import("@/lib/agent-assignments.server");
+        const targets = await syncTargetAgentIds();
         const AGENT = agentId();
         const agent = await elFetch(apiKey, `/v1/convai/agents/${AGENT}`);
         const toolIds: string[] = agent.body?.conversation_config?.agent?.prompt?.tool_ids ?? [];
@@ -1059,6 +1061,7 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         return json({
           ok: agent.ok,
           agent_id: AGENT,
+          target_agent_ids: targets,
           webhook_url: toolWebhookUrl(),
           dispatcher_tools: DISPATCHER_TOOLS,
           attached_tools: attached,
