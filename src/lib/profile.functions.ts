@@ -18,12 +18,30 @@ const ProfileSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
 });
 
-const LOOK_IDS = ["atlas", "juniper", "orion", "aurora"] as const;
+const BUILTIN_LOOK_IDS = ["atlas", "juniper", "orion", "aurora"] as const;
+/** Built-in look id or the uuid of a user-uploaded custom look. */
+const LookIdSchema = z
+  .string()
+  .max(80)
+  .refine(
+    (v) =>
+      (BUILTIN_LOOK_IDS as readonly string[]).includes(v) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
+    "Unknown look",
+  );
 
 export const setAssistantLook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ look: z.enum(LOOK_IDS) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ look: LookIdSchema }).parse(d))
   .handler(async ({ data, context }) => {
+    if (!(BUILTIN_LOOK_IDS as readonly string[]).includes(data.look)) {
+      const { data: owned } = await context.supabase
+        .from("assistant_looks")
+        .select("id")
+        .eq("id", data.look)
+        .maybeSingle();
+      if (!owned) throw new Error("Unknown look");
+    }
     const { error } = await context.supabase
       .from("profiles")
       .upsert({ user_id: context.userId, assistant_look: data.look }, { onConflict: "user_id" });
