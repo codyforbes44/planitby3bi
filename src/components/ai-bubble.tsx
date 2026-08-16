@@ -61,7 +61,7 @@ function AiBubbleBody() {
       navigate: ({ to }: { to: string }) => {
         const dest = String(to || "/").trim();
         navigate({ to: dest as any }).catch(() => {});
-        setActivity((a) => [`\u2192 navigated to ${dest}`, ...a].slice(0, 8));
+        setActivity((a) => [`→ navigated to ${dest}`, ...a].slice(0, 8));
         return "navigated";
       },
       open_vault: () => { navigate({ to: "/vault" }); vault.unlock(); return "vault opened"; },
@@ -184,7 +184,7 @@ function AiBubbleBody() {
         await conversation.startSession(base as any);
       }
     } catch (e: any) {
-      toast.error("Couldn\u2019t start voice", { description: e?.message ?? String(e) });
+      toast.error("Couldn’t start voice", { description: e?.message ?? String(e) });
     } finally {
       setConnecting(false);
     }
@@ -265,8 +265,8 @@ function AiBubbleBody() {
               <div className="truncate font-serif text-base">{look.name}</div>
               <div className="truncate text-[10px] uppercase tracking-widest text-muted-foreground">
                 {status === "connected"
-                  ? (isSpeaking ? "speaking\u2026" : "listening\u2026")
-                  : connecting ? "connecting\u2026" : look.role}
+                  ? (isSpeaking ? "speaking…" : "listening…")
+                  : connecting ? "connecting…" : look.role}
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -346,8 +346,8 @@ function AiBubbleBody() {
             {recent.length === 0 ? (
               <div className="text-sm text-muted-foreground">
                 <div>
-                  <p className="font-serif text-base text-foreground">Hi, I\u2019m {look.name}.</p>
-                  <p className="mt-1">Try: \u201cWhat\u2019s due this week?\u201d, \u201cAdd milk to grocery,\u201d \u201cOpen the vault.\u201d</p>
+                  <p className="font-serif text-base text-foreground">Hi, I’m {look.name}.</p>
+                  <p className="mt-1">Try: “What’s due this week?”, “Add milk to grocery,” “Open the vault.”</p>
                 </div>
               </div>
             ) : (
@@ -430,7 +430,7 @@ function AiBubbleBody() {
                   className="flex items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
                 >
                   {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-                  {connecting ? "Connecting\u2026" : "Start voice"}
+                  {connecting ? "Connecting…" : "Start voice"}
                 </button>
                 <button
                   onClick={() => { setTextMode(true); void start({ text: true }); }}
@@ -458,7 +458,7 @@ function AiBubbleBody() {
                     <input
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder="Type a request\u2026"
+                      placeholder="Type a request…"
                       aria-label="Message the assistant"
                       className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                     />
