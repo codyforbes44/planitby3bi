@@ -15,10 +15,34 @@ export type AssistantLook = {
 };
 
 export const ASSISTANT_LOOKS: AssistantLook[] = [
-  { id: "atlas", name: "Atlas", tagline: "Warm, steady, executive-assistant calm", image: atlas, accent: "primary" },
-  { id: "juniper", name: "Juniper", tagline: "Editorial line-art poise", image: juniper, accent: "secondary" },
-  { id: "orion", name: "Orion", tagline: "Sharp, technical, detail-first", image: orion, accent: "accent" },
-  { id: "aurora", name: "Aurora", tagline: "Abstract orb — no face, pure signal", image: aurora, accent: "primary" },
+  {
+    id: "atlas",
+    name: "Atlas",
+    tagline: "Warm, steady, executive-assistant calm",
+    image: atlas,
+    accent: "primary",
+  },
+  {
+    id: "juniper",
+    name: "Juniper",
+    tagline: "Editorial line-art poise",
+    image: juniper,
+    accent: "secondary",
+  },
+  {
+    id: "orion",
+    name: "Orion",
+    tagline: "Sharp, technical, detail-first",
+    image: orion,
+    accent: "accent",
+  },
+  {
+    id: "aurora",
+    name: "Aurora",
+    tagline: "Abstract orb — no face, pure signal",
+    image: aurora,
+    accent: "primary",
+  },
 ];
 
 export const DEFAULT_LOOK: AssistantLookId = "atlas";
@@ -33,9 +57,7 @@ export function matchLook(input: string): AssistantLook | null {
   if (!q) return null;
   const byId = ASSISTANT_LOOKS.find((l) => l.id === q || l.name.toLowerCase() === q);
   if (byId) return byId;
-  const partial = ASSISTANT_LOOKS.find(
-    (l) => q.includes(l.id) || q.includes(l.name.toLowerCase()),
-  );
+  const partial = ASSISTANT_LOOKS.find((l) => q.includes(l.id) || q.includes(l.name.toLowerCase()));
   if (partial) return partial;
   if (/orb|abstract|no face/.test(q)) return ASSISTANT_LOOKS.find((l) => l.id === "aurora") ?? null;
   return null;

@@ -40,11 +40,15 @@ export function AssistantAvatar({
   const glow = ACCENT_GLOW[l.accent];
   const bar = ACCENT_BAR[l.accent];
   const label =
-    state === "speaking" ? "Assistant speaking"
-    : state === "listening" ? "Assistant listening"
-    : state === "thinking" ? "Assistant thinking"
-    : state === "connecting" ? "Assistant connecting"
-    : "Assistant idle";
+    state === "speaking"
+      ? "Assistant speaking"
+      : state === "listening"
+        ? "Assistant listening"
+        : state === "thinking"
+          ? "Assistant thinking"
+          : state === "connecting"
+            ? "Assistant connecting"
+            : "Assistant idle";
 
   return (
     <div
@@ -64,7 +68,9 @@ export function AssistantAvatar({
       )}
       {state === "thinking" && (
         <span className="absolute -inset-1 animate-spin rounded-full [animation-duration:2.4s]">
-          <span className={cn("absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full", bar)} />
+          <span
+            className={cn("absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full", bar)}
+          />
         </span>
       )}
 
@@ -92,7 +98,11 @@ export function AssistantAvatar({
             <span
               key={i}
               className={cn("w-[3px] rounded-full animate-bounce", bar)}
-              style={{ height: 6 + (i % 3) * 4, animationDelay: `${delay}ms`, animationDuration: "700ms" }}
+              style={{
+                height: 6 + (i % 3) * 4,
+                animationDelay: `${delay}ms`,
+                animationDuration: "700ms",
+              }}
             />
           ))}
         </div>

@@ -29,38 +29,88 @@ function checkAuth(request: Request): Response | null {
 /** Canonical tool catalog mirroring src/routes/api/public/agent-tools.ts */
 const DISPATCHER_TOOLS = [
   // reads
-  "list_priorities","list_tasks","list_expenses","list_pawn","list_grocery",
-  "list_calendar","list_appointments","list_everything","list_vault_notes","list_vault_items",
+  "list_priorities",
+  "list_tasks",
+  "list_expenses",
+  "list_pawn",
+  "list_grocery",
+  "list_calendar",
+  "list_appointments",
+  "list_everything",
+  "list_vault_notes",
+  "list_vault_items",
   "read_vault_note",
   // documents
-  "list_documents","get_document_link",
+  "list_documents",
+  "get_document_link",
   // profile
-  "get_profile","update_profile",
+  "get_profile",
+  "update_profile",
   // assistant appearance ("Looks")
-  "list_assistant_looks","set_assistant_look",
+  "list_assistant_looks",
+  "set_assistant_look",
   // appointments
-  "create_appointment","update_appointment","complete_appointment","delete_appointment",
+  "create_appointment",
+  "update_appointment",
+  "complete_appointment",
+  "delete_appointment",
   // priorities
-  "create_priority","update_priority","complete_priority","delete_priority",
+  "create_priority",
+  "update_priority",
+  "complete_priority",
+  "delete_priority",
   // tasks
-  "create_task","update_task","complete_task","delete_task",
+  "create_task",
+  "update_task",
+  "complete_task",
+  "delete_task",
   // expenses
-  "create_expense","update_expense","mark_expense_paid","delete_expense","set_expense_reimbursement",
+  "create_expense",
+  "update_expense",
+  "mark_expense_paid",
+  "delete_expense",
+  "set_expense_reimbursement",
   // pawn
-  "create_pawn_item","update_pawn_item","update_pawn_status","delete_pawn_item",
+  "create_pawn_item",
+  "update_pawn_item",
+  "update_pawn_status",
+  "delete_pawn_item",
   // grocery
-  "add_grocery_item","update_grocery_item","mark_grocery_bought","remove_grocery_item",
+  "add_grocery_item",
+  "update_grocery_item",
+  "mark_grocery_bought",
+  "remove_grocery_item",
   // phone calls + outbound telephony
-  "list_calls","create_call","update_call","complete_call","delete_call",
-  "confirm_outbound_call","schedule_outbound_call","cancel_outbound_call",
+  "list_calls",
+  "create_call",
+  "update_call",
+  "complete_call",
+  "delete_call",
+  "confirm_outbound_call",
+  "schedule_outbound_call",
+  "cancel_outbound_call",
   // contacts (saved, labelled numbers)
-  "list_contacts","create_contact","update_contact","delete_contact",
+  "list_contacts",
+  "create_contact",
+  "update_contact",
+  "delete_contact",
   // misc
-  "schedule_item","add_vault_note","update_vault_note","delete_vault_note","set_item_private",
+  "schedule_item",
+  "add_vault_note",
+  "update_vault_note",
+  "delete_vault_note",
+  "set_item_private",
   // admin
-  "admin_overview","admin_list_users","admin_list_audit","admin_list_families",
-  "admin_list_messages","admin_grant_role","admin_revoke_role","admin_resolve_message",
-  "admin_override_subscription","admin_end_trial",
+  "admin_overview",
+  "admin_list_users",
+  "admin_list_audit",
+  "admin_list_families",
+  "admin_list_messages",
+  "admin_grant_role",
+  "admin_revoke_role",
+  "admin_resolve_message",
+  "admin_override_subscription",
+  "admin_end_trial",
 ] as const;
 
 /**
@@ -78,134 +128,493 @@ type ArgSchema = { properties: Record<string, Prop>; required?: string[] };
 
 const ID: Prop = { type: "string", description: "UUID from a previous list_* call." };
 const ISO_DATE: Prop = { type: "string", description: "YYYY-MM-DD" };
-const ISO_TS: Prop = { type: "string", description: "ISO 8601 timestamp, e.g. 2026-06-30T15:00:00Z" };
-const RECURRENCE: Prop = { type: "string", enum: ["none","daily","weekly","monthly","yearly","custom"] };
+const ISO_TS: Prop = {
+  type: "string",
+  description: "ISO 8601 timestamp, e.g. 2026-06-30T15:00:00Z",
+};
+const RECURRENCE: Prop = {
+  type: "string",
+  enum: ["none", "daily", "weekly", "monthly", "yearly", "custom"],
+};
 
 const ARG_SCHEMAS: Record<string, ArgSchema> = {
   // reads
-  list_everything: { properties: { include_private: { type: "boolean", description: "Only true after user explicitly unlocks the vault." } } },
+  list_everything: {
+    properties: {
+      include_private: {
+        type: "boolean",
+        description: "Only true after user explicitly unlocks the vault.",
+      },
+    },
+  },
   list_calendar: { properties: { from: ISO_DATE, to: ISO_DATE } },
-  list_tasks: { properties: { area: { type: "string", enum: ["todo","house","business"] } } },
-  list_expenses: { properties: { reimbursable_only: { type: "boolean", description: "Only return expenses flagged as needing reimbursement" }, reimbursement_status: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Only return reimbursable expenses in this stage" } } },
+  list_tasks: { properties: { area: { type: "string", enum: ["todo", "house", "business"] } } },
+  list_expenses: {
+    properties: {
+      reimbursable_only: {
+        type: "boolean",
+        description: "Only return expenses flagged as needing reimbursement",
+      },
+      reimbursement_status: {
+        type: "string",
+        enum: ["pending", "submitted", "reimbursed"],
+        description: "Only return reimbursable expenses in this stage",
+      },
+    },
+  },
   // profile
-  update_profile: { properties: {
-    full_name: { type: "string" }, preferred_name: { type: "string" },
-    email: { type: "string" }, phone: { type: "string" },
-    address: { type: "string" }, birthday: ISO_DATE,
-    timezone: { type: "string" }, pronouns: { type: "string" }, notes: { type: "string" },
-  } },
+  update_profile: {
+    properties: {
+      full_name: { type: "string" },
+      preferred_name: { type: "string" },
+      email: { type: "string" },
+      phone: { type: "string" },
+      address: { type: "string" },
+      birthday: ISO_DATE,
+      timezone: { type: "string" },
+      pronouns: { type: "string" },
+      notes: { type: "string" },
+    },
+  },
   list_assistant_looks: { properties: {} },
-  set_assistant_look: { properties: {
-    look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
-  }, required: ["look"] },
+  set_assistant_look: {
+    properties: {
+      look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
+    },
+    required: ["look"],
+  },
   // appointments
-  create_appointment: { properties: {
-    title: { type: "string" }, starts_at: ISO_TS, ends_at: ISO_TS,
-    location: { type: "string" }, notes: { type: "string" }, all_day: { type: "boolean" },
-    recurrence: RECURRENCE, recur_interval: { type: "number" },
-    byweekday: { type: "array", items: { type: "string" } }, is_private: { type: "boolean" },
-  }, required: ["title","starts_at"] },
-  update_appointment: { properties: {
-    id: ID, title: { type: "string" }, starts_at: ISO_TS, ends_at: ISO_TS,
-    location: { type: "string" }, notes: { type: "string" }, all_day: { type: "boolean" },
-    recurrence: RECURRENCE, recur_interval: { type: "number" }, is_private: { type: "boolean" },
-  }, required: ["id"] },
+  create_appointment: {
+    properties: {
+      title: { type: "string" },
+      starts_at: ISO_TS,
+      ends_at: ISO_TS,
+      location: { type: "string" },
+      notes: { type: "string" },
+      all_day: { type: "boolean" },
+      recurrence: RECURRENCE,
+      recur_interval: { type: "number" },
+      byweekday: { type: "array", items: { type: "string" } },
+      is_private: { type: "boolean" },
+    },
+    required: ["title", "starts_at"],
+  },
+  update_appointment: {
+    properties: {
+      id: ID,
+      title: { type: "string" },
+      starts_at: ISO_TS,
+      ends_at: ISO_TS,
+      location: { type: "string" },
+      notes: { type: "string" },
+      all_day: { type: "boolean" },
+      recurrence: RECURRENCE,
+      recur_interval: { type: "number" },
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
   complete_appointment: { properties: { id: ID }, required: ["id"] },
   delete_appointment: { properties: { id: ID }, required: ["id"] },
   // priorities
-  create_priority: { properties: {
-    title: { type: "string" }, note: { type: "string" }, due_date: ISO_DATE, is_private: { type: "boolean" },
-  }, required: ["title"] },
-  update_priority: { properties: { id: ID, title: { type: "string" }, note: { type: "string" }, due_date: ISO_DATE, is_private: { type: "boolean" } }, required: ["id"] },
+  create_priority: {
+    properties: {
+      title: { type: "string" },
+      note: { type: "string" },
+      due_date: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["title"],
+  },
+  update_priority: {
+    properties: {
+      id: ID,
+      title: { type: "string" },
+      note: { type: "string" },
+      due_date: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
   complete_priority: { properties: { id: ID }, required: ["id"] },
   delete_priority: { properties: { id: ID }, required: ["id"] },
   // tasks
-  create_task: { properties: {
-    title: { type: "string" }, area: { type: "string", enum: ["todo","house","business"] },
-    due_date: ISO_DATE, is_private: { type: "boolean" },
-  }, required: ["title"] },
-  update_task: { properties: { id: ID, title: { type: "string" }, area: { type: "string", enum: ["todo","house","business"] }, due_date: ISO_DATE, is_private: { type: "boolean" } }, required: ["id"] },
+  create_task: {
+    properties: {
+      title: { type: "string" },
+      area: { type: "string", enum: ["todo", "house", "business"] },
+      due_date: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["title"],
+  },
+  update_task: {
+    properties: {
+      id: ID,
+      title: { type: "string" },
+      area: { type: "string", enum: ["todo", "house", "business"] },
+      due_date: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
   complete_task: { properties: { id: ID }, required: ["id"] },
   delete_task: { properties: { id: ID }, required: ["id"] },
   // expenses
-  create_expense: { properties: {
-    name: { type: "string" }, amount: { type: "number" },
-    category: { type: "string" }, due_date: ISO_DATE,
-    recurrence: RECURRENCE, is_private: { type: "boolean" },
-    payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense (e.g. 'Chase Sapphire')" },
-    payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card (exactly 4 numeric digits)" },
-    reimbursable: { type: "boolean", description: "True when this expense needs reimbursement (the 'Needs reimbursement' toggle)" },
-    reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. an employer like 'Woody Ford'" },
-  }, required: ["name","amount"] },
-  update_expense: { properties: { id: ID, name: { type: "string" }, amount: { type: "number" }, category: { type: "string" }, due_date: ISO_DATE, recurrence: RECURRENCE, paid: { type: "boolean" }, is_private: { type: "boolean" }, payment_account_name: { type: "string", description: "Friendly name of the card/account paying this expense" }, payment_account_last4: { type: "string", description: "Last 4 digits of the payment account/card" }, reimbursable: { type: "boolean", description: "Set the 'Needs reimbursement' toggle on or off; turning it off clears reimbursement progress" }, reimburse_from: { type: "string", description: "Who reimburses this expense, e.g. 'Woody Ford'" } }, required: ["id"] },
+  create_expense: {
+    properties: {
+      name: { type: "string" },
+      amount: { type: "number" },
+      category: { type: "string" },
+      due_date: ISO_DATE,
+      recurrence: RECURRENCE,
+      is_private: { type: "boolean" },
+      payment_account_name: {
+        type: "string",
+        description:
+          "Friendly name of the card/account paying this expense (e.g. 'Chase Sapphire')",
+      },
+      payment_account_last4: {
+        type: "string",
+        description: "Last 4 digits of the payment account/card (exactly 4 numeric digits)",
+      },
+      reimbursable: {
+        type: "boolean",
+        description:
+          "True when this expense needs reimbursement (the 'Needs reimbursement' toggle)",
+      },
+      reimburse_from: {
+        type: "string",
+        description: "Who reimburses this expense, e.g. an employer like 'Woody Ford'",
+      },
+    },
+    required: ["name", "amount"],
+  },
+  update_expense: {
+    properties: {
+      id: ID,
+      name: { type: "string" },
+      amount: { type: "number" },
+      category: { type: "string" },
+      due_date: ISO_DATE,
+      recurrence: RECURRENCE,
+      paid: { type: "boolean" },
+      is_private: { type: "boolean" },
+      payment_account_name: {
+        type: "string",
+        description: "Friendly name of the card/account paying this expense",
+      },
+      payment_account_last4: {
+        type: "string",
+        description: "Last 4 digits of the payment account/card",
+      },
+      reimbursable: {
+        type: "boolean",
+        description:
+          "Set the 'Needs reimbursement' toggle on or off; turning it off clears reimbursement progress",
+      },
+      reimburse_from: {
+        type: "string",
+        description: "Who reimburses this expense, e.g. 'Woody Ford'",
+      },
+    },
+    required: ["id"],
+  },
   mark_expense_paid: { properties: { id: ID, paid: { type: "boolean" } }, required: ["id"] },
-  set_expense_reimbursement: { properties: { id: ID, stage: { type: "string", enum: ["pending","submitted","reimbursed"], description: "Reimbursement stage to move this expense to" }, reimburse_from: { type: "string", description: "Optionally set or change who reimburses this expense" } }, required: ["id","stage"] },
+  set_expense_reimbursement: {
+    properties: {
+      id: ID,
+      stage: {
+        type: "string",
+        enum: ["pending", "submitted", "reimbursed"],
+        description: "Reimbursement stage to move this expense to",
+      },
+      reimburse_from: {
+        type: "string",
+        description: "Optionally set or change who reimburses this expense",
+      },
+    },
+    required: ["id", "stage"],
+  },
   delete_expense: { properties: { id: ID }, required: ["id"] },
   // pawn
-  create_pawn_item: { properties: { item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, is_private: { type: "boolean" } }, required: ["item","amount"] },
-  update_pawn_item: { properties: { id: ID, item: { type: "string" }, amount: { type: "number" }, deadline: ISO_DATE, status: { type: "string", enum: ["active","redeemed","forfeited"] }, is_private: { type: "boolean" } }, required: ["id"] },
-  update_pawn_status: { properties: { id: ID, status: { type: "string", enum: ["active","redeemed","forfeited"] } }, required: ["id","status"] },
+  create_pawn_item: {
+    properties: {
+      item: { type: "string" },
+      amount: { type: "number" },
+      deadline: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["item", "amount"],
+  },
+  update_pawn_item: {
+    properties: {
+      id: ID,
+      item: { type: "string" },
+      amount: { type: "number" },
+      deadline: ISO_DATE,
+      status: { type: "string", enum: ["active", "redeemed", "forfeited"] },
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
+  update_pawn_status: {
+    properties: { id: ID, status: { type: "string", enum: ["active", "redeemed", "forfeited"] } },
+    required: ["id", "status"],
+  },
   delete_pawn_item: { properties: { id: ID }, required: ["id"] },
   // grocery
-  add_grocery_item: { properties: { name: { type: "string" }, qty: { type: "number" }, category: { type: "string" }, is_private: { type: "boolean" } }, required: ["name"] },
-  update_grocery_item: { properties: { id: ID, name: { type: "string" }, qty: { type: "number" }, unit: { type: "string" }, category: { type: "string" }, note: { type: "string" }, aisle: { type: "string" }, est_price: { type: "number" }, checked: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  add_grocery_item: {
+    properties: {
+      name: { type: "string" },
+      qty: { type: "number" },
+      category: { type: "string" },
+      is_private: { type: "boolean" },
+    },
+    required: ["name"],
+  },
+  update_grocery_item: {
+    properties: {
+      id: ID,
+      name: { type: "string" },
+      qty: { type: "number" },
+      unit: { type: "string" },
+      category: { type: "string" },
+      note: { type: "string" },
+      aisle: { type: "string" },
+      est_price: { type: "number" },
+      checked: { type: "boolean" },
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
   mark_grocery_bought: { properties: { id: ID }, required: ["id"] },
   remove_grocery_item: { properties: { id: ID }, required: ["id"] },
   // phone calls
-  list_calls: { properties: { status: { type: "string", enum: ["pending","completed","missed","voicemail","no_answer","follow_up","cancelled"] }, open_only: { type: "boolean", description: "Default true — only pending/follow-up calls" } } },
-  create_call: { properties: { contact_name: { type: "string" }, phone: { type: "string", description: "Phone number, E.164 preferred (e.g. +18175551234)" }, purpose: { type: "string" }, scheduled_at: ISO_TS, is_private: { type: "boolean" } }, required: ["contact_name"] },
-  update_call: { properties: { id: ID, contact_name: { type: "string" }, phone: { type: "string" }, purpose: { type: "string" }, scheduled_at: ISO_TS, status: { type: "string", enum: ["pending","completed","missed","voicemail","no_answer","follow_up","cancelled"] }, disposition: { type: "string" }, follow_up_at: ISO_TS, is_private: { type: "boolean" } }, required: ["id"] },
-  complete_call: { properties: { id: ID, disposition: { type: "string", description: "What happened on the call" } }, required: ["id"] },
+  list_calls: {
+    properties: {
+      status: {
+        type: "string",
+        enum: [
+          "pending",
+          "completed",
+          "missed",
+          "voicemail",
+          "no_answer",
+          "follow_up",
+          "cancelled",
+        ],
+      },
+      open_only: { type: "boolean", description: "Default true — only pending/follow-up calls" },
+    },
+  },
+  create_call: {
+    properties: {
+      contact_name: { type: "string" },
+      phone: { type: "string", description: "Phone number, E.164 preferred (e.g. +18175551234)" },
+      purpose: { type: "string" },
+      scheduled_at: ISO_TS,
+      is_private: { type: "boolean" },
+    },
+    required: ["contact_name"],
+  },
+  update_call: {
+    properties: {
+      id: ID,
+      contact_name: { type: "string" },
+      phone: { type: "string" },
+      purpose: { type: "string" },
+      scheduled_at: ISO_TS,
+      status: {
+        type: "string",
+        enum: [
+          "pending",
+          "completed",
+          "missed",
+          "voicemail",
+          "no_answer",
+          "follow_up",
+          "cancelled",
+        ],
+      },
+      disposition: { type: "string" },
+      follow_up_at: ISO_TS,
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
+  complete_call: {
+    properties: {
+      id: ID,
+      disposition: { type: "string", description: "What happened on the call" },
+    },
+    required: ["id"],
+  },
   delete_call: { properties: { id: ID }, required: ["id"] },
-  list_contacts: { properties: { search: { type: "string", description: "Match on name, label or number" }, favorites_only: { type: "boolean" } } },
-  create_contact: { properties: { name: { type: "string" }, phone: { type: "string", description: "E.164 preferred, e.g. +18175551234" }, label: { type: "string", description: "mobile | home | work | business | billing | support | family | other" }, notes: { type: "string" }, favorite: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["name","phone"] },
-  update_contact: { properties: { id: ID, name: { type: "string" }, phone: { type: "string" }, label: { type: "string" }, notes: { type: "string" }, favorite: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  list_contacts: {
+    properties: {
+      search: { type: "string", description: "Match on name, label or number" },
+      favorites_only: { type: "boolean" },
+    },
+  },
+  create_contact: {
+    properties: {
+      name: { type: "string" },
+      phone: { type: "string", description: "E.164 preferred, e.g. +18175551234" },
+      label: {
+        type: "string",
+        description: "mobile | home | work | business | billing | support | family | other",
+      },
+      notes: { type: "string" },
+      favorite: { type: "boolean" },
+      is_private: { type: "boolean" },
+    },
+    required: ["name", "phone"],
+  },
+  update_contact: {
+    properties: {
+      id: ID,
+      name: { type: "string" },
+      phone: { type: "string" },
+      label: { type: "string" },
+      notes: { type: "string" },
+      favorite: { type: "boolean" },
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
   delete_contact: { properties: { id: ID }, required: ["id"] },
-  confirm_outbound_call: { properties: {
-    phone: { type: "string", description: "Number to dial, E.164 preferred. Optional if contact_name / contact_id / call_id / call_me is given." },
-    contact_name: { type: "string", description: "Saved contact or call-list name to look the number up from." },
-    contact_id: ID,
-    call_id: ID,
-    call_me: { type: "boolean", description: "True to ring the user's own profile number." },
-    scheduled_at: ISO_TS,
-    purpose: { type: "string" },
-  } },
-  schedule_outbound_call: { properties: {
-    confirmation_token: { type: "string", description: "Token returned by confirm_outbound_call. REQUIRED — obtain it and get a spoken yes first." },
-    phone: { type: "string", description: "Number to dial, E.164 preferred (e.g. +18175551234). Optional if call_id, contact_name, contact_id or call_me is given." },
-    contact_name: { type: "string", description: "Who to call; looks up a saved contact, then the call list." },
-    contact_id: ID,
-    call_id: ID,
-    call_me: { type: "boolean", description: "True to call the user back on their own profile phone number." },
-    scheduled_at: ISO_TS,
-    purpose: { type: "string", description: "What the call is about; passed to the agent placing the call." },
-    first_message: { type: "string", description: "Optional opening line for the outbound agent." },
-  } },
-  cancel_outbound_call: { properties: { batch_id: { type: "string", description: "batch_id returned by schedule_outbound_call" } }, required: ["batch_id"] },
+  confirm_outbound_call: {
+    properties: {
+      phone: {
+        type: "string",
+        description:
+          "Number to dial, E.164 preferred. Optional if contact_name / contact_id / call_id / call_me is given.",
+      },
+      contact_name: {
+        type: "string",
+        description: "Saved contact or call-list name to look the number up from.",
+      },
+      contact_id: ID,
+      call_id: ID,
+      call_me: { type: "boolean", description: "True to ring the user's own profile number." },
+      scheduled_at: ISO_TS,
+      purpose: { type: "string" },
+    },
+  },
+  schedule_outbound_call: {
+    properties: {
+      confirmation_token: {
+        type: "string",
+        description:
+          "Token returned by confirm_outbound_call. REQUIRED — obtain it and get a spoken yes first.",
+      },
+      phone: {
+        type: "string",
+        description:
+          "Number to dial, E.164 preferred (e.g. +18175551234). Optional if call_id, contact_name, contact_id or call_me is given.",
+      },
+      contact_name: {
+        type: "string",
+        description: "Who to call; looks up a saved contact, then the call list.",
+      },
+      contact_id: ID,
+      call_id: ID,
+      call_me: {
+        type: "boolean",
+        description: "True to call the user back on their own profile phone number.",
+      },
+      scheduled_at: ISO_TS,
+      purpose: {
+        type: "string",
+        description: "What the call is about; passed to the agent placing the call.",
+      },
+      first_message: {
+        type: "string",
+        description: "Optional opening line for the outbound agent.",
+      },
+    },
+  },
+  cancel_outbound_call: {
+    properties: {
+      batch_id: { type: "string", description: "batch_id returned by schedule_outbound_call" },
+    },
+    required: ["batch_id"],
+  },
   // scheduling / privacy / vault
-  schedule_item: { properties: { kind: { type: "string", enum: ["priorities","tasks","expenses","pawn_items"] }, id: ID, date: ISO_DATE }, required: ["kind","id","date"] },
-  set_item_private: { properties: { kind: { type: "string", enum: ["priorities","tasks","expenses","pawn_items","grocery_items"] }, id: ID, is_private: { type: "boolean" } }, required: ["kind","id","is_private"] },
-  add_vault_note: { properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] },
-  update_vault_note: { properties: { id: ID, title: { type: "string" }, body: { type: "string" } }, required: ["id"] },
+  schedule_item: {
+    properties: {
+      kind: { type: "string", enum: ["priorities", "tasks", "expenses", "pawn_items"] },
+      id: ID,
+      date: ISO_DATE,
+    },
+    required: ["kind", "id", "date"],
+  },
+  set_item_private: {
+    properties: {
+      kind: {
+        type: "string",
+        enum: ["priorities", "tasks", "expenses", "pawn_items", "grocery_items"],
+      },
+      id: ID,
+      is_private: { type: "boolean" },
+    },
+    required: ["kind", "id", "is_private"],
+  },
+  add_vault_note: {
+    properties: { title: { type: "string" }, body: { type: "string" } },
+    required: ["title"],
+  },
+  update_vault_note: {
+    properties: { id: ID, title: { type: "string" }, body: { type: "string" } },
+    required: ["id"],
+  },
   delete_vault_note: { properties: { id: ID }, required: ["id"] },
   read_vault_note: { properties: { id: ID }, required: ["id"] },
   // admin
   admin_list_users: { properties: { limit: { type: "number" }, search: { type: "string" } } },
   admin_list_audit: { properties: { limit: { type: "number" } } },
   admin_list_messages: { properties: { only_open: { type: "boolean" } } },
-  admin_grant_role: { properties: { user_id: ID, role: { type: "string", enum: ["admin","moderator","user"] } }, required: ["user_id","role"] },
-  admin_revoke_role: { properties: { user_id: ID, role: { type: "string", enum: ["admin","moderator","user"] } }, required: ["user_id","role"] },
-  admin_resolve_message: { properties: { id: ID, resolved: { type: "boolean" } }, required: ["id"] },
-  admin_override_subscription: { properties: { user_id: ID, plan: { type: "string", enum: ["free","pro","family"] }, status: { type: "string", enum: ["trialing","active","past_due","canceled","expired"] }, trial_ends_at: ISO_TS }, required: ["user_id","plan","status"] },
+  admin_grant_role: {
+    properties: { user_id: ID, role: { type: "string", enum: ["admin", "moderator", "user"] } },
+    required: ["user_id", "role"],
+  },
+  admin_revoke_role: {
+    properties: { user_id: ID, role: { type: "string", enum: ["admin", "moderator", "user"] } },
+    required: ["user_id", "role"],
+  },
+  admin_resolve_message: {
+    properties: { id: ID, resolved: { type: "boolean" } },
+    required: ["id"],
+  },
+  admin_override_subscription: {
+    properties: {
+      user_id: ID,
+      plan: { type: "string", enum: ["free", "pro", "family"] },
+      status: { type: "string", enum: ["trialing", "active", "past_due", "canceled", "expired"] },
+      trial_ends_at: ISO_TS,
+    },
+    required: ["user_id", "plan", "status"],
+  },
   admin_end_trial: { properties: { user_id: ID }, required: ["user_id"] },
 };
 
 /** Tools that should require spoken confirmation from the user. */
 const DESTRUCTIVE = new Set<string>([
-  "delete_priority","delete_task","delete_expense","delete_pawn_item",
-  "delete_appointment","delete_vault_note","remove_grocery_item",
-  "admin_grant_role","admin_revoke_role","admin_end_trial","admin_override_subscription",
-  "delete_call","schedule_outbound_call","cancel_outbound_call",
+  "delete_priority",
+  "delete_task",
+  "delete_expense",
+  "delete_pawn_item",
+  "delete_appointment",
+  "delete_vault_note",
+  "remove_grocery_item",
+  "admin_grant_role",
+  "admin_revoke_role",
+  "admin_end_trial",
+  "admin_override_subscription",
+  "delete_call",
+  "schedule_outbound_call",
+  "cancel_outbound_call",
 ]);
 
 type ElResult = { ok: boolean; status: number; body: any };
@@ -220,7 +629,9 @@ async function elFetch(apiKey: string, path: string, init?: RequestInit): Promis
   });
   const text = await res.text();
   let body: any = text;
-  try { body = JSON.parse(text); } catch {}
+  try {
+    body = JSON.parse(text);
+  } catch {}
   return { ok: res.ok, status: res.status, body };
 }
 
@@ -262,28 +673,28 @@ function buildToolDefs(toolBearer: string) {
     };
     if (schema?.required?.length) (argsProp as any).required = schema.required;
     return {
-    type: "webhook" as const,
-    name,
-    description: describeTool(name),
-    response_timeout_secs: 20,
+      type: "webhook" as const,
+      name,
+      description: describeTool(name),
+      response_timeout_secs: 20,
       // ElevenLabs honors this on workspace tools to require spoken
       // confirmation before the agent invokes the webhook.
       confirmation_required: DESTRUCTIVE.has(name) ? true : undefined,
-    api_schema: {
-      url: webhookUrl,
-      method: "POST" as const,
-      request_headers,
-      request_body_schema: {
-        type: "object",
+      api_schema: {
+        url: webhookUrl,
+        method: "POST" as const,
+        request_headers,
+        request_body_schema: {
+          type: "object",
           required: ["tool", "session_token"],
-        properties: {
-          tool: { type: "string", constant_value: name },
+          properties: {
+            tool: { type: "string", constant_value: name },
             session_token: { type: "string", dynamic_variable: "session_token" },
             conversation_id: { type: "string", dynamic_variable: "conversation_id" },
             args: argsProp,
+          },
         },
       },
-    },
     };
   });
 }
@@ -311,23 +722,32 @@ function ensureDescriptions(props: Record<string, Prop>): Record<string, Prop> {
 
 function describeTool(name: string): string {
   const m: Record<string, string> = {
-    list_everything: "Full read-only snapshot of every list (priorities, tasks, expenses, pawn, grocery, appointments, subscription). Call at the start of every session and after any mutation so context stays fresh. Pass include_private:true only if the user has unlocked private items.",
+    list_everything:
+      "Full read-only snapshot of every list (priorities, tasks, expenses, pawn, grocery, appointments, subscription). Call at the start of every session and after any mutation so context stays fresh. Pass include_private:true only if the user has unlocked private items.",
     list_calendar: "Date-range view across tasks, expenses, pawn deadlines, and appointments.",
     list_priorities: "List the user's top priorities.",
     list_tasks: "List active tasks. Optional area filter (todo/house/business/...).",
-    list_expenses: "List the user's expenses with due dates, payment account, whether reimbursement is needed (reimbursable), who reimburses (reimburse_from), and reimbursement_status (not_reimbursable|pending|submitted|reimbursed). Optional filters: reimbursable_only, reimbursement_status.",
+    list_expenses:
+      "List the user's expenses with due dates, payment account, whether reimbursement is needed (reimbursable), who reimburses (reimburse_from), and reimbursement_status (not_reimbursable|pending|submitted|reimbursed). Optional filters: reimbursable_only, reimbursement_status.",
     list_pawn: "List active pawn items with deadlines.",
     list_grocery: "List unchecked grocery items.",
     list_appointments: "List appointments. Includes recurrence info.",
     list_vault_notes: "List private vault notes (titles only).",
-    list_documents: "List uploaded documents (bills, receipts, statements). Optional args: category (bill|receipt|statement|insurance|tax|contract|id|medical|vehicle|other), search (title contains).",
-    get_document_link: "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
+    list_documents:
+      "List uploaded documents (bills, receipts, statements). Optional args: category (bill|receipt|statement|insurance|tax|contract|id|medical|vehicle|other), search (title contains).",
+    get_document_link:
+      "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     list_vault_items: "List all items flagged private across every list.",
-    get_profile: "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
-    list_assistant_looks: "List the available assistant avatar 'Looks' (Atlas, Juniper, Orion, Aurora) and which one is currently selected.",
-    set_assistant_look: "Change the assistant's avatar 'Look' by name or id. Returns spoken_confirmation — read that sentence back to the user verbatim so they hear the change confirmed.",
-    update_profile: "Update one or more profile fields. Args may include any of: full_name, preferred_name, email, phone, address, birthday (YYYY-MM-DD), timezone, pronouns, notes. Only send keys that change.",
-    create_appointment: "Create an appointment. Required: title, starts_at (ISO). Optional: ends_at, location, notes, all_day, recurrence (none|daily|weekly|monthly|yearly|custom), recur_interval, byweekday[].",
+    get_profile:
+      "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
+    list_assistant_looks:
+      "List the available assistant avatar 'Looks' (Atlas, Juniper, Orion, Aurora) and which one is currently selected.",
+    set_assistant_look:
+      "Change the assistant's avatar 'Look' by name or id. Returns spoken_confirmation — read that sentence back to the user verbatim so they hear the change confirmed.",
+    update_profile:
+      "Update one or more profile fields. Args may include any of: full_name, preferred_name, email, phone, address, birthday (YYYY-MM-DD), timezone, pronouns, notes. Only send keys that change.",
+    create_appointment:
+      "Create an appointment. Required: title, starts_at (ISO). Optional: ends_at, location, notes, all_day, recurrence (none|daily|weekly|monthly|yearly|custom), recur_interval, byweekday[].",
     update_appointment: "Update fields on an appointment by id.",
     complete_appointment: "Mark an appointment done by id.",
     delete_appointment: "Soft-delete an appointment by id.",
@@ -339,32 +759,44 @@ function describeTool(name: string): string {
     update_task: "Update a task by id.",
     complete_task: "Mark a task done by id.",
     delete_task: "Delete a task by id.",
-    create_expense: "Add an expense. Required: name, amount. Optional: reimbursable (needs reimbursement) and reimburse_from (who pays it back).",
-    update_expense: "Update fields on an expense by id (name, amount, category, due_date, recurrence, paid, is_private, payment account, reimbursable, reimburse_from).",
+    create_expense:
+      "Add an expense. Required: name, amount. Optional: reimbursable (needs reimbursement) and reimburse_from (who pays it back).",
+    update_expense:
+      "Update fields on an expense by id (name, amount, category, due_date, recurrence, paid, is_private, payment account, reimbursable, reimburse_from).",
     mark_expense_paid: "Mark an expense paid/unpaid by id.",
-    set_expense_reimbursement: "Move an expense through reimbursement stages: pending (needs submitting), submitted (sent for reimbursement), reimbursed (money received). Optionally set reimburse_from at the same time.",
+    set_expense_reimbursement:
+      "Move an expense through reimbursement stages: pending (needs submitting), submitted (sent for reimbursement), reimbursed (money received). Optionally set reimburse_from at the same time.",
     delete_expense: "Archive (soft-delete) an expense by id.",
     create_pawn_item: "Add a pawn item. Required: item, amount.",
     update_pawn_item: "Update a pawn item by id (item, amount, deadline, status, is_private).",
     update_pawn_status: "Update pawn status (active|redeemed|forfeited).",
     delete_pawn_item: "Soft-delete a pawn item by id.",
     add_grocery_item: "Add a grocery item. Required: name.",
-    update_grocery_item: "Update a grocery item by id (name, qty, unit, category, note, aisle, est_price, checked, is_private).",
+    update_grocery_item:
+      "Update a grocery item by id (name, qty, unit, category, note, aisle, est_price, checked, is_private).",
     mark_grocery_bought: "Check off a grocery item by id.",
     remove_grocery_item: "Delete a grocery item by id.",
-    list_contacts: "List the user's saved contacts (name, label, phone, notes, favorite). Use this to resolve a spoken name to a number before calling.",
-    create_contact: "Save a new contact. Required: name, phone. Optional: label (mobile/home/work/business/billing/support/family/other), notes, favorite.",
+    list_contacts:
+      "List the user's saved contacts (name, label, phone, notes, favorite). Use this to resolve a spoken name to a number before calling.",
+    create_contact:
+      "Save a new contact. Required: name, phone. Optional: label (mobile/home/work/business/billing/support/family/other), notes, favorite.",
     update_contact: "Update a saved contact by id (name, phone, label, notes, favorite).",
     delete_contact: "Remove a saved contact by id.",
-    confirm_outbound_call: "STEP 1 of placing a real call. Resolves the destination number (explicit phone, saved contact, call-list entry, or call_me) and returns spoken_confirmation, to_number_spoken, scheduled_at_spoken and a confirmation_token. Read spoken_confirmation to the user verbatim and wait for a clear yes.",
-    list_calls: "List phone calls the user needs to make (contact, number, purpose, scheduled time, status).",
-    create_call: "Add a phone call to the call list. Required: contact_name. Optional: phone, purpose, scheduled_at.",
-    update_call: "Update a call-list entry by id (contact, phone, purpose, scheduled_at, status, disposition, follow_up_at).",
+    confirm_outbound_call:
+      "STEP 1 of placing a real call. Resolves the destination number (explicit phone, saved contact, call-list entry, or call_me) and returns spoken_confirmation, to_number_spoken, scheduled_at_spoken and a confirmation_token. Read spoken_confirmation to the user verbatim and wait for a clear yes.",
+    list_calls:
+      "List phone calls the user needs to make (contact, number, purpose, scheduled time, status).",
+    create_call:
+      "Add a phone call to the call list. Required: contact_name. Optional: phone, purpose, scheduled_at.",
+    update_call:
+      "Update a call-list entry by id (contact, phone, purpose, scheduled_at, status, disposition, follow_up_at).",
     complete_call: "Mark a call completed by id, optionally with a disposition note.",
     delete_call: "Remove a call from the call list by id.",
-    schedule_outbound_call: "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at and batch_id.",
+    schedule_outbound_call:
+      "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at and batch_id.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
-    schedule_item: "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
+    schedule_item:
+      "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
@@ -417,7 +849,8 @@ export const Route = createFileRoute("/api/public/agent-sync")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const fail = checkAuth(request); if (fail) return fail;
+        const fail = checkAuth(request);
+        if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
         const AGENT = agentId();
@@ -438,11 +871,13 @@ export const Route = createFileRoute("/api/public/agent-sync")({
           missing_from_agent: missing,
           workspace_tools_count: existingTools.length,
           workspace_tools_named: existingTools.map((t) => t.tool_config?.name).filter(Boolean),
-          prompt_excerpt: agent.body?.conversation_config?.agent?.prompt?.prompt?.slice(0, 200) ?? null,
+          prompt_excerpt:
+            agent.body?.conversation_config?.agent?.prompt?.prompt?.slice(0, 200) ?? null,
         });
       },
       POST: async ({ request }) => {
-        const fail = checkAuth(request); if (fail) return fail;
+        const fail = checkAuth(request);
+        if (fail) return fail;
         const apiKey = process.env.ELEVENLABS_API_KEY;
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
@@ -488,13 +923,16 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const tool_ids = resolved.map((c) => c.id);
         const unresolved = DISPATCHER_TOOLS.filter((n) => !resolved.some((r) => r.name === n));
         if (unresolved.length) {
-          return json({
-            ok: false,
-            skipped_agent_patch: true,
-            reason: "some tools failed to upsert; agent left untouched",
-            unresolved,
-            tool_errors: errors,
-          }, 500);
+          return json(
+            {
+              ok: false,
+              skipped_agent_patch: true,
+              reason: "some tools failed to upsert; agent left untouched",
+              unresolved,
+              tool_errors: errors,
+            },
+            500,
+          );
         }
         const patch = {
           conversation_config: {
@@ -514,14 +952,17 @@ export const Route = createFileRoute("/api/public/agent-sync")({
           body: JSON.stringify(patch),
         });
 
-        return json({
-          ok: agentRes.ok && errors.length === 0,
-          agent_id: AGENT,
-          tool_upsert: resolved,
-          tool_errors: errors,
-          agent_patch_status: agentRes.status,
-          agent_patch_error: agentRes.ok ? undefined : agentRes.body,
-        }, agentRes.ok && errors.length === 0 ? 200 : 500);
+        return json(
+          {
+            ok: agentRes.ok && errors.length === 0,
+            agent_id: AGENT,
+            tool_upsert: resolved,
+            tool_errors: errors,
+            agent_patch_status: agentRes.status,
+            agent_patch_error: agentRes.ok ? undefined : agentRes.body,
+          },
+          agentRes.ok && errors.length === 0 ? 200 : 500,
+        );
       },
     },
   },
