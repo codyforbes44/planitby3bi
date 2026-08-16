@@ -287,7 +287,7 @@ export function CallsView() {
                   selected={selected.has(c.id)}
                   onSelectChange={(v) => toggleSelect(c.id, v)}
                   onLongPress={() => { setSelectMode(true); toggleSelect(c.id, true); }}
-                  trailing={trailing}
+                  trailing={<>{agentBadge}{trailing}</>}
                   menu={
                     <>
                       <DropdownMenuItem onSelect={() => setEditing({
