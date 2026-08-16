@@ -47,6 +47,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAgentProfilesRouteImport } from './routes/_authenticated/agent-profiles'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as ApiPublicSlackEventsRouteImport } from './routes/api/public/slack-events'
 import { Route as ApiPublicEmailIntakeRouteImport } from './routes/api/public/email-intake'
 import { Route as ApiPublicAgentToolsRouteImport } from './routes/api/public/agent-tools'
 import { Route as ApiPublicAgentSyncRouteImport } from './routes/api/public/agent-sync'
@@ -252,6 +253,11 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const ApiPublicSlackEventsRoute = ApiPublicSlackEventsRouteImport.update({
+  id: '/api/public/slack-events',
+  path: '/api/public/slack-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicEmailIntakeRoute = ApiPublicEmailIntakeRouteImport.update({
   id: '/api/public/email-intake',
   path: '/api/public/email-intake',
@@ -373,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
+  '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/public/google/oauth/callback': typeof ApiPublicGoogleOauthCallbackRoute
 }
@@ -424,6 +431,7 @@ export interface FileRoutesByTo {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
+  '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/api/public/google/oauth/callback': typeof ApiPublicGoogleOauthCallbackRoute
 }
@@ -478,6 +486,7 @@ export interface FileRoutesById {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
+  '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/public/google/oauth/callback': typeof ApiPublicGoogleOauthCallbackRoute
 }
@@ -532,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/email-intake'
+    | '/api/public/slack-events'
     | '/admin/'
     | '/api/public/google/oauth/callback'
   fileRoutesByTo: FileRoutesByTo
@@ -583,6 +593,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/email-intake'
+    | '/api/public/slack-events'
     | '/admin'
     | '/api/public/google/oauth/callback'
   id:
@@ -636,6 +647,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/email-intake'
+    | '/api/public/slack-events'
     | '/_authenticated/admin/'
     | '/api/public/google/oauth/callback'
   fileRoutesById: FileRoutesById
@@ -661,6 +673,7 @@ export interface RootRouteChildren {
   ApiPublicAgentSyncRoute: typeof ApiPublicAgentSyncRoute
   ApiPublicAgentToolsRoute: typeof ApiPublicAgentToolsRoute
   ApiPublicEmailIntakeRoute: typeof ApiPublicEmailIntakeRoute
+  ApiPublicSlackEventsRoute: typeof ApiPublicSlackEventsRoute
   ApiPublicGoogleOauthCallbackRoute: typeof ApiPublicGoogleOauthCallbackRoute
 }
 
@@ -932,6 +945,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/public/slack-events': {
+      id: '/api/public/slack-events'
+      path: '/api/public/slack-events'
+      fullPath: '/api/public/slack-events'
+      preLoaderRoute: typeof ApiPublicSlackEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email-intake': {
       id: '/api/public/email-intake'
       path: '/api/public/email-intake'
@@ -1125,6 +1145,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAgentSyncRoute: ApiPublicAgentSyncRoute,
   ApiPublicAgentToolsRoute: ApiPublicAgentToolsRoute,
   ApiPublicEmailIntakeRoute: ApiPublicEmailIntakeRoute,
+  ApiPublicSlackEventsRoute: ApiPublicSlackEventsRoute,
   ApiPublicGoogleOauthCallbackRoute: ApiPublicGoogleOauthCallbackRoute,
 }
 export const routeTree = rootRouteImport
