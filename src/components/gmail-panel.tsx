@@ -250,6 +250,8 @@ function GmailBody() {
         </form>
       </div>
 
+      {account === "cron" && <IntakeBar />}
+
       <div className="flex-1 overflow-y-auto">
         {messages.isLoading ? (
           <div className="space-y-3 p-4">
