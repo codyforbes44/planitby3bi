@@ -157,11 +157,12 @@ function AiBubbleBody() {
       } else if (msg?.type === "agent_tool_response") {
         const failed = msg?.tool_has_been_called === false || msg?.is_error === true;
         const name = String(msg.tool_name ?? "tool");
+        const nextStatus: Activity["status"] = failed ? "failed" : "done";
         setActivity((a) => {
           const idx = a.findIndex((x) => x.label === name && x.status === "running");
-          if (idx === -1) return [{ id: crypto.randomUUID(), label: name, status: failed ? "failed" : "done" }, ...a].slice(0, 10);
+          if (idx === -1) return [{ id: crypto.randomUUID(), label: name, status: nextStatus }, ...a].slice(0, 10);
           const next = [...a];
-          next[idx] = { ...next[idx], status: failed ? "failed" : "done" };
+          next[idx] = { ...next[idx], status: nextStatus };
           return next;
         });
       }
@@ -247,10 +248,32 @@ function AiBubbleBody() {
     if (!text) return;
     setDraft("");
     setTranscript((m) => [...m, { role: "user", text, id: crypto.randomUUID() }]);
+    setThinking(true);
     try { (conversation as any).sendUserMessage?.(text); } catch {}
   }, [draft, conversation]);
 
-  const recent = transcript.slice(-6);
+  /** Politely interrupt the agent mid-sentence (barge-in without the mic). */
+  const bargeIn = useCallback(() => {
+    try { (conversation as any).interrupt?.(); } catch {}
+    try { (conversation as any).sendUserActivity?.(); } catch {}
+    pushActivity("interrupted the assistant", "done");
+  }, [conversation, pushActivity]);
+
+  const avatarState: AvatarState = useMemo(() => {
+    if (connecting) return "connecting";
+    if (status !== "connected") return "idle";
+    if (isSpeaking) return "speaking";
+    if (thinking) return "thinking";
+    return "listening";
+  }, [connecting, status, isSpeaking, thinking]);
+
+  const currentLook = resolveLook(look);
+
+  // Keep the transcript pinned to the newest turn.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [transcript, thinking, activity]);
 
   return (
     <>
@@ -258,16 +281,14 @@ function AiBubbleBody() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 active:scale-95",
+          "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-card shadow-lg ring-1 ring-border/60 transition hover:scale-105 active:scale-95",
           "bottom-20 md:bottom-6",
           status === "connected" && "ring-4 ring-primary/30",
         )}
         aria-label={open ? "Close assistant" : "Open voice assistant"}
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
-        {status === "connected"
-          ? (isSpeaking ? <AudioLines className="h-6 w-6 animate-pulse" /> : <Mic className="h-6 w-6" />)
-          : <Mic className="h-6 w-6" />}
+        <AssistantAvatar look={look} state={avatarState} size={52} />
       </button>
 
       {open && (
@@ -279,31 +300,73 @@ function AiBubbleBody() {
             "right-4 bottom-36 w-[min(96vw,360px)] h-[min(70vh,520px)] md:bottom-24",
           )}
         >
-          <header className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div>
-              <div className="font-serif text-base">plan.It voice</div>
+          <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+            <AssistantAvatar look={look} state={avatarState} size={44} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-serif text-base">{currentLook.name} · plan.It voice</div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 {status === "connected"
-                  ? (isSpeaking ? "speaking\u2026" : "listening\u2026")
-                  : connecting ? "connecting\u2026" : "ready"}
+                  ? (isSpeaking ? "speaking…" : thinking ? "thinking…" : "listening…")
+                  : connecting ? "connecting…" : "ready"}
               </div>
             </div>
+            <button
+              onClick={() => setLooksOpen((o) => !o)}
+              className={cn("text-muted-foreground hover:text-foreground", looksOpen && "text-foreground")}
+              aria-label="Choose assistant look"
+              title="Choose assistant look"
+            >
+              <Palette className="h-4 w-4" />
+            </button>
             <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
               <X className="h-4 w-4" />
             </button>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3">
-            {recent.length === 0 ? (
+          {looksOpen && (
+            <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">Looks</div>
+              <ul className="grid grid-cols-4 gap-2">
+                {ASSISTANT_LOOKS.map((l) => (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => { void applyLook(l.id); pushActivity(`look → ${l.name}`, "done"); }}
+                      className="group flex w-full flex-col items-center gap-1"
+                      aria-pressed={look === l.id}
+                      title={l.tagline}
+                    >
+                      <span className="relative">
+                        <AssistantAvatar look={l.id} state="idle" size={44} />
+                        {look === l.id && (
+                          <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                            <Check className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground group-hover:text-foreground">{l.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
+              </p>
+            </div>
+          )}
+
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+            {transcript.length === 0 ? (
               <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">
                 <div>
+                  <AssistantAvatar look={look} state="idle" size={72} className="mx-auto mb-3" />
                   <p className="font-serif text-base text-foreground">Hi. Talk to plan.It.</p>
-                  <p className="mt-1">Try: \u201cWhat\u2019s due this week?\u201d, \u201cAdd milk to grocery,\u201d \u201cOpen the vault.\u201d</p>
+                  <p className="mt-1">Try: “What’s due this week?”, “Add milk to grocery,” “Open the vault,” “Switch your look to Aurora.”</p>
                 </div>
               </div>
             ) : (
               <ul className="space-y-3 text-sm">
-                {recent.map((m) => (
+                {transcript.map((m) => (
                   <li key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                     {m.role === "user" ? (
                       <span className="max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-primary-foreground">
@@ -314,14 +377,28 @@ function AiBubbleBody() {
                     )}
                   </li>
                 ))}
+                {thinking && (
+                  <li className="animate-pulse text-muted-foreground">Thinking…</li>
+                )}
               </ul>
             )}
 
             {activity.length > 0 && (
               <details className="mt-4 text-xs text-muted-foreground">
-                <summary className="cursor-pointer">Activity</summary>
-                <ul className="mt-1 space-y-0.5">
-                  {activity.map((a, i) => <li key={i}>{a}</li>)}
+                <summary className="cursor-pointer">Tool activity ({activity.length})</summary>
+                <ul className="mt-1 space-y-1">
+                  {activity.map((a) => (
+                    <li key={a.id} className="flex items-center gap-1.5">
+                      {a.status === "running" ? (
+                        <CircleDot className="h-3 w-3 animate-pulse text-primary" />
+                      ) : a.status === "failed" ? (
+                        <CircleX className="h-3 w-3 text-destructive" />
+                      ) : (
+                        <CircleCheck className="h-3 w-3 text-primary" />
+                      )}
+                      <span className={cn(a.status === "failed" && "text-destructive")}>{a.label}</span>
+                    </li>
+                  ))}
                 </ul>
               </details>
             )}
@@ -337,7 +414,7 @@ function AiBubbleBody() {
                 if (res.ok) {
                   setPinPrompt(false);
                   vault.unlock();
-                  setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+                  pushActivity("private access unlocked (15 min)", "done");
                   toast.success("Private access unlocked for this call");
                 } else {
                   toast.error("Incorrect vault PIN");
