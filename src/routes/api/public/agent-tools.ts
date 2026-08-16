@@ -1127,11 +1127,8 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         needs_confirmation: true,
         ...readback,
         documents: docs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
-        spoken_confirmation:
-          readback.spoken_confirmation +
-          (docs.length
-            ? ` I'll bring ${docs.length === 1 ? `the document "${docs[0].title}"` : `${docs.length} documents`} along for that call.`
-            : ""),
+        document_titles: docs.map((d) => d.title),
+        spoken_confirmation: readback.spoken_confirmation + documentsSentence(docs),
         confirmation_token: await mintCallConfirmation(
           user_id,
           readback.to_number,
@@ -1196,7 +1193,11 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
           conversation_id: result.conversation_id ?? null,
           placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
           contact_id: target.contact_id,
-          notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
+          notes:
+            `Confirmed by voice: ${readback.spoken_confirmation}` +
+            (callDocs.length
+              ? `\nDocuments: ${callDocs.map((d) => d.title).join(", ")}`
+              : ""),
           disposition:
             result.mode === "scheduled"
               ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
@@ -1223,6 +1224,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         confirmed: true,
         call: logged,
         documents: callDocs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+        document_titles: callDocs.map((d) => d.title),
       };
     }
     case "cancel_outbound_call": {
@@ -1869,6 +1871,15 @@ function joinTitles(titles: string[]): string {
   if (titles.length <= 1) return titles[0] ?? "";
   if (titles.length === 2) return `${titles[0]} and ${titles[1]}`;
   return `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
+}
+
+/** Read-back clause naming every document going along on the call. */
+function documentsSentence(docs: Array<{ title: string }>): string {
+  if (!docs.length) return "";
+  const titles = joinTitles(docs.map((d) => `"${d.title}"`));
+  return docs.length === 1
+    ? ` I'll bring the document ${titles} along for that call.`
+    : ` I'll bring ${docs.length} documents along for that call: ${titles}.`;
 }
 
 /**
