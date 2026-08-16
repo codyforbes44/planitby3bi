@@ -6,13 +6,24 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
-import { Bell, BellOff, MoonStar, RotateCcw, TestTube, UserRound, Save } from "lucide-react";
+import { Bell, BellOff, MoonStar, RotateCcw, TestTube, UserRound, Save, Palette, Check, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { useReminders } from "@/hooks/use-reminders";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
+import { getMyProfile, updateMyProfile, setAssistantLook } from "@/lib/profile.functions";
+import { listCustomLooks } from "@/lib/looks.functions";
+import { ManageLooksDialog } from "@/components/manage-looks-dialog";
+import { AssistantAvatar } from "@/components/assistant-avatar";
+import {
+  allLooks,
+  registerCustomLooks,
+  resolveLook,
+  lookReadback,
+  DEFAULT_LOOK,
+  type CustomLook,
+} from "@/lib/assistant-looks";
 import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/settings")({
