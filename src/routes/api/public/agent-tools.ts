@@ -1701,6 +1701,62 @@ async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<stri
 }
 
 /** Make sure the row the document is being attached to belongs to this user. */
+type CallDocument = {
+  id: string;
+  title: string;
+  file_name: string;
+  url: string | null;
+  summary: string | null;
+};
+
+/**
+ * Documents the agent should carry into an outbound call: resolved from
+ * `document_ids` / `document_id` / `document_search`, each with a 2-hour signed
+ * link so the callee-facing agent can reference or send the file.
+ */
+async function collectCallDocuments(
+  s: Admin,
+  own: (q: any) => any,
+  args: Record<string, any>,
+): Promise<CallDocument[]> {
+  const ids: string[] = Array.isArray(args.document_ids)
+    ? args.document_ids.map((v: unknown) => String(v))
+    : [];
+  const docs: any[] = [];
+  if (ids.length) {
+    const { data, error } = await own(
+      s
+        .from("documents")
+        .select("id,title,file_name,description,storage_path")
+        .is("deleted_at", null)
+        .eq("is_private", false)
+        .in("id", ids),
+    );
+    if (error) throw new Error(error.message);
+    docs.push(...(data ?? []));
+  } else if (args.document_id || args.document_search || args.document_title) {
+    docs.push(await resolveDocument(s, own, args));
+  }
+  const out: CallDocument[] = [];
+  for (const d of docs) {
+    let url: string | null = null;
+    if (d.storage_path) {
+      const { data: signed } = await s.storage
+        .from("documents")
+        .createSignedUrl(d.storage_path, 7200);
+      url = signed?.signedUrl ?? null;
+    }
+    out.push({
+      id: d.id,
+      title: d.title,
+      file_name: d.file_name,
+      url,
+      summary: d.description ?? null,
+    });
+  }
+  return out;
+}
+
 async function assertOwnsEntity(
   s: Admin,
   own: (q: any) => any,
