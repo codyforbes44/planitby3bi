@@ -12,8 +12,12 @@ import {
   lookReadback,
   matchLook,
   resolveLook,
-  type AssistantLookId,
+  allLooks,
+  registerCustomLooks,
+  type CustomLook,
 } from "@/lib/assistant-looks";
+import { listCustomLooks } from "@/lib/looks.functions";
+import { ManageLooksDialog } from "@/components/manage-looks-dialog";
 import { useVault } from "@/stores/vault";
 import {
   Mic,
@@ -26,6 +30,7 @@ import {
   Hand,
   Palette,
   Check,
+  Settings2,
   CircleDot,
   CircleCheck,
   CircleX,
