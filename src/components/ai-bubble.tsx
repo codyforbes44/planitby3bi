@@ -313,10 +313,12 @@ function AiBubbleBody() {
             // Threaded into every tool webhook payload so admin/voice logs
             // can correlate tool calls back to one conversation.
             conversation_id: conversationId,
-            // Agent identity so Jessica can reference her own contact details.
-            agent_name: "Jessica",
-            agent_phone: "+18175338844",
-            agent_email: "planit.cron@gmail.com",
+            // Active agent contact profile so the agent can reference the
+            // right identity and contact details.
+            agent_name: activeContact.name,
+            agent_role: activeContact.role,
+            agent_phone: activeContact.phone,
+            agent_email: activeContact.email,
           },
         } as any);
       } catch (e: any) {
@@ -325,7 +327,7 @@ function AiBubbleBody() {
         setConnecting(false);
       }
     },
-    [conversation, getToken],
+    [conversation, getToken, activeContact],
   );
 
   const stop = useCallback(async () => {
