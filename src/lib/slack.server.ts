@@ -97,22 +97,68 @@ export async function lookupByEmail(email: string): Promise<string | null> {
   }
 }
 
-/** Resolve the #plan-it channel id (env override, else by name). */
-export async function planitChannelId(): Promise<string | null> {
-  const configured = process.env["SLACK_PLANIT_CHANNEL_ID"];
-  if (configured) return configured;
+export type SlackChannel = { id: string; name: string; is_member: boolean; is_private: boolean };
+
+/** Every channel visible to the bot, with membership flags. */
+export async function listChannels(): Promise<SlackChannel[]> {
+  const out: SlackChannel[] = [];
   let cursor = "";
   do {
     const page = await slackFetch("conversations.list", {
       query: { limit: 200, types: "public_channel,private_channel", cursor: cursor || undefined },
     });
-    const hit = (page.channels ?? []).find(
-      (c: any) => String(c.name) === PLANIT_CHANNEL_NAME,
-    );
-    if (hit?.id) return String(hit.id);
+    for (const c of page.channels ?? []) {
+      out.push({
+        id: String(c.id),
+        name: String(c.name ?? ""),
+        is_member: !!c.is_member,
+        is_private: !!c.is_private,
+      });
+    }
     cursor = page.response_metadata?.next_cursor ?? "";
   } while (cursor);
-  return null;
+  return out;
+}
+
+/**
+ * Resolve the #plan-it channel id: env override, else the channel named
+ * `plan-it`, else any channel Jessica has been invited to.
+ */
+export async function planitChannelId(): Promise<string | null> {
+  const configured = process.env["SLACK_PLANIT_CHANNEL_ID"];
+  if (configured) return configured;
+  const channels = await listChannels();
+  const named = channels.find((c) => c.name === PLANIT_CHANNEL_NAME);
+  if (named) return named.id;
+  const member = channels.find((c) => c.is_member);
+  return member ? member.id : null;
+}
+
+/** Channel ids Jessica is a member of — all of them accept commands. */
+export async function memberChannelIds(): Promise<string[]> {
+  const channels = await listChannels().catch(() => [] as SlackChannel[]);
+  return channels.filter((c) => c.is_member).map((c) => c.id);
+}
+
+/** Bot identity, granted scopes and channel memberships, for the admin panel. */
+export async function botDiagnostics(): Promise<{
+  bot: string;
+  team: string;
+  scopes: string[];
+  channels: SlackChannel[];
+}> {
+  const res = await fetch(`${SLACK_API}/auth.test`, {
+    headers: { Authorization: `Bearer ${slackBotToken()}` },
+  });
+  const scopes = (res.headers.get("x-oauth-scopes") ?? "").split(",").filter(Boolean);
+  const auth = await res.json();
+  if (!auth?.ok) throw new Error(`Slack auth.test error: ${auth?.error ?? "unknown"}`);
+  return {
+    bot: String(auth.user ?? "bot"),
+    team: String(auth.team ?? ""),
+    scopes,
+    channels: await listChannels().catch(() => [] as SlackChannel[]),
+  };
 }
 
 /** Open (or reuse) a DM channel with a Slack user. */
