@@ -6,7 +6,6 @@ const ProfileSchema = z.object({
   full_name: z.string().trim().max(120).nullable().optional(),
   preferred_name: z.string().trim().max(80).nullable().optional(),
   email: z.string().trim().email().max(255).nullable().optional(),
-  slack_email: z.string().trim().email().max(255).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
   address: z.string().trim().max(500).nullable().optional(),
   birthday: z

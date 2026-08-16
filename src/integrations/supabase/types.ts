@@ -1013,7 +1013,6 @@ export type Database = {
           preferred_name: string | null
           pronouns: string | null
           sidebar_layout: Json
-          slack_email: string | null
           timezone: string | null
           updated_at: string
           user_id: string
@@ -1030,7 +1029,6 @@ export type Database = {
           preferred_name?: string | null
           pronouns?: string | null
           sidebar_layout?: Json
-          slack_email?: string | null
           timezone?: string | null
           updated_at?: string
           user_id: string
@@ -1047,52 +1045,9 @@ export type Database = {
           preferred_name?: string | null
           pronouns?: string | null
           sidebar_layout?: Json
-          slack_email?: string | null
           timezone?: string | null
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      slack_intake_log: {
-        Row: {
-          channel: string
-          command: string | null
-          created_at: string
-          detail: string
-          id: string
-          message_ts: string
-          sender: string
-          slack_user: string
-          status: string
-          text: string
-          user_id: string | null
-        }
-        Insert: {
-          channel?: string
-          command?: string | null
-          created_at?: string
-          detail?: string
-          id?: string
-          message_ts: string
-          sender?: string
-          slack_user?: string
-          status?: string
-          text?: string
-          user_id?: string | null
-        }
-        Update: {
-          channel?: string
-          command?: string | null
-          created_at?: string
-          detail?: string
-          id?: string
-          message_ts?: string
-          sender?: string
-          slack_user?: string
-          status?: string
-          text?: string
-          user_id?: string | null
         }
         Relationships: []
       }
