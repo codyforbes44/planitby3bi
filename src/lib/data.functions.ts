@@ -211,6 +211,7 @@ export const setReimbursementStage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// ---------- Pawn ----------
 export const getReimbursementReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -230,6 +231,54 @@ export const getReimbursementReport = createServerFn({ method: "GET" })
     }));
     const email = (context.claims as { email?: string } | null)?.email ?? null;
     return { rows, email, generated_at: new Date().toISOString() };
+  });
+
+export const listPawn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ private: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase
+      .from("pawn_items")
+      .select("*")
+      .eq("is_private", !!data.private)
+      .is("deleted_at", null)
+      .order("deadline", { ascending: true, nullsFirst: false });
+    if (res.error) throw new Error(res.error.message);
+    return res.data ?? [];
+  });
+
+export const upsertPawn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid().optional(),
+    item: z.string().min(1),
+    amount: z.number().nonnegative(),
+    deadline: z.string().nullable().optional(),
+    status: z.enum(["active", "redeemed", "forfeited"]).optional(),
+    is_private: z.boolean().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.id) {
+      const { id, ...patch } = data;
+      const { error } = await context.supabase.from("pawn_items").update(patch).eq("id", id);
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    const { error } = await context.supabase.from("pawn_items").insert({ ...data, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deletePawn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("pawn_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 // ---------- Tasks (house/business/todo) ----------
@@ -330,26 +379,28 @@ export const seedInitial = createServerFn({ method: "POST" })
 export const getTodaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [priorities, expenses, tasks] = await Promise.all([
+    const [priorities, pawn, expenses, tasks] = await Promise.all([
       context.supabase.from("priorities").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("status", "active").eq("is_private", false).is("deleted_at", null).order("deadline"),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
       context.supabase.from("tasks").select("*").eq("done", false).eq("is_private", false).is("deleted_at", null),
     ]);
     return {
       priorities: priorities.data ?? [],
+      pawn: pawn.data ?? [],
       expenses: expenses.data ?? [],
       tasks: tasks.data ?? [],
     };
   });
 
 // ---------- Bulk delete ----------
-const BulkKind = z.enum(["priorities", "expenses", "tasks", "calls"]);
+const BulkKind = z.enum(["priorities", "expenses", "pawn_items", "tasks", "calls"]);
 export const bulkDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: BulkKind, ids: z.array(z.string().uuid()).min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     // Soft-delete kinds that have a deleted_at column; hard-delete the rest.
-    const softKinds = new Set(["priorities", "tasks"]);
+    const softKinds = new Set(["priorities", "tasks", "pawn_items"]);
     const table = context.supabase.from(data.kind) as unknown as {
       update: (p: Record<string, unknown>) => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
       delete: () => { in: (col: string, vals: string[]) => Promise<{ error: { message: string } | null }> };
@@ -380,21 +431,25 @@ export const getDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const [priorities, expenses, tasks, changedP, changedE, changedT] = await Promise.all([
+    const [priorities, pawn, expenses, tasks, changedP, changedE, changedPw, changedT] = await Promise.all([
       context.supabase.from("priorities").select("*").eq("is_private", false).is("deleted_at", null).order("position"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", false).is("deleted_at", null).order("deadline", { nullsFirst: false }),
       context.supabase.from("expenses").select("*").eq("is_private", false).order("due_date", { nullsFirst: false }),
       context.supabase.from("tasks").select("*").eq("is_private", false).is("deleted_at", null).order("created_at", { ascending: false }),
       context.supabase.from("priorities").select("id,title,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
       context.supabase.from("expenses").select("id,name,updated_at,paid").eq("is_private", false).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
+      context.supabase.from("pawn_items").select("id,item,updated_at,status").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
       context.supabase.from("tasks").select("id,title,area,updated_at,done").eq("is_private", false).is("deleted_at", null).gte("updated_at", since).order("updated_at", { ascending: false }).limit(10),
     ]);
     return {
       priorities: priorities.data ?? [],
+      pawn: pawn.data ?? [],
       expenses: expenses.data ?? [],
       tasks: tasks.data ?? [],
       changed: {
         priorities: changedP.data ?? [],
         expenses: changedE.data ?? [],
+        pawn: changedPw.data ?? [],
         tasks: changedT.data ?? [],
       },
     };
@@ -415,10 +470,11 @@ function toCsv(rows: Record<string, unknown>[]): string {
 export const exportBundle = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [priorities, expenses, tasks, grocery, areas, vaultNotes, calls, appointments, profile] =
+    const [priorities, expenses, pawn, tasks, grocery, areas, vaultNotes, calls, appointments, profile] =
       await Promise.all([
         context.supabase.from("priorities").select("*").is("deleted_at", null).order("position"),
         context.supabase.from("expenses").select("*").order("due_date", { nullsFirst: false }).order("created_at"),
+        context.supabase.from("pawn_items").select("*").is("deleted_at", null).order("deadline", { nullsFirst: false }),
         context.supabase.from("tasks").select("*").is("deleted_at", null).order("area").order("created_at"),
         context.supabase.from("grocery_items").select("*").order("category").order("position"),
         context.supabase.from("task_areas").select("*").order("position"),
@@ -430,6 +486,7 @@ export const exportBundle = createServerFn({ method: "GET" })
     return {
       priorities: priorities.data ?? [],
       expenses: expenses.data ?? [],
+      pawn: pawn.data ?? [],
       tasks: tasks.data ?? [],
       grocery: grocery.data ?? [],
       areas: areas.data ?? [],
@@ -441,6 +498,7 @@ export const exportBundle = createServerFn({ method: "GET" })
       csv: {
         "priorities.csv": toCsv((priorities.data ?? []) as any),
         "expenses.csv": toCsv((expenses.data ?? []) as any),
+        "pawn.csv": toCsv((pawn.data ?? []) as any),
         "tasks.csv": toCsv((tasks.data ?? []) as any),
         "grocery.csv": toCsv((grocery.data ?? []) as any),
         "areas.csv": toCsv((areas.data ?? []) as any),
@@ -452,7 +510,7 @@ export const exportBundle = createServerFn({ method: "GET" })
   });
 
 // ---------- Range queries (calendar / per-list range filters) ----------
-const KindEnum = z.enum(["priorities", "expenses", "tasks"]);
+const KindEnum = z.enum(["priorities", "expenses", "pawn", "tasks"]);
 const RangeInput = z.object({
   /** ISO date YYYY-MM-DD inclusive */
   from: z.string(),
@@ -499,6 +557,18 @@ export const listByRange = createServerFn({ method: "GET" })
                 : `and(due_date.gte.${from},due_date.lte.${to})`,
             )
         : Promise.resolve({ data: [] as any[] }),
+      want("pawn")
+        ? context.supabase
+            .from("pawn_items")
+            .select("*")
+            .eq("is_private", false)
+            .is("deleted_at", null)
+            .or(
+              includeCompleted
+                ? `and(deadline.gte.${from},deadline.lte.${to}),and(updated_at.gte.${fromTs},updated_at.lte.${toTs})`
+                : `and(deadline.gte.${from},deadline.lte.${to})`,
+            )
+        : Promise.resolve({ data: [] as any[] }),
       want("tasks")
         ? context.supabase
             .from("tasks")
@@ -512,10 +582,11 @@ export const listByRange = createServerFn({ method: "GET" })
             )
         : Promise.resolve({ data: [] as any[] }),
     ] as const;
-    const [p, e, t] = await Promise.all(tasks);
+    const [p, e, pw, t] = await Promise.all(tasks);
     return {
       priorities: p.data ?? [],
       expenses: e.data ?? [],
+      pawn: pw.data ?? [],
       tasks: t.data ?? [],
     };
   });
@@ -532,7 +603,7 @@ export const listHistory = createServerFn({ method: "GET" })
     const fromTs = `${from}T00:00:00`;
     const toTs = `${to}T23:59:59`;
 
-    const [p, e, t] = await Promise.all([
+    const [p, e, pw, t] = await Promise.all([
       want("priorities")
         ? context.supabase
             .from("priorities")
@@ -554,6 +625,17 @@ export const listHistory = createServerFn({ method: "GET" })
             .lte("updated_at", toTs)
             .order("updated_at", { ascending: false })
         : Promise.resolve({ data: [] as any[] }),
+      want("pawn")
+        ? context.supabase
+            .from("pawn_items")
+            .select("*")
+            .neq("status", "active")
+            .eq("is_private", false)
+            .is("deleted_at", null)
+            .gte("updated_at", fromTs)
+            .lte("updated_at", toTs)
+            .order("updated_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
       want("tasks")
         ? context.supabase
             .from("tasks")
@@ -569,6 +651,7 @@ export const listHistory = createServerFn({ method: "GET" })
     return {
       priorities: p.data ?? [],
       expenses: e.data ?? [],
+      pawn: pw.data ?? [],
       tasks: t.data ?? [],
     };
   });
@@ -869,7 +952,7 @@ export const deleteCall = createServerFn({ method: "POST" })
   });
 
 // ---------- Trash (soft-deleted items) ----------
-const TrashKind = z.enum(["priorities", "tasks", "vault_notes"]);
+const TrashKind = z.enum(["priorities", "tasks", "pawn_items", "vault_notes"]);
 export type TrashKind = z.infer<typeof TrashKind>;
 
 export interface TrashRow {
@@ -882,14 +965,16 @@ export interface TrashRow {
 export const listTrash = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [p, t, v] = await Promise.all([
+    const [p, t, pw, v] = await Promise.all([
       context.supabase.from("priorities").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
       context.supabase.from("tasks").select("id, title, area, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      context.supabase.from("pawn_items").select("id, item, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
       context.supabase.from("vault_notes").select("id, title, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
     ]);
     const rows: TrashRow[] = [];
     for (const r of p.data ?? []) rows.push({ kind: "priorities", id: r.id, label: r.title, deleted_at: r.deleted_at as string });
     for (const r of t.data ?? []) rows.push({ kind: "tasks", id: r.id, label: `${r.title}${r.area ? ` · ${r.area}` : ""}`, deleted_at: r.deleted_at as string });
+    for (const r of pw.data ?? []) rows.push({ kind: "pawn_items", id: r.id, label: r.item, deleted_at: r.deleted_at as string });
     for (const r of v.data ?? []) rows.push({ kind: "vault_notes", id: r.id, label: r.title || "Untitled note", deleted_at: r.deleted_at as string });
     return rows.sort((a, b) => (b.deleted_at ?? "").localeCompare(a.deleted_at ?? ""));
   });
@@ -926,7 +1011,7 @@ export const purgeItem = createServerFn({ method: "POST" })
 export const emptyTrash = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const kinds: TrashKind[] = ["priorities", "tasks", "vault_notes"];
+    const kinds: TrashKind[] = ["priorities", "tasks", "pawn_items", "vault_notes"];
     let total = 0;
     for (const k of kinds) {
       const { error, count } = await (context.supabase.from(k) as any)
@@ -940,7 +1025,7 @@ export const emptyTrash = createServerFn({ method: "POST" })
 
 // ---------- Global search ----------
 export type SearchHit = {
-  kind: "priority" | "task" | "expense" | "note";
+  kind: "priority" | "task" | "expense" | "pawn" | "note";
   id: string;
   title: string;
   subtitle?: string | null;
@@ -954,7 +1039,7 @@ export const searchAll = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }): Promise<SearchHit[]> => {
     const like = `%${data.q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
-    const [pri, tsk, exp, nts] = await Promise.all([
+    const [pri, tsk, exp, pwn, nts] = await Promise.all([
       context.supabase
         .from("priorities")
         .select("id,title,note,due_date")
@@ -973,6 +1058,12 @@ export const searchAll = createServerFn({ method: "GET" })
         .or(`name.ilike.${like},category.ilike.${like}`)
         .limit(8),
       context.supabase
+        .from("pawn_items")
+        .select("id,item,amount,status")
+        .is("deleted_at", null)
+        .ilike("item", like)
+        .limit(8),
+      context.supabase
         .from("vault_notes")
         .select("id,title,body")
         .is("deleted_at", null)
@@ -987,6 +1078,7 @@ export const searchAll = createServerFn({ method: "GET" })
       hits.push({ kind: "task", id: r.id, title: r.title, subtitle: (r as { project?: string }).project ?? area ?? null, to });
     }
     for (const r of exp.data ?? []) hits.push({ kind: "expense", id: r.id, title: r.name, subtitle: r.due_date ? `Due ${r.due_date} · $${Number(r.amount).toFixed(2)}` : `$${Number(r.amount).toFixed(2)}`, to: "/expenses" });
+    for (const r of pwn.data ?? []) hits.push({ kind: "pawn", id: r.id, title: r.item, subtitle: `${r.status} · $${Number(r.amount).toFixed(2)}`, to: "/pawn" });
     for (const r of nts.data ?? []) hits.push({ kind: "note", id: r.id, title: r.title, subtitle: (r as { body?: string }).body?.slice(0, 80) ?? null, to: "/vault" });
     return hits;
   });

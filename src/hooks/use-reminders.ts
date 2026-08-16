@@ -7,7 +7,7 @@ export type Reminder = {
   title: string;
   when: string;
   /** Section the item belongs to, used to honor per-section mutes. */
-  section: "priorities" | "expenses" | "tasks" | "grocery";
+  section: "priorities" | "expenses" | "pawn" | "tasks" | "grocery";
 };
 
 const FIRED_KEY = "atelier.reminders.fired.v1";

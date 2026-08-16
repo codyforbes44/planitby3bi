@@ -1,4 +1,4 @@
-export type EventKind = "priority" | "expense" | "task";
+export type EventKind = "priority" | "expense" | "pawn" | "task";
 
 export type CalendarEvent = {
   id: string;
@@ -7,7 +7,7 @@ export type CalendarEvent = {
   /** ISO date `YYYY-MM-DD` the event anchors to. */
   date: string;
   done: boolean;
-  /** Optional money amount (expenses). */
+  /** Optional money amount (expenses, pawn). */
   amount?: number;
   /** Optional sub-label (status, project, recurrence). */
   badge?: string;
@@ -18,6 +18,7 @@ export type CalendarEvent = {
 export const KIND_LABEL: Record<EventKind, string> = {
   priority: "Priority",
   expense: "Expense",
+  pawn: "One Off's",
   task: "Task",
 };
 
@@ -25,18 +26,21 @@ export const KIND_LABEL: Record<EventKind, string> = {
 export const KIND_DOT: Record<EventKind, string> = {
   priority: "bg-primary",
   expense: "bg-amber-500",
+  pawn: "bg-rose-500",
   task: "bg-emerald-500",
 };
 
 export const KIND_CHIP: Record<EventKind, string> = {
   priority: "border-primary/40 bg-primary/10 text-foreground",
   expense: "border-amber-500/40 bg-amber-500/10 text-foreground",
+  pawn: "border-rose-500/40 bg-rose-500/10 text-foreground",
   task: "border-emerald-500/40 bg-emerald-500/10 text-foreground",
 };
 
 export type RangeBundle = {
   priorities: any[];
   expenses: any[];
+  pawn: any[];
   tasks: any[];
 };
 
@@ -79,6 +83,22 @@ export function toEvents(b: RangeBundle, includeCompleted: boolean): CalendarEve
       const day = dayOf(e.updated_at);
       if (day && day !== due) {
         out.push({ id: `exp-${e.id}-paid`, kind: "expense", title: e.name, date: day, done: true, amount: Number(e.amount), badge: "paid", href: "/expenses" });
+      }
+    }
+  }
+  for (const p of b.pawn) {
+    const due = dayOf(p.deadline);
+    if (due) {
+      out.push({
+        id: `pawn-${p.id}`, kind: "pawn", title: p.item, date: due,
+        done: p.status !== "active", amount: Number(p.amount), badge: p.status,
+        href: "/pawn",
+      });
+    }
+    if (includeCompleted && p.status !== "active") {
+      const day = dayOf(p.updated_at);
+      if (day && day !== due) {
+        out.push({ id: `pawn-${p.id}-closed`, kind: "pawn", title: p.item, date: day, done: true, amount: Number(p.amount), badge: p.status, href: "/pawn" });
       }
     }
   }

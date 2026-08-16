@@ -10,6 +10,7 @@ export type Channels = { inApp: boolean; browser: boolean };
 export type Sections = {
   priorities: boolean;
   expenses: boolean;
+  pawn: boolean;
   tasks: boolean;
   grocery: boolean;
 };
@@ -32,7 +33,7 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   channels: { inApp: true, browser: true },
-  sections: { priorities: true, expenses: true, tasks: true, grocery: true },
+  sections: { priorities: true, expenses: true, pawn: true, tasks: true, grocery: true },
   leadDays: 0,
   checkIntervalMin: 1,
   quietHours: { enabled: false, start: "22:00", end: "07:00" },

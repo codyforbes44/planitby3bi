@@ -6,10 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   DOC_BUCKET, DOC_CATEGORIES, createDocument, deleteDocument,
   getDocumentLink, listDocuments, updateDocument, summarizeDocument,
-  listDocumentBuckets, setDocumentBucket,
 } from "@/lib/documents.functions";
-import { DocumentBucketsDialog } from "@/components/document-buckets-dialog";
-import { listAreas } from "@/lib/data.functions";
 import { appMeta } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,14 +63,8 @@ function DocumentsPage() {
   const del = useServerFn(deleteDocument);
   const link = useServerFn(getDocumentLink);
   const summarize = useServerFn(summarizeDocument);
-  const listBuckets = useServerFn(listDocumentBuckets);
-  const listAreasFn = useServerFn(listAreas);
-  const moveBucket = useServerFn(setDocumentBucket);
 
   const docsQ = useQuery({ queryKey: ["documents"], queryFn: () => list({}) });
-  const bucketsQ = useQuery({ queryKey: ["document-buckets"], queryFn: () => listBuckets({}) });
-  const areasQ = useQuery({ queryKey: ["areas"], queryFn: () => listAreasFn({}) });
-  const buckets = bucketsQ.data ?? [];
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -84,8 +75,6 @@ function DocumentsPage() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [filter, setFilter] = useState<string>("all");
-  const [bucketFilter, setBucketFilter] = useState<string>("all");
-  const [bucketId, setBucketId] = useState<string>("none");
   const [search, setSearch] = useState("");
   const [showUpload, setShowUpload] = useState(false);
 
@@ -118,7 +107,6 @@ function DocumentsPage() {
           file_size: file.size,
           mime_type: file.type || undefined,
           doc_date: docDate || undefined,
-          bucket_id: bucketId === "none" ? null : bucketId,
           is_private: isPrivate,
         },
       });
@@ -179,25 +167,9 @@ function DocumentsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
 
-  const assignBucket = useMutation({
-    mutationFn: (v: { id: string; bucket_id: string | null }) => moveBucket({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
-    onError: () => toast.error("Could not move document"),
-  });
-
-  const bucketLabel = (id: string | null | undefined) => {
-    const b = buckets.find((x) => x.id === id);
-    if (!b) return null;
-    const area = (areasQ.data ?? []).find((a) => a.slug === b.area_slug);
-    return area ? `${b.name} · ${area.name}` : b.name;
-  };
-
-  const inCategory = (docsQ.data ?? []).filter((d) => {
-    if (filter !== "all" && d.category !== filter) return false;
-    if (bucketFilter === "all") return true;
-    if (bucketFilter === "none") return !d.bucket_id;
-    return d.bucket_id === bucketFilter;
-  });
+  const inCategory = (docsQ.data ?? []).filter(
+    (d) => filter === "all" || d.category === filter,
+  );
   // Search ranks by title > file name > notes/summary so the likeliest document
   // is always the first card — the same ranking the voice agent uses.
   const term = search.trim();
@@ -261,18 +233,6 @@ function DocumentsPage() {
             <Label htmlFor="doc-date">Document date</Label>
             <Input id="doc-date" type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
-            <Label>Bucket</Label>
-            <Select value={bucketId} onValueChange={setBucketId}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Unfiled</SelectItem>
-                {buckets.map((b) => (
-                  <SelectItem key={b.id} value={b.id}>{bucketLabel(b.id)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           <div className="flex items-end gap-2 pb-1">
             <Switch id="doc-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
             <Label htmlFor="doc-private" className="text-sm text-muted-foreground">Mark private</Label>
@@ -329,19 +289,6 @@ function DocumentsPage() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={bucketFilter} onValueChange={setBucketFilter}>
-            <SelectTrigger className="h-11 sm:w-44" aria-label="Filter by bucket">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All buckets</SelectItem>
-              <SelectItem value="none">Unfiled</SelectItem>
-              {buckets.map((b) => (
-                <SelectItem key={b.id} value={b.id}>{bucketLabel(b.id)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <DocumentBucketsDialog />
         </div>
         {term && docs.length > 1 && (
           <p className="text-xs text-muted-foreground">
@@ -402,25 +349,6 @@ function DocumentsPage() {
                     {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
                     {formatDocDate(d as any) ? ` · ${d.doc_date ? "dated" : "added"} ${formatDocDate(d as any)}` : ""}
                   </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Bucket</span>
-                    <Select
-                      value={d.bucket_id ?? "none"}
-                      onValueChange={(v) =>
-                        assignBucket.mutate({ id: d.id, bucket_id: v === "none" ? null : v })
-                      }
-                    >
-                      <SelectTrigger className="h-10 max-w-[16rem] flex-1" aria-label="Move to bucket">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Unfiled</SelectItem>
-                        {buckets.map((b) => (
-                          <SelectItem key={b.id} value={b.id}>{bucketLabel(b.id)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-border/40 pt-2 sm:mt-2 sm:border-0 sm:pt-0">

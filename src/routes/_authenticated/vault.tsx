@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VaultScopeProvider } from "@/components/vault-scope";
 import { PrioritiesView } from "@/routes/_authenticated/priorities";
 import { ExpensesView } from "@/routes/_authenticated/expenses";
+import { PawnView } from "@/routes/_authenticated/pawn";
 import { CallsView } from "@/routes/_authenticated/calls";
 import { TaskList } from "@/components/task-list";
 import { GroceryList } from "@/components/grocery-list";
@@ -151,6 +152,7 @@ function VaultContents() {
             <TabsTrigger value="priorities">Priorities</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="expenses">Expenses</TabsTrigger>
+            <TabsTrigger value="pawn">One Off's</TabsTrigger>
             <TabsTrigger value="grocery">Grocery</TabsTrigger>
             <TabsTrigger value="calls">Calls</TabsTrigger>
             <TabsTrigger value="notes">Notes</TabsTrigger>
@@ -159,6 +161,7 @@ function VaultContents() {
           <TabsContent value="priorities"><PrioritiesView /></TabsContent>
           <TabsContent value="tasks"><VaultTasks /></TabsContent>
           <TabsContent value="expenses"><ExpensesView /></TabsContent>
+          <TabsContent value="pawn"><PawnView /></TabsContent>
           <TabsContent value="grocery"><GroceryList /></TabsContent>
           <TabsContent value="calls"><CallsView /></TabsContent>
 

@@ -20,6 +20,7 @@ import {
   Flag,
   Home,
   ListTodo,
+  Package,
   Search,
   Settings,
   ShoppingCart,
@@ -31,6 +32,7 @@ const QUICK_NAV: { label: string; to: string; icon: React.ComponentType<{ classN
   { label: "Today", to: "/today", icon: CalendarDays },
   { label: "Priorities", to: "/priorities", icon: Flag },
   { label: "Expenses", to: "/expenses", icon: Wallet },
+  { label: "One Off's", to: "/pawn", icon: Package },
   { label: "Grocery", to: "/grocery", icon: ShoppingCart },
   { label: "To-do", to: "/todo", icon: ListTodo },
   { label: "House", to: "/house", icon: Home },
@@ -45,6 +47,7 @@ const KIND_META: Record<SearchHit["kind"], { label: string; icon: React.Componen
   priority: { label: "Priorities", icon: Flag },
   task: { label: "Tasks", icon: CheckSquare },
   expense: { label: "Expenses", icon: Wallet },
+  pawn: { label: "One Off's", icon: Package },
   note: { label: "Vault", icon: FileText },
 };
 
@@ -88,7 +91,7 @@ export function CommandPalette() {
 
   const grouped = useMemo(() => {
     const out: Record<SearchHit["kind"], SearchHit[]> = {
-      priority: [], task: [], expense: [], note: [],
+      priority: [], task: [], expense: [], pawn: [], note: [],
     };
     for (const h of hits) out[h.kind].push(h);
     return out;

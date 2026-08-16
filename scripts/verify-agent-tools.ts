@@ -163,6 +163,23 @@ async function cycleExpense() {
   assert(!everything?.expenses?.some((e: any) => e.id === id), "archived expense excluded from snapshot");
 }
 
+async function cyclePawn() {
+  console.log("\n── pawn items ──");
+  const item = `Item ${tag()}`;
+  const created = await expectOk("create_pawn_item", call("create_pawn_item", {
+    item, amount: 99.99, deadline: nextDate(5),
+  }));
+  const id = created?.id;
+  assert(!!id, "create_pawn_item returned id");
+
+  await expectOk("update_pawn_item (rename)", call("update_pawn_item", { id, item: `${item} ✎` }));
+  await expectOk("update_pawn_status (resolved)", call("update_pawn_status", { id, status: "resolved" }));
+
+  await expectOk("delete_pawn_item (soft)", call("delete_pawn_item", { id }));
+  const list = await expectOk("list_pawn (post-delete)", call("list_pawn"));
+  assert(!list?.some((p: any) => p.id === id), "soft-deleted pawn item hidden from list");
+}
+
 async function cycleGrocery() {
   console.log("\n── grocery ──");
   const name = `Item ${tag()}`;
@@ -258,6 +275,7 @@ async function main() {
   await cyclePriority();
   await cycleTask();
   await cycleExpense();
+  await cyclePawn();
   await cycleGrocery();
   await cycleAppointment();
   await cycleVaultNote();

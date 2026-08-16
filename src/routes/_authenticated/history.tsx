@@ -21,13 +21,13 @@ import {
 import { Button } from "@/components/ui/button";
 
 const PRESET = z.enum(["all", "today", "week", "month", "30d", "custom"]);
-const KIND_KEY = z.enum(["prio", "exp", "task"]);
+const KIND_KEY = z.enum(["prio", "exp", "pawn", "task"]);
 
 const Search = z.object({
   preset: fallback(PRESET, "month").default("month"),
   from: z.string().optional(),
   to: z.string().optional(),
-  kinds: fallback(z.array(KIND_KEY), ["prio", "exp", "task"]).default(["prio", "exp", "task"]),
+  kinds: fallback(z.array(KIND_KEY), ["prio", "exp", "pawn", "task"]).default(["prio", "exp", "pawn", "task"]),
 });
 
 export const Route = createFileRoute("/_authenticated/history")({
@@ -57,8 +57,8 @@ function HistoryPage() {
     [search.preset, search.from, search.to],
   );
   const kinds = search.kinds as Array<z.infer<typeof KIND_KEY>>;
-  const serverKinds: Array<"priorities" | "expenses" | "tasks"> = kinds.map(
-    (k) => k === "prio" ? "priorities" : k === "exp" ? "expenses" : "tasks",
+  const serverKinds: Array<"priorities" | "expenses" | "pawn" | "tasks"> = kinds.map(
+    (k) => k === "prio" ? "priorities" : k === "exp" ? "expenses" : k === "task" ? "tasks" : "pawn",
   );
 
   const { data, isLoading } = useQuery({
@@ -77,6 +77,10 @@ function HistoryPage() {
     for (const e of data.expenses) out.push({
       id: `exp-${e.id}`, kind: "expense", title: e.name, when: e.updated_at,
       amount: Number(e.amount), href: "/expenses", badge: e.category ?? "paid",
+    });
+    for (const p of data.pawn) out.push({
+      id: `pawn-${p.id}`, kind: "pawn", title: p.item, when: p.updated_at,
+      amount: Number(p.amount), href: "/pawn", badge: p.status,
     });
     for (const t of data.tasks) out.push({
       id: `task-${t.id}`, kind: "task", title: t.title, when: t.updated_at,
@@ -115,8 +119,8 @@ function HistoryPage() {
           onChange={(v) => setSearch({ preset: v.preset, from: v.from, to: v.to })}
         />
         <div className="flex flex-wrap items-center gap-1">
-          {(["prio", "exp", "task"] as const).map((k) => {
-            const ek: EventKind = k === "prio" ? "priority" : k === "exp" ? "expense" : "task";
+          {(["prio", "exp", "pawn", "task"] as const).map((k) => {
+            const ek: EventKind = k === "prio" ? "priority" : k === "exp" ? "expense" : k === "task" ? "task" : "pawn";
             const active = kinds.includes(k);
             return (
               <button
@@ -124,7 +128,7 @@ function HistoryPage() {
                 type="button"
                 onClick={() => {
                   const next = active ? kinds.filter((x) => x !== k) : [...kinds, k];
-                  setSearch({ kinds: (next.length === 0 ? ["prio", "exp", "task"] : next) as any });
+                  setSearch({ kinds: (next.length === 0 ? ["prio", "exp", "pawn", "task"] : next) as any });
                 }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition",

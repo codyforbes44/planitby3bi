@@ -32,6 +32,7 @@ import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/t
 import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/today'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedPrioritiesRouteImport } from './routes/_authenticated/priorities'
+import { Route as AuthenticatedPawnRouteImport } from './routes/_authenticated/pawn'
 import { Route as AuthenticatedHouseRouteImport } from './routes/_authenticated/house'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedGroceryRouteImport } from './routes/_authenticated/grocery'
@@ -171,6 +172,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
 const AuthenticatedPrioritiesRoute = AuthenticatedPrioritiesRouteImport.update({
   id: '/priorities',
   path: '/priorities',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPawnRoute = AuthenticatedPawnRouteImport.update({
+  id: '/pawn',
+  path: '/pawn',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHouseRoute = AuthenticatedHouseRouteImport.update({
@@ -335,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/today': typeof AuthenticatedTodayRoute
@@ -384,6 +391,7 @@ export interface FileRoutesByTo {
   '/grocery': typeof AuthenticatedGroceryRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/house': typeof AuthenticatedHouseRoute
+  '/pawn': typeof AuthenticatedPawnRoute
   '/priorities': typeof AuthenticatedPrioritiesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/today': typeof AuthenticatedTodayRoute
@@ -436,6 +444,7 @@ export interface FileRoutesById {
   '/_authenticated/grocery': typeof AuthenticatedGroceryRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/house': typeof AuthenticatedHouseRoute
+  '/_authenticated/pawn': typeof AuthenticatedPawnRoute
   '/_authenticated/priorities': typeof AuthenticatedPrioritiesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/today': typeof AuthenticatedTodayRoute
@@ -488,6 +497,7 @@ export interface FileRouteTypes {
     | '/grocery'
     | '/history'
     | '/house'
+    | '/pawn'
     | '/priorities'
     | '/settings'
     | '/today'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/grocery'
     | '/history'
     | '/house'
+    | '/pawn'
     | '/priorities'
     | '/settings'
     | '/today'
@@ -588,6 +599,7 @@ export interface FileRouteTypes {
     | '/_authenticated/grocery'
     | '/_authenticated/history'
     | '/_authenticated/house'
+    | '/_authenticated/pawn'
     | '/_authenticated/priorities'
     | '/_authenticated/settings'
     | '/_authenticated/today'
@@ -799,6 +811,13 @@ declare module '@tanstack/react-router' {
       path: '/priorities'
       fullPath: '/priorities'
       preLoaderRoute: typeof AuthenticatedPrioritiesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pawn': {
+      id: '/_authenticated/pawn'
+      path: '/pawn'
+      fullPath: '/pawn'
+      preLoaderRoute: typeof AuthenticatedPawnRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/house': {
@@ -1025,6 +1044,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGroceryRoute: typeof AuthenticatedGroceryRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedHouseRoute: typeof AuthenticatedHouseRoute
+  AuthenticatedPawnRoute: typeof AuthenticatedPawnRoute
   AuthenticatedPrioritiesRoute: typeof AuthenticatedPrioritiesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
@@ -1049,6 +1069,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGroceryRoute: AuthenticatedGroceryRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedHouseRoute: AuthenticatedHouseRoute,
+  AuthenticatedPawnRoute: AuthenticatedPawnRoute,
   AuthenticatedPrioritiesRoute: AuthenticatedPrioritiesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTodayRoute: AuthenticatedTodayRoute,

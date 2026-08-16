@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { Trash2, RotateCcw, Star, ListChecks, Lock } from "lucide-react";
+import { Trash2, RotateCcw, Star, ListChecks, Coins, Lock } from "lucide-react";
 import { listTrash, restoreItem, purgeItem, emptyTrash, type TrashKind } from "@/lib/data.functions";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,14 @@ export const Route = createFileRoute("/_authenticated/trash")({
 const KIND_LABEL: Record<TrashKind, string> = {
   priorities: "Priority",
   tasks: "Task",
+  pawn_items: "One Off",
   vault_notes: "Vault note",
 };
 
 const KIND_ICON: Record<TrashKind, typeof Star> = {
   priorities: Star,
   tasks: ListChecks,
+  pawn_items: Coins,
   vault_notes: Lock,
 };
 
@@ -46,6 +48,7 @@ function TrashView() {
     qc.invalidateQueries({ queryKey: ["trash"] });
     qc.invalidateQueries({ queryKey: ["priorities"] });
     qc.invalidateQueries({ queryKey: ["tasks"] });
+    qc.invalidateQueries({ queryKey: ["pawn"] });
     qc.invalidateQueries({ queryKey: ["vault-notes"] });
     qc.invalidateQueries({ queryKey: ["vault-items"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });

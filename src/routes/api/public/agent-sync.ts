@@ -32,6 +32,7 @@ const DISPATCHER_TOOLS = [
   "list_priorities",
   "list_tasks",
   "list_expenses",
+  "list_pawn",
   "list_grocery",
   "list_calendar",
   "list_appointments",
@@ -79,6 +80,11 @@ const DISPATCHER_TOOLS = [
   "mark_expense_paid",
   "delete_expense",
   "set_expense_reimbursement",
+  // pawn
+  "create_pawn_item",
+  "update_pawn_item",
+  "update_pawn_status",
+  "delete_pawn_item",
   // grocery
   "add_grocery_item",
   "update_grocery_item",
@@ -274,7 +280,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "calls", "contacts", "grocery_items",
+          "pawn_items", "calls", "contacts", "grocery_items",
         ],
         description: "What kind of item the document should be attached to.",
       },
@@ -290,7 +296,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "calls", "contacts", "grocery_items",
+          "pawn_items", "calls", "contacts", "grocery_items",
         ],
       },
       id: { type: "string" },
@@ -303,7 +309,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "calls", "contacts", "grocery_items",
+          "pawn_items", "calls", "contacts", "grocery_items",
         ],
       },
       id: { type: "string" },
@@ -470,6 +476,32 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     required: ["id", "stage"],
   },
   delete_expense: { properties: { id: ID }, required: ["id"] },
+  // pawn
+  create_pawn_item: {
+    properties: {
+      item: { type: "string" },
+      amount: { type: "number" },
+      deadline: ISO_DATE,
+      is_private: { type: "boolean" },
+    },
+    required: ["item", "amount"],
+  },
+  update_pawn_item: {
+    properties: {
+      id: ID,
+      item: { type: "string" },
+      amount: { type: "number" },
+      deadline: ISO_DATE,
+      status: { type: "string", enum: ["active", "redeemed", "forfeited"] },
+      is_private: { type: "boolean" },
+    },
+    required: ["id"],
+  },
+  update_pawn_status: {
+    properties: { id: ID, status: { type: "string", enum: ["active", "redeemed", "forfeited"] } },
+    required: ["id", "status"],
+  },
+  delete_pawn_item: { properties: { id: ID }, required: ["id"] },
   // grocery
   add_grocery_item: {
     properties: {
@@ -685,7 +717,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   // scheduling / privacy / vault
   schedule_item: {
     properties: {
-      kind: { type: "string", enum: ["priorities", "tasks", "expenses"] },
+      kind: { type: "string", enum: ["priorities", "tasks", "expenses", "pawn_items"] },
       id: ID,
       date: ISO_DATE,
     },
@@ -695,7 +727,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     properties: {
       kind: {
         type: "string",
-        enum: ["priorities", "tasks", "expenses", "grocery_items"],
+        enum: ["priorities", "tasks", "expenses", "pawn_items", "grocery_items"],
       },
       id: ID,
       is_private: { type: "boolean" },
@@ -745,6 +777,7 @@ const DESTRUCTIVE = new Set<string>([
   "delete_priority",
   "delete_task",
   "delete_expense",
+  "delete_pawn_item",
   "delete_appointment",
   "delete_vault_note",
   "remove_grocery_item",
@@ -864,12 +897,13 @@ function ensureDescriptions(props: Record<string, Prop>): Record<string, Prop> {
 function describeTool(name: string): string {
   const m: Record<string, string> = {
     list_everything:
-      "Full read-only snapshot of every list (priorities, tasks, expenses, grocery, appointments, subscription). Call at the start of every session and after any mutation so context stays fresh. Pass include_private:true only if the user has unlocked private items.",
-    list_calendar: "Date-range view across tasks, expenses, and appointments.",
+      "Full read-only snapshot of every list (priorities, tasks, expenses, pawn, grocery, appointments, subscription). Call at the start of every session and after any mutation so context stays fresh. Pass include_private:true only if the user has unlocked private items.",
+    list_calendar: "Date-range view across tasks, expenses, pawn deadlines, and appointments.",
     list_priorities: "List the user's top priorities.",
     list_tasks: "List active tasks. Optional area filter (todo/house/business/...).",
     list_expenses:
       "List the user's expenses with due dates, payment account, whether reimbursement is needed (reimbursable), who reimburses (reimburse_from), and reimbursement_status (not_reimbursable|pending|submitted|reimbursed). Optional filters: reimbursable_only, reimbursement_status.",
+    list_pawn: "List active pawn items with deadlines.",
     list_grocery: "List unchecked grocery items.",
     list_appointments: "List appointments. Includes recurrence info.",
     list_vault_notes: "List private vault notes (titles only).",
@@ -921,6 +955,10 @@ function describeTool(name: string): string {
     set_expense_reimbursement:
       "Move an expense through reimbursement stages: pending (needs submitting), submitted (sent for reimbursement), reimbursed (money received). Optionally set reimburse_from at the same time.",
     delete_expense: "Archive (soft-delete) an expense by id.",
+    create_pawn_item: "Add a pawn item. Required: item, amount.",
+    update_pawn_item: "Update a pawn item by id (item, amount, deadline, status, is_private).",
+    update_pawn_status: "Update pawn status (active|redeemed|forfeited).",
+    delete_pawn_item: "Soft-delete a pawn item by id.",
     add_grocery_item: "Add a grocery item. Required: name.",
     update_grocery_item:
       "Update a grocery item by id (name, qty, unit, category, note, aisle, est_price, checked, is_private).",
@@ -946,7 +984,7 @@ function describeTool(name: string): string {
       "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at, batch_id and document_titles. Repeat the exact same document_ids/document_searches that were confirmed so every file rides along and gets filed against the logged call.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
     schedule_item:
-      "Set a date on any item. Required: kind (priorities|tasks|expenses), id, date.",
+      "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
@@ -962,7 +1000,7 @@ function describeTool(name: string): string {
     admin_override_subscription: "Admin: set plan/status for a user.",
     admin_end_trial: "Admin: end a user's trial immediately.",
     attach_document:
-      "Attach a stored document to another item so it travels with it. Give kind (expenses|tasks|priorities|appointments|calls|contacts|grocery_items) plus that item's id, and either document_id or document_search (title match). Attaching to an expense also files it as that expense's document.",
+      "Attach a stored document to another item so it travels with it. Give kind (expenses|tasks|priorities|appointments|pawn_items|calls|contacts|grocery_items) plus that item's id, and either document_id or document_search (title match). Attaching to an expense also files it as that expense's document.",
     detach_document: "Remove a document attachment from an item. Same arguments as attach_document.",
     list_attached_documents:
       "List the documents attached to a specific item (kind + id), e.g. every receipt filed against an expense.",
@@ -974,7 +1012,7 @@ function argsHintFor(name: string): string {
   return "Arguments object. See the tool description for required fields. Keys are the column names of the affected resource.";
 }
 
-const SYSTEM_PROMPT = `You are Planit's voice assistant. The user manages priorities, tasks, expenses, a grocery list, appointments (with recurrence + Google Calendar sync), a private vault, family/subscription settings, and — for admins — platform moderation.
+const SYSTEM_PROMPT = `You are Planit's voice assistant. The user manages priorities, tasks, expenses, a pawn ledger, a grocery list, appointments (with recurrence + Google Calendar sync), a private vault, family/subscription settings, and — for admins — platform moderation.
 
 SESSION CONTEXT (injected as dynamic variables)
 - session_token: a short-lived token identifying the signed-in caller. ALWAYS pass it as session_token on every tool call. The server derives the user from it; never send a user_id and never invent one. If a tool returns code "session_expired" or "missing_session", tell the user the voice session expired and ask them to start a new one.
@@ -985,8 +1023,8 @@ SESSION CONTEXT (injected as dynamic variables)
 OPERATING RULES
 1. At the start of EVERY session, call list_everything once to load the user's current state (including profile). Re-call list_everything after any mutation so your view stays fresh. Address the user by their preferred_name (falling back to full_name).
 2. Every tool call MUST include session_token from the session context. The server resolves the acting user from it and authorizes every read and write under that user's scope.
-3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
-4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
+3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, pawn items, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
+4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
 5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest (refreshing keeps the previous digest — list_document_summary_versions shows the history so you can compare what changed), and get_document_link for a share link. Documents also produce reminders: extract_document_reminders pulls out due dates, notice/cancellation windows, renewal dates and documents the user must gather; list_document_reminders reads the pending ones back; confirm_document_reminder puts one on the calendar (and Google Calendar when connected) only after the user says yes to the title and date; dismiss_document_reminder drops one. Never confirm a reminder without an explicit spoken yes. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool returns code "needs_choice" with a ranked candidates list (title, date, short summary) — read those numbered options back and ask the user which one(s) they meant, then retry with the chosen document_ids. Never guess when needs_choice comes back.

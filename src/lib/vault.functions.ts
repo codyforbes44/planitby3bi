@@ -63,9 +63,10 @@ export const deleteVaultNote = createServerFn({ method: "POST" })
 export const listVaultItems = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [priorities, expenses, tasks, grocery, calls] = await Promise.all([
+    const [priorities, expenses, pawn, tasks, grocery, calls] = await Promise.all([
       context.supabase.from("priorities").select("*").eq("is_private", true).is("deleted_at", null).order("position"),
       context.supabase.from("expenses").select("*").eq("is_private", true).order("created_at"),
+      context.supabase.from("pawn_items").select("*").eq("is_private", true).is("deleted_at", null).order("deadline", { nullsFirst: false }),
       context.supabase.from("tasks").select("*").eq("is_private", true).is("deleted_at", null).order("created_at"),
       context.supabase.from("grocery_items").select("*").eq("is_private", true).order("position"),
       context.supabase.from("calls").select("*").eq("is_private", true).order("scheduled_at", { nullsFirst: false }),
@@ -73,6 +74,7 @@ export const listVaultItems = createServerFn({ method: "GET" })
     return {
       priorities: priorities.data ?? [],
       expenses: expenses.data ?? [],
+      pawn: pawn.data ?? [],
       tasks: tasks.data ?? [],
       grocery: grocery.data ?? [],
       calls: calls.data ?? [],
@@ -80,7 +82,7 @@ export const listVaultItems = createServerFn({ method: "GET" })
   });
 
 // ---------- Set is_private on any owned item ----------
-const ItemKind = z.enum(["priorities", "expenses", "tasks", "grocery_items", "calls"]);
+const ItemKind = z.enum(["priorities", "expenses", "pawn_items", "tasks", "grocery_items", "calls"]);
 
 export const setItemPrivate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
