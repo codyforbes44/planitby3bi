@@ -305,6 +305,10 @@ function AiBubbleBody() {
             // Threaded into every tool webhook payload so admin/voice logs
             // can correlate tool calls back to one conversation.
             conversation_id: conversationId,
+            // Agent identity so Jessica can reference her own contact details.
+            agent_name: "Jessica",
+            agent_phone: "+18175338844",
+            agent_email: "planit.cron@gmail.com",
           },
         } as any);
       } catch (e: any) {
