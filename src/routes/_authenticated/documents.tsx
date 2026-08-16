@@ -305,15 +305,21 @@ function DocumentsPage() {
         </p>
       ) : (
         <ul className="space-y-2">
-          {docs.map((d) => (
+          {docs.map((d, i) => (
             <li key={d.id}>
-              <Card className="flex items-start gap-3 p-4 paper">
-                <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border/60 bg-muted/40">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="min-w-0 flex-1">
+              <Card className="p-4 paper">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border/60 bg-muted/40">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-medium">{d.title}</span>
+                    {term && i === 0 && docs.length > 1 && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
+                        Best match
+                      </span>
+                    )}
+                    <span className="min-w-0 break-words font-medium">{d.title}</span>
                     <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                       {CATEGORY_LABELS[d.category] ?? d.category}
                     </span>
@@ -338,13 +344,14 @@ function DocumentsPage() {
                     <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.description}</p>
                   )}
                   {d.summary && <DocumentReminders documentId={d.id} />}
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
                     {d.file_name}
                     {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
-                    {d.doc_date ? ` · dated ${d.doc_date}` : ""}
+                    {formatDocDate(d as any) ? ` · ${d.doc_date ? "dated" : "added"} ${formatDocDate(d as any)}` : ""}
                   </p>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-border/40 pt-2 sm:mt-2 sm:border-0 sm:pt-0">
                   {(d.summary_version ?? 0) > 0 && (
                     <SummaryVersionsDialog
                       documentId={d.id}
