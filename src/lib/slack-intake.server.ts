@@ -18,6 +18,7 @@ import {
 import {
   addReaction,
   downloadFile,
+  memberChannelIds,
   planitChannelId,
   plainText,
   postMessage,
@@ -48,13 +49,37 @@ export type SlackOutcome = {
   sender: string;
   text: string;
   command: string | null;
-  status: "done" | "skipped" | "error";
+  status: "done" | "skipped" | "error" | "ignored";
   detail: string;
 };
 
-async function userForSender(s: Admin, email: string): Promise<string | null> {
-  const { data } = await s.from("profiles").select("user_id,email").ilike("email", email).limit(1);
-  return data?.[0]?.user_id ?? null;
+/**
+ * Map a Slack sender to a plan.It account:
+ * explicit link by Slack user id → explicit link by Slack email →
+ * Slack profile email matching a profile email.
+ */
+async function resolveSender(
+  s: Admin,
+  slackUserId: string,
+  email: string | null,
+): Promise<string | null> {
+  const { data: byId } = await s
+    .from("slack_user_links")
+    .select("user_id")
+    .eq("slack_user_id", slackUserId)
+    .maybeSingle();
+  if (byId?.user_id) return String(byId.user_id);
+  if (email) {
+    const { data: byEmail } = await s
+      .from("slack_user_links")
+      .select("user_id")
+      .ilike("slack_email", email)
+      .limit(1);
+    if (byEmail?.[0]?.user_id) return String(byEmail[0].user_id);
+    const { data } = await s.from("profiles").select("user_id,email").ilike("email", email).limit(1);
+    if (data?.[0]?.user_id) return String(data[0].user_id);
+  }
+  return null;
 }
 
 async function storeSlackFile(
