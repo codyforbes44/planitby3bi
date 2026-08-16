@@ -186,6 +186,17 @@ function DocumentsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
 
+  // Re-file a document into a different document category / app category.
+  const refile = useMutation({
+    mutationFn: (v: { id: string; bucket_id?: string | null; area_slug?: string | null }) =>
+      update({ data: v }),
+    onSuccess: () => {
+      toast.success("Document re-filed");
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    },
+    onError: () => toast.error("Could not update this document"),
+  });
+
   const inCategory = (docsQ.data ?? []).filter(
     (d) =>
       filter === "all" ||
@@ -381,7 +392,51 @@ function DocumentsPage() {
                     <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                       {CATEGORY_LABELS[d.category] ?? d.category}
                     </span>
+                    {bucketName(d.bucket_id) && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {bucketName(d.bucket_id)}
+                      </span>
+                    )}
+                    {appCategoryName(d.area_slug) && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
+                        {appCategoryName(d.area_slug)}
+                      </span>
+                    )}
                     {d.is_private && <Lock className="h-3.5 w-3.5 text-primary" aria-label="Private" />}
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <Select
+                      value={d.bucket_id ?? "none"}
+                      onValueChange={(v) =>
+                        refile.mutate({ id: d.id, bucket_id: v === "none" ? null : v })
+                      }
+                    >
+                      <SelectTrigger className="h-10" aria-label={`Document category for ${d.title}`}>
+                        <SelectValue placeholder="Unfiled" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Unfiled</SelectItem>
+                        {buckets.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={d.area_slug ?? "none"}
+                      onValueChange={(v) =>
+                        refile.mutate({ id: d.id, area_slug: v === "none" ? null : v })
+                      }
+                    >
+                      <SelectTrigger className="h-10" aria-label={`App category for ${d.title}`}>
+                        <SelectValue placeholder="Not linked" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Not linked</SelectItem>
+                        {appCategories.map((o) => (
+                          <SelectItem key={o.slug} value={o.slug}>{o.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   {d.summary ? (
                     <div className="mt-2 rounded-md border border-border/50 bg-muted/30 p-2.5">
