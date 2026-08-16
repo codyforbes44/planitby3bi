@@ -462,6 +462,17 @@ function AiBubbleBody() {
               </div>
             </div>
             <button
+              onClick={() => setContactOpen((o) => !o)}
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+                contactOpen && "text-foreground",
+              )}
+              aria-label="Assistant contact card"
+              title="Assistant contact card"
+            >
+              <Contact className="h-5 w-5" />
+            </button>
+            <button
               onClick={() => setLooksOpen((o) => !o)}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
