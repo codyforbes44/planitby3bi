@@ -45,6 +45,11 @@ const DISPATCHER_TOOLS = [
   "get_document_link",
   "read_document",
   "summarize_document",
+  "list_document_summary_versions",
+  "extract_document_reminders",
+  "list_document_reminders",
+  "confirm_document_reminder",
+  "dismiss_document_reminder",
   "attach_document",
   "detach_document",
   "list_attached_documents",
@@ -217,8 +222,46 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       id: ID,
       force: {
         type: "boolean",
-        description: "Regenerate the stored summary even if one already exists.",
+        description:
+          "Regenerate the stored summary even if one already exists. The old digest is kept as an earlier version.",
       },
+    },
+    required: ["id"],
+  },
+  list_document_summary_versions: {
+    properties: { document_id: ID },
+    required: ["document_id"],
+  },
+  extract_document_reminders: {
+    properties: { document_id: ID },
+    required: ["document_id"],
+  },
+  list_document_reminders: {
+    properties: {
+      document_id: ID,
+      status: {
+        type: "string",
+        enum: ["pending", "confirmed", "dismissed", "all"],
+        description: "Defaults to pending — the ones still awaiting the user's confirmation.",
+      },
+    },
+  },
+  confirm_document_reminder: {
+    properties: {
+      id: ID,
+      due_date: ISO_DATE,
+      use_lead_days: {
+        type: "boolean",
+        description:
+          "Default true: for notice windows the calendar entry lands lead_days before the deadline. False puts it on the deadline itself.",
+      },
+    },
+    required: ["id"],
+  },
+  dismiss_document_reminder: {
+    properties: {
+      id: ID,
+      restore: { type: "boolean", description: "True to un-dismiss a previously dismissed item." },
     },
     required: ["id"],
   },
@@ -866,6 +909,16 @@ function describeTool(name: string): string {
       "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     read_document:
       "Read the actual contents of an uploaded document and answer about it. Required: id (from list_documents). Optional: question (e.g. 'what is the total due and when?'). Works for PDFs, photos/scans, and plain-text/CSV files; for Word/Excel files use get_document_link instead. Use this whenever the user asks what a document says, its amounts, dates, or terms.",
+    list_document_summary_versions:
+      "List every archived digest for a document (version number, text, model, when it was made) so the user can compare an older summary with the current one.",
+    extract_document_reminders:
+      "Pull reminder-worthy items out of a document's stored digest: payment due dates, notice/cancellation windows, renewal dates, appointments, and documents the user must gather. Creates pending suggestions — it does NOT add anything to the calendar.",
+    list_document_reminders:
+      "List the reminders extracted from documents, pending by default. Read them back with their dates and ask which to put on the calendar.",
+    confirm_document_reminder:
+      "Add one extracted reminder to the user's calendar (and Google Calendar when connected) after they say yes. Notice windows are placed lead_days before the deadline unless use_lead_days is false. Always read the title and date back and get an explicit yes first.",
+    dismiss_document_reminder:
+      "Dismiss an extracted reminder the user does not want (restore:true to bring it back).",
     summarize_document:
       "Generate and store a structured summary (headline, amounts, dates, reference numbers, action items) for an uploaded document. Required: id. Optional: force (regenerate). Use when the user asks you to summarize or re-read a document; afterwards follow-up questions are answered instantly from the stored summary.",
     list_vault_items: "List all items flagged private across every list.",
