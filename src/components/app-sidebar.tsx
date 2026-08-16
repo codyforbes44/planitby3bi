@@ -46,6 +46,7 @@ const sections: NavItem[] = [
   { key: "/vault", title: "Vault", icon: Lock, to: "/vault" },
   { key: "/trash", title: "Trash", icon: Trash2, to: "/trash" },
   { key: "/billing", title: "Billing", icon: CreditCard, to: "/billing" },
+  { key: "/agent-profiles", title: "Agent profiles", icon: Contact, to: "/agent-profiles" },
   { key: "/settings", title: "Settings", icon: SettingsIcon, to: "/settings" },
 ];
 // Suppress unused warnings on previously-imported icons that still serve as
