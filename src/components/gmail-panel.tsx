@@ -90,7 +90,7 @@ function GmailBody() {
 
   const act = useMutation({
     mutationFn: (vars: { id: string; action: "read" | "unread" | "star" | "unstar" | "archive" | "trash" }) =>
-      modify({ data: { ...vars, account } }),
+      modify({ data: { ...vars, account: account as "primary" | "cron" } }),
     onSuccess: (_r, vars) => {
       queryClient.invalidateQueries({ queryKey: ["gmail"] });
       if (vars.action === "archive" || vars.action === "trash") setOpenId(null);
@@ -104,7 +104,7 @@ function GmailBody() {
       if (!m) throw new Error("No message selected");
       return send({
         data: {
-          account,
+          account: account as "primary" | "cron",
           to: m.fromEmail,
           subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
           body: reply,
