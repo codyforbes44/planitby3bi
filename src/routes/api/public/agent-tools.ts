@@ -86,9 +86,7 @@ export const Route = createFileRoute("/api/public/agent-tools")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const conversation_id =
-          parsed.conversation_id ??
-          request.headers.get("x-conversation-id") ??
-          null;
+          parsed.conversation_id ?? request.headers.get("x-conversation-id") ?? null;
 
         // ---- Resolve the acting user ----
         let userId: string | null = null;
@@ -142,7 +140,15 @@ export const Route = createFileRoute("/api/public/agent-tools")({
           const message = e instanceof Error ? e.message : String(e);
           const code = classifyError(message);
           const hint = hintFor(code, message);
-          void logCall(supabaseAdmin, payload, conversation_id, Date.now() - started, false, code, message);
+          void logCall(
+            supabaseAdmin,
+            payload,
+            conversation_id,
+            Date.now() - started,
+            false,
+            code,
+            message,
+          );
           return json({ ok: false, code, error: message, hint }, 200);
         }
       },
@@ -152,8 +158,12 @@ export const Route = createFileRoute("/api/public/agent-tools")({
 
 /** Tools that read or write private/vault content. */
 const PRIVATE_TOOLS = new Set<string>([
-  "list_vault_notes", "list_vault_items", "read_vault_note",
-  "add_vault_note", "update_vault_note", "delete_vault_note",
+  "list_vault_notes",
+  "list_vault_items",
+  "read_vault_note",
+  "add_vault_note",
+  "update_vault_note",
+  "delete_vault_note",
 ]);
 
 async function resolveSession(
@@ -161,7 +171,9 @@ async function resolveSession(
   token: string,
 ): Promise<{ user_id: string; vault_unlocked: boolean } | null> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hash = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
   const { data, error } = await s.rpc("resolve_voice_session", { _token_hash: hash });
   if (error) return null;
   const row = Array.isArray(data) ? data[0] : data;
@@ -188,7 +200,11 @@ function classifyError(msg: string): string {
   if (m.includes("unknown tool")) return "unknown_tool";
   if (m.includes("unknown admin")) return "unknown_tool";
   if (m.includes("invalid input syntax for type uuid")) return "invalid_uuid";
-  if (m.includes("invalid input syntax for type date") || m.includes("invalid input syntax for type timestamp")) return "invalid_date";
+  if (
+    m.includes("invalid input syntax for type date") ||
+    m.includes("invalid input syntax for type timestamp")
+  )
+    return "invalid_date";
   if (m.includes("violates row-level security")) return "rls_denied";
   if (m.includes("violates foreign key")) return "fk_violation";
   if (m.includes("violates not-null")) return "missing_argument";
@@ -197,14 +213,22 @@ function classifyError(msg: string): string {
 
 function hintFor(code: string, _msg: string): string | undefined {
   switch (code) {
-    case "forbidden": return "This tool requires admin access.";
-    case "vault_locked": return "Ask the user to unlock the vault on screen, then call unlock_private_access before retrying.";
-    case "missing_argument": return "Re-check the tool's required arguments and call again with the missing field.";
-    case "unknown_tool": return "Pick a tool from the registered list — names are case-sensitive.";
-    case "invalid_uuid": return "Pass the id returned from a previous list_* call — do not invent ids.";
-    case "invalid_date": return "Use ISO 8601: dates as YYYY-MM-DD, timestamps as YYYY-MM-DDTHH:MM:SSZ.";
-    case "rls_denied": return "The user does not own this row. Verify the id belongs to this user.";
-    default: return undefined;
+    case "forbidden":
+      return "This tool requires admin access.";
+    case "vault_locked":
+      return "Ask the user to unlock the vault on screen, then call unlock_private_access before retrying.";
+    case "missing_argument":
+      return "Re-check the tool's required arguments and call again with the missing field.";
+    case "unknown_tool":
+      return "Pick a tool from the registered list — names are case-sensitive.";
+    case "invalid_uuid":
+      return "Pass the id returned from a previous list_* call — do not invent ids.";
+    case "invalid_date":
+      return "Use ISO 8601: dates as YYYY-MM-DD, timestamps as YYYY-MM-DDTHH:MM:SSZ.";
+    case "rls_denied":
+      return "The user does not own this row. Verify the id belongs to this user.";
+    default:
+      return undefined;
   }
 }
 
@@ -230,7 +254,9 @@ async function logCall(
       latency_ms,
       args: safeArgs,
     });
-  } catch { /* never block the response on logging */ }
+  } catch {
+    /* never block the response on logging */
+  }
 }
 
 function sanitizeArgs(tool: string, args: Record<string, any>): Record<string, any> {
@@ -258,17 +284,19 @@ async function loadAdmin() {
   return supabaseAdmin;
 }
 
-async function dispatch(
-  s: Admin,
-  { tool, user_id, args }: Envelope,
-) {
+async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
   const own = (q: any) => q.eq("user_id", user_id);
 
   switch (tool) {
     // ----- Reads -----
     case "list_priorities": {
       const { data, error } = await own(
-        s.from("priorities").select("*").is("deleted_at", null).eq("is_private", false).order("position"),
+        s
+          .from("priorities")
+          .select("*")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .order("position"),
       );
       if (error) throw new Error(error.message);
       return data;
@@ -276,7 +304,13 @@ async function dispatch(
     case "list_tasks": {
       const area = (args.area as string | undefined) ?? null;
       let q = own(
-        s.from("tasks").select("*").is("deleted_at", null).eq("is_private", false).eq("done", false).order("created_at"),
+        s
+          .from("tasks")
+          .select("*")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("done", false)
+          .order("created_at"),
       );
       if (area) q = q.eq("area", area);
       const { data, error } = await q;
@@ -285,7 +319,12 @@ async function dispatch(
     }
     case "list_expenses": {
       let q = own(
-        s.from("expenses").select("*").is("archived_at", null).eq("is_private", false).order("due_date", { nullsFirst: false }),
+        s
+          .from("expenses")
+          .select("*")
+          .is("archived_at", null)
+          .eq("is_private", false)
+          .order("due_date", { nullsFirst: false }),
       );
       const stage = args.reimbursement_status as string | undefined;
       if (args.reimbursable_only === true || stage) q = q.eq("reimbursable", true);
@@ -296,37 +335,99 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return (data ?? []).map((r: any) => ({
         ...r,
-        reimbursement_status: r.reimbursed_at ? "reimbursed" : r.submitted_at ? "submitted" : r.reimbursable ? "pending" : "not_reimbursable",
+        reimbursement_status: r.reimbursed_at
+          ? "reimbursed"
+          : r.submitted_at
+            ? "submitted"
+            : r.reimbursable
+              ? "pending"
+              : "not_reimbursable",
       }));
     }
     case "list_pawn": {
-      const { data, error } = await own(s.from("pawn_items").select("*").is("deleted_at", null).eq("is_private", false).eq("status", "active").order("deadline"));
+      const { data, error } = await own(
+        s
+          .from("pawn_items")
+          .select("*")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("status", "active")
+          .order("deadline"),
+      );
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_grocery": {
       const { data, error } = await own(
-        s.from("grocery_items").select("*").eq("is_private", false).eq("checked", false).order("position"),
+        s
+          .from("grocery_items")
+          .select("*")
+          .eq("is_private", false)
+          .eq("checked", false)
+          .order("position"),
       );
       if (error) throw new Error(error.message);
       return data;
     }
     case "list_calendar": {
       const from = (args.from as string) ?? new Date().toISOString().slice(0, 10);
-      const to = (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+      const to =
+        (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
       const [t, e, p, a] = await Promise.all([
-        own(s.from("tasks").select("id,title,area,due_date").is("deleted_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("expenses").select("id,name,amount,due_date").is("archived_at", null).eq("is_private", false).gte("due_date", from).lte("due_date", to)),
-        own(s.from("pawn_items").select("id,item,amount,deadline").is("deleted_at", null).eq("is_private", false).gte("deadline", from).lte("deadline", to)),
-        own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence").eq("is_private", false).is("deleted_at", null).gte("starts_at", `${from}T00:00:00Z`).lte("starts_at", `${to}T23:59:59Z`)),
+        own(
+          s
+            .from("tasks")
+            .select("id,title,area,due_date")
+            .is("deleted_at", null)
+            .eq("is_private", false)
+            .gte("due_date", from)
+            .lte("due_date", to),
+        ),
+        own(
+          s
+            .from("expenses")
+            .select("id,name,amount,due_date")
+            .is("archived_at", null)
+            .eq("is_private", false)
+            .gte("due_date", from)
+            .lte("due_date", to),
+        ),
+        own(
+          s
+            .from("pawn_items")
+            .select("id,item,amount,deadline")
+            .is("deleted_at", null)
+            .eq("is_private", false)
+            .gte("deadline", from)
+            .lte("deadline", to),
+        ),
+        own(
+          s
+            .from("appointments")
+            .select("id,title,location,starts_at,ends_at,all_day,recurrence")
+            .eq("is_private", false)
+            .is("deleted_at", null)
+            .gte("starts_at", `${from}T00:00:00Z`)
+            .lte("starts_at", `${to}T23:59:59Z`),
+        ),
       ]);
-      return { tasks: t.data ?? [], expenses: e.data ?? [], pawn: p.data ?? [], appointments: a.data ?? [] };
+      return {
+        tasks: t.data ?? [],
+        expenses: e.data ?? [],
+        pawn: p.data ?? [],
+        appointments: a.data ?? [],
+      };
     }
 
     // ----- Appointments -----
     case "list_appointments": {
       const { data, error } = await own(
-        s.from("appointments").select("*").eq("is_private", false).is("deleted_at", null).order("starts_at"),
+        s
+          .from("appointments")
+          .select("*")
+          .eq("is_private", false)
+          .is("deleted_at", null)
+          .order("starts_at"),
       );
       if (error) throw new Error(error.message);
       return data;
@@ -334,19 +435,23 @@ async function dispatch(
     case "create_appointment": {
       const dupe = await recentDuplicate(s, user_id, "appointments", "title", required(args.title));
       if (dupe) return dupe;
-      const { data, error } = await s.from("appointments").insert({
-        user_id,
-        title: required(args.title),
-        location: args.location ?? null,
-        notes: args.notes ?? null,
-        starts_at: required(args.starts_at),
-        ends_at: args.ends_at ?? null,
-        all_day: !!args.all_day,
-        recurrence: (args.recurrence as string) ?? "none",
-        recur_interval: Number(args.recur_interval ?? 1),
-        byweekday: Array.isArray(args.byweekday) ? args.byweekday : [],
-        is_private: !!args.is_private,
-      }).select().single();
+      const { data, error } = await s
+        .from("appointments")
+        .insert({
+          user_id,
+          title: required(args.title),
+          location: args.location ?? null,
+          notes: args.notes ?? null,
+          starts_at: required(args.starts_at),
+          ends_at: args.ends_at ?? null,
+          all_day: !!args.all_day,
+          recurrence: (args.recurrence as string) ?? "none",
+          recur_interval: Number(args.recur_interval ?? 1),
+          byweekday: Array.isArray(args.byweekday) ? args.byweekday : [],
+          is_private: !!args.is_private,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -355,7 +460,19 @@ async function dispatch(
       const id = required(args.id);
       const patch: any = {};
       if (tool === "complete_appointment") patch.done = true;
-      for (const k of ["title","location","notes","starts_at","ends_at","all_day","recurrence","recur_interval","byweekday","is_private","done"] as const) {
+      for (const k of [
+        "title",
+        "location",
+        "notes",
+        "starts_at",
+        "ends_at",
+        "all_day",
+        "recurrence",
+        "recur_interval",
+        "byweekday",
+        "is_private",
+        "done",
+      ] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
       const { error } = await own(s.from("appointments").update(patch).eq("id", id));
@@ -364,7 +481,10 @@ async function dispatch(
     }
     case "delete_appointment": {
       const { error } = await own(
-        s.from("appointments").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("appointments")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -376,17 +496,101 @@ async function dispatch(
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
       const CAP = 100;
       const [pri, tsk, exp, paw, gro, app, vau, sub, prof, cal, con] = await Promise.all([
-        eqPriv(own(s.from("priorities").select("id,title,note,due_date,done,recurrence,is_private").is("deleted_at", null).order("position").limit(CAP))),
-        eqPriv(own(s.from("tasks").select("id,title,area,due_date,done,recurrence,is_private").is("deleted_at", null).eq("done", false).order("created_at").limit(CAP))),
-        eqPriv(own(s.from("expenses").select("id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private").is("archived_at", null).order("due_date", { nullsFirst: false }).limit(CAP))),
-        eqPriv(own(s.from("pawn_items").select("id,item,amount,deadline,status,is_private").is("deleted_at", null).order("deadline").limit(CAP))),
-        eqPriv(own(s.from("grocery_items").select("id,name,qty,unit,category,checked,is_private").eq("checked", false).order("position").limit(CAP))),
-        eqPriv(own(s.from("appointments").select("id,title,location,starts_at,ends_at,all_day,recurrence,done,is_private").is("deleted_at", null).order("starts_at").limit(CAP))),
-        includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP)) : Promise.resolve({ data: [] }),
+        eqPriv(
+          own(
+            s
+              .from("priorities")
+              .select("id,title,note,due_date,done,recurrence,is_private")
+              .is("deleted_at", null)
+              .order("position")
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("tasks")
+              .select("id,title,area,due_date,done,recurrence,is_private")
+              .is("deleted_at", null)
+              .eq("done", false)
+              .order("created_at")
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("expenses")
+              .select(
+                "id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private",
+              )
+              .is("archived_at", null)
+              .order("due_date", { nullsFirst: false })
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("pawn_items")
+              .select("id,item,amount,deadline,status,is_private")
+              .is("deleted_at", null)
+              .order("deadline")
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("grocery_items")
+              .select("id,name,qty,unit,category,checked,is_private")
+              .eq("checked", false)
+              .order("position")
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("appointments")
+              .select("id,title,location,starts_at,ends_at,all_day,recurrence,done,is_private")
+              .is("deleted_at", null)
+              .order("starts_at")
+              .limit(CAP),
+          ),
+        ),
+        includePrivate
+          ? own(
+              s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP),
+            )
+          : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
-        s.from("profiles").select("full_name,preferred_name,email,phone,timezone,pronouns").eq("user_id", user_id).maybeSingle(),
-        eqPriv(own(s.from("calls").select("id,contact_name,phone,purpose,scheduled_at,status,is_agent_call,placed_at,notes").order("scheduled_at", { nullsFirst: false }).limit(CAP))),
-        eqPriv(own(s.from("contacts").select("id,name,phone,label,favorite,notes").is("deleted_at", null).order("name").limit(CAP))),
+        s
+          .from("profiles")
+          .select("full_name,preferred_name,email,phone,timezone,pronouns")
+          .eq("user_id", user_id)
+          .maybeSingle(),
+        eqPriv(
+          own(
+            s
+              .from("calls")
+              .select(
+                "id,contact_name,phone,purpose,scheduled_at,status,is_agent_call,placed_at,notes",
+              )
+              .order("scheduled_at", { nullsFirst: false })
+              .limit(CAP),
+          ),
+        ),
+        eqPriv(
+          own(
+            s
+              .from("contacts")
+              .select("id,name,phone,label,favorite,notes")
+              .is("deleted_at", null)
+              .order("name")
+              .limit(CAP),
+          ),
+        ),
       ]);
       return {
         generated_at: new Date().toISOString(),
@@ -407,7 +611,11 @@ async function dispatch(
       // (documents tools live just below)
       // Titles only — bodies require read_vault_note, which is gated too.
       const { data, error } = await own(
-        s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).order("updated_at", { ascending: false }),
+        s
+          .from("vault_notes")
+          .select("id,title,updated_at")
+          .is("deleted_at", null)
+          .order("updated_at", { ascending: false }),
       );
       if (error) throw new Error(error.message);
       return data;
@@ -415,7 +623,9 @@ async function dispatch(
     case "list_documents": {
       let q = s
         .from("documents")
-        .select("id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at")
+        .select(
+          "id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at",
+        )
         .is("deleted_at", null)
         .eq("is_private", false)
         .order("created_at", { ascending: false });
@@ -427,7 +637,11 @@ async function dispatch(
     }
     case "get_document_link": {
       const { data: row, error } = await own(
-        s.from("documents").select("id,title,file_name,storage_path").eq("is_private", false).eq("id", required(args.id)),
+        s
+          .from("documents")
+          .select("id,title,file_name,storage_path")
+          .eq("is_private", false)
+          .eq("id", required(args.id)),
       ).maybeSingle();
       if (error) throw new Error(error.message);
       if (!row) throw new Error("document not found");
@@ -435,17 +649,31 @@ async function dispatch(
         .from("documents")
         .createSignedUrl(row.storage_path, 600);
       if (sErr) throw new Error(sErr.message);
-      return { id: row.id, title: row.title, file_name: row.file_name, url: signed.signedUrl, expires_in_seconds: 600 };
+      return {
+        id: row.id,
+        title: row.title,
+        file_name: row.file_name,
+        url: signed.signedUrl,
+        expires_in_seconds: 600,
+      };
     }
     case "read_vault_note": {
       const { data, error } = await own(
-        s.from("vault_notes").select("id,title,body,updated_at").is("deleted_at", null).eq("id", required(args.id)),
+        s
+          .from("vault_notes")
+          .select("id,title,body,updated_at")
+          .is("deleted_at", null)
+          .eq("id", required(args.id)),
       ).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
     case "get_profile": {
-      const { data, error } = await s.from("profiles").select("*").eq("user_id", user_id).maybeSingle();
+      const { data, error } = await s
+        .from("profiles")
+        .select("*")
+        .eq("user_id", user_id)
+        .maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -453,7 +681,11 @@ async function dispatch(
     // ----- Phone calls (call list + real outbound telephony) -----
     case "list_calls": {
       let q = own(
-        s.from("calls").select("*").eq("is_private", false).order("scheduled_at", { nullsFirst: false }),
+        s
+          .from("calls")
+          .select("*")
+          .eq("is_private", false)
+          .order("scheduled_at", { nullsFirst: false }),
       );
       if (args.status) q = q.eq("status", String(args.status));
       else if (args.open_only !== false) q = q.in("status", ["pending", "follow_up", "scheduled"]);
@@ -465,36 +697,61 @@ async function dispatch(
       const contact_name = String(required(args.contact_name));
       const dupe = await recentDuplicate(s, user_id, "calls", "contact_name", contact_name);
       if (dupe) return dupe;
-      const { data, error } = await s.from("calls").insert({
-        user_id,
-        contact_name,
-        phone: args.phone ?? null,
-        purpose: args.purpose ?? null,
-        scheduled_at: args.scheduled_at ?? null,
-        status: (args.status as string) ?? "pending",
-        is_private: args.is_private === true,
-      }).select().single();
+      const { data, error } = await s
+        .from("calls")
+        .insert({
+          user_id,
+          contact_name,
+          phone: args.phone ?? null,
+          purpose: args.purpose ?? null,
+          scheduled_at: args.scheduled_at ?? null,
+          status: (args.status as string) ?? "pending",
+          is_private: args.is_private === true,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "update_call": {
       const id = required(args.id);
       const patch: Record<string, unknown> = {};
-      for (const k of ["contact_name","phone","purpose","scheduled_at","status","disposition","follow_up_at","is_private"] as const) {
+      for (const k of [
+        "contact_name",
+        "phone",
+        "purpose",
+        "scheduled_at",
+        "status",
+        "disposition",
+        "follow_up_at",
+        "is_private",
+      ] as const) {
         if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
       }
-      const { data, error } = await own(s.from("calls").update(patch as any).eq("id", id)).select().single();
+      const { data, error } = await own(
+        s
+          .from("calls")
+          .update(patch as any)
+          .eq("id", id),
+      )
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "complete_call": {
       const id = required(args.id);
       const { data, error } = await own(
-        s.from("calls").update({
-          status: "completed",
-          disposition: args.disposition ?? null,
-        }).eq("id", id),
-      ).select().single();
+        s
+          .from("calls")
+          .update({
+            status: "completed",
+            disposition: args.disposition ?? null,
+          })
+          .eq("id", id),
+      )
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -509,7 +766,10 @@ async function dispatch(
       let q = own(
         s.from("contacts").select("*").is("deleted_at", null).eq("is_private", false).order("name"),
       );
-      if (args.search) q = q.or(`name.ilike.%${args.search}%,label.ilike.%${args.search}%,phone.ilike.%${args.search}%`);
+      if (args.search)
+        q = q.or(
+          `name.ilike.%${args.search}%,label.ilike.%${args.search}%,phone.ilike.%${args.search}%`,
+        );
       if (args.favorites_only === true) q = q.eq("favorite", true);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
@@ -519,25 +779,36 @@ async function dispatch(
       const name = String(required(args.name));
       const dupe = await recentDuplicate(s, user_id, "contacts", "name", name);
       if (dupe) return dupe;
-      const { data, error } = await s.from("contacts").insert({
-        user_id,
-        name,
-        phone: String(required(args.phone)),
-        label: (args.label as string | undefined) ?? null,
-        notes: (args.notes as string | undefined) ?? null,
-        favorite: args.favorite === true,
-        is_private: args.is_private === true,
-      }).select().single();
+      const { data, error } = await s
+        .from("contacts")
+        .insert({
+          user_id,
+          name,
+          phone: String(required(args.phone)),
+          label: (args.label as string | undefined) ?? null,
+          notes: (args.notes as string | undefined) ?? null,
+          favorite: args.favorite === true,
+          is_private: args.is_private === true,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "update_contact": {
       const id = required(args.id);
       const patch: Record<string, unknown> = {};
-      for (const k of ["name","phone","label","notes","favorite","is_private"] as const) {
+      for (const k of ["name", "phone", "label", "notes", "favorite", "is_private"] as const) {
         if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
       }
-      const { data, error } = await own(s.from("contacts").update(patch as any).eq("id", id)).select().single();
+      const { data, error } = await own(
+        s
+          .from("contacts")
+          .update(patch as any)
+          .eq("id", id),
+      )
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -556,7 +827,11 @@ async function dispatch(
       return {
         needs_confirmation: true,
         ...readback,
-        confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+        confirmation_token: await mintCallConfirmation(
+          user_id,
+          readback.to_number,
+          readback.scheduled_at,
+        ),
         instruction:
           "Read spoken_confirmation to the user verbatim and wait for a clear yes. " +
           "Then call schedule_outbound_call with the same phone/scheduled_at plus this confirmation_token.",
@@ -568,12 +843,19 @@ async function dispatch(
       const readback = await buildReadback(s, user_id, target);
 
       const token = args.confirmation_token ? String(args.confirmation_token) : null;
-      if (!token || !(await verifyCallConfirmation(token, user_id, readback.to_number, readback.scheduled_at))) {
+      if (
+        !token ||
+        !(await verifyCallConfirmation(token, user_id, readback.to_number, readback.scheduled_at))
+      ) {
         return {
           needs_confirmation: true,
           placed: false,
           ...readback,
-          confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+          confirmation_token: await mintCallConfirmation(
+            user_id,
+            readback.to_number,
+            readback.scheduled_at,
+          ),
           instruction:
             "No valid confirmation. Read spoken_confirmation to the user verbatim, get an explicit yes, " +
             "then call schedule_outbound_call again with this confirmation_token and the same number/time.",
@@ -592,24 +874,29 @@ async function dispatch(
       });
 
       // Track it on the call list so it shows up in the UI and future reads.
-      const { data: logged } = await s.from("calls").insert({
-        user_id,
-        contact_name: contact ?? result.to_number,
-        phone: result.to_number,
-        purpose: target.purpose ?? "Automated outbound agent call",
-        scheduled_at: result.scheduled_at,
-        status: result.mode === "scheduled" ? "pending" : "completed",
-        is_agent_call: true,
-        outbound_mode: result.mode,
-        batch_id: result.batch_id ?? null,
-        conversation_id: result.conversation_id ?? null,
-        placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
-        contact_id: target.contact_id,
-        notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
-        disposition: result.mode === "scheduled"
-          ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
-          : "Outbound agent call placed",
-      }).select().single();
+      const { data: logged } = await s
+        .from("calls")
+        .insert({
+          user_id,
+          contact_name: contact ?? result.to_number,
+          phone: result.to_number,
+          purpose: target.purpose ?? "Automated outbound agent call",
+          scheduled_at: result.scheduled_at,
+          status: result.mode === "scheduled" ? "pending" : "completed",
+          is_agent_call: true,
+          outbound_mode: result.mode,
+          batch_id: result.batch_id ?? null,
+          conversation_id: result.conversation_id ?? null,
+          placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
+          contact_id: target.contact_id,
+          notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
+          disposition:
+            result.mode === "scheduled"
+              ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
+              : "Outbound agent call placed",
+        })
+        .select()
+        .single();
 
       return { ...result, placed: true, confirmed: true, call: logged };
     }
@@ -620,14 +907,53 @@ async function dispatch(
 
     case "update_profile": {
       const patch: Record<string, unknown> = {};
-      for (const k of ["full_name","preferred_name","email","phone","address","birthday","timezone","pronouns","notes"] as const) {
+      for (const k of [
+        "full_name",
+        "preferred_name",
+        "email",
+        "phone",
+        "address",
+        "birthday",
+        "timezone",
+        "pronouns",
+        "notes",
+      ] as const) {
         if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
       }
-      const { data, error } = await s.from("profiles")
+      const { data, error } = await s
+        .from("profiles")
         .upsert({ user_id, ...patch }, { onConflict: "user_id" })
-        .select().single();
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
+    }
+    case "list_assistant_looks": {
+      const { ASSISTANT_LOOKS } = await import("@/lib/assistant-looks");
+      const { data } = await s
+        .from("profiles")
+        .select("assistant_look")
+        .eq("user_id", user_id)
+        .maybeSingle();
+      return {
+        current: data?.assistant_look ?? "atlas",
+        looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+      };
+    }
+    case "set_assistant_look": {
+      const { matchLook, lookReadback } = await import("@/lib/assistant-looks");
+      const raw = String(required(args.look));
+      const look = matchLook(raw);
+      if (!look)
+        return {
+          ok: false,
+          error: `Unknown look "${raw}". Available: Atlas, Juniper, Orion, Aurora.`,
+        };
+      const { error } = await s
+        .from("profiles")
+        .upsert({ user_id, assistant_look: look.id }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
+      return { ok: true, look: look.id, spoken_confirmation: lookReadback(look) };
     }
     case "list_vault_items": {
       const [pri, exp, paw, tsk, gro] = await Promise.all([
@@ -637,17 +963,30 @@ async function dispatch(
         own(s.from("tasks").select("*").eq("is_private", true)),
         own(s.from("grocery_items").select("*").eq("is_private", true)),
       ]);
-      return { priorities: pri.data, expenses: exp.data, pawn: paw.data, tasks: tsk.data, grocery: gro.data };
+      return {
+        priorities: pri.data,
+        expenses: exp.data,
+        pawn: paw.data,
+        tasks: tsk.data,
+        grocery: gro.data,
+      };
     }
 
     // ----- Writes (priorities) -----
     case "create_priority": {
       const dupe = await recentDuplicate(s, user_id, "priorities", "title", required(args.title));
       if (dupe) return dupe;
-      const { data, error } = await s.from("priorities").insert({
-        user_id, title: required(args.title), note: args.note ?? null,
-        due_date: args.due_date ?? null, is_private: !!args.is_private,
-      }).select().single();
+      const { data, error } = await s
+        .from("priorities")
+        .insert({
+          user_id,
+          title: required(args.title),
+          note: args.note ?? null,
+          due_date: args.due_date ?? null,
+          is_private: !!args.is_private,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -666,7 +1005,10 @@ async function dispatch(
     case "delete_priority": {
       // Soft delete so the item lands in Trash, exactly like the UI.
       const { error } = await own(
-        s.from("priorities").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("priorities")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -676,10 +1018,17 @@ async function dispatch(
     case "create_task": {
       const dupe = await recentDuplicate(s, user_id, "tasks", "title", required(args.title));
       if (dupe) return dupe;
-      const { data, error } = await s.from("tasks").insert({
-        user_id, title: required(args.title), area: (args.area as string) ?? "todo",
-        due_date: args.due_date ?? null, is_private: !!args.is_private,
-      }).select().single();
+      const { data, error } = await s
+        .from("tasks")
+        .insert({
+          user_id,
+          title: required(args.title),
+          area: (args.area as string) ?? "todo",
+          due_date: args.due_date ?? null,
+          is_private: !!args.is_private,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
@@ -697,7 +1046,10 @@ async function dispatch(
     }
     case "delete_task": {
       const { error } = await own(
-        s.from("tasks").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("tasks")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -707,30 +1059,58 @@ async function dispatch(
     case "create_expense": {
       const dupe = await recentDuplicate(s, user_id, "expenses", "name", required(args.name));
       if (dupe) return dupe;
-      const { data, error } = await s.from("expenses").insert({
-        user_id, name: required(args.name), amount: Number(args.amount ?? 0),
-        category: args.category ?? null, due_date: args.due_date ?? null,
-        is_private: !!args.is_private,
-        payment_account_name: args.payment_account_name ?? null,
-        payment_account_last4: args.payment_account_last4 ?? null,
-        reimbursable: !!args.reimbursable,
-        reimburse_from: args.reimburse_from ?? null,
-      }).select().single();
+      const { data, error } = await s
+        .from("expenses")
+        .insert({
+          user_id,
+          name: required(args.name),
+          amount: Number(args.amount ?? 0),
+          category: args.category ?? null,
+          due_date: args.due_date ?? null,
+          is_private: !!args.is_private,
+          payment_account_name: args.payment_account_name ?? null,
+          payment_account_last4: args.payment_account_last4 ?? null,
+          reimbursable: !!args.reimbursable,
+          reimburse_from: args.reimburse_from ?? null,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "mark_expense_paid": {
-      const { error } = await own(s.from("expenses").update({ paid: args.paid !== false }).eq("id", required(args.id)));
+      const { error } = await own(
+        s
+          .from("expenses")
+          .update({ paid: args.paid !== false })
+          .eq("id", required(args.id)),
+      );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
     case "update_expense": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["name","amount","category","due_date","recurrence","paid","is_private","payment_account_name","payment_account_last4","reimbursable","reimburse_from"] as const) {
+      for (const k of [
+        "name",
+        "amount",
+        "category",
+        "due_date",
+        "recurrence",
+        "paid",
+        "is_private",
+        "payment_account_name",
+        "payment_account_last4",
+        "reimbursable",
+        "reimburse_from",
+      ] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
-      if (patch.reimbursable === false) { patch.submitted_at = null; patch.reimbursed_at = null; patch.reimburse_from = null; }
+      if (patch.reimbursable === false) {
+        patch.submitted_at = null;
+        patch.reimbursed_at = null;
+        patch.reimburse_from = null;
+      }
       const { error } = await own(s.from("expenses").update(patch).eq("id", id));
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -752,7 +1132,10 @@ async function dispatch(
     }
     case "delete_expense": {
       const { error } = await own(
-        s.from("expenses").update({ archived_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("expenses")
+          .update({ archived_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -762,16 +1145,26 @@ async function dispatch(
     case "create_pawn_item": {
       const dupe = await recentDuplicate(s, user_id, "pawn_items", "item", required(args.item));
       if (dupe) return dupe;
-      const { data, error } = await s.from("pawn_items").insert({
-        user_id, item: required(args.item), amount: Number(args.amount ?? 0),
-        deadline: args.deadline ?? null, is_private: !!args.is_private,
-      }).select().single();
+      const { data, error } = await s
+        .from("pawn_items")
+        .insert({
+          user_id,
+          item: required(args.item),
+          amount: Number(args.amount ?? 0),
+          deadline: args.deadline ?? null,
+          is_private: !!args.is_private,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "update_pawn_status": {
       const { error } = await own(
-        s.from("pawn_items").update({ status: required(args.status) }).eq("id", required(args.id)),
+        s
+          .from("pawn_items")
+          .update({ status: required(args.status) })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -779,7 +1172,7 @@ async function dispatch(
     case "update_pawn_item": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["item","amount","deadline","status","is_private"] as const) {
+      for (const k of ["item", "amount", "deadline", "status", "is_private"] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
       const { error } = await own(s.from("pawn_items").update(patch).eq("id", id));
@@ -788,7 +1181,10 @@ async function dispatch(
     }
     case "delete_pawn_item": {
       const { error } = await own(
-        s.from("pawn_items").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("pawn_items")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -798,18 +1194,29 @@ async function dispatch(
     case "add_grocery_item": {
       const dupe = await recentDuplicate(s, user_id, "grocery_items", "name", required(args.name));
       if (dupe) return dupe;
-      const { data, error } = await s.from("grocery_items").insert({
-        user_id, name: required(args.name), qty: Number(args.qty ?? 1),
-        category: args.category ?? "Other", is_private: !!args.is_private,
-      }).select().single();
+      const { data, error } = await s
+        .from("grocery_items")
+        .insert({
+          user_id,
+          name: required(args.name),
+          qty: Number(args.qty ?? 1),
+          category: args.category ?? "Other",
+          is_private: !!args.is_private,
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "mark_grocery_bought": {
       const { error } = await own(
-        s.from("grocery_items").update({
-          checked: true, checked_at: new Date().toISOString(),
-        }).eq("id", required(args.id)),
+        s
+          .from("grocery_items")
+          .update({
+            checked: true,
+            checked_at: new Date().toISOString(),
+          })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -817,7 +1224,17 @@ async function dispatch(
     case "update_grocery_item": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["name","qty","unit","category","note","aisle","est_price","checked","is_private"] as const) {
+      for (const k of [
+        "name",
+        "qty",
+        "unit",
+        "category",
+        "note",
+        "aisle",
+        "est_price",
+        "checked",
+        "is_private",
+      ] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
       const { error } = await own(s.from("grocery_items").update(patch).eq("id", id));
@@ -843,16 +1260,22 @@ async function dispatch(
 
     // ----- Vault notes -----
     case "add_vault_note": {
-      const { data, error } = await s.from("vault_notes").insert({
-        user_id, title: (args.title as string) ?? "", body: (args.body as string) ?? "",
-      }).select().single();
+      const { data, error } = await s
+        .from("vault_notes")
+        .insert({
+          user_id,
+          title: (args.title as string) ?? "",
+          body: (args.body as string) ?? "",
+        })
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       return data;
     }
     case "update_vault_note": {
       const id = required(args.id);
       const patch: any = {};
-      for (const k of ["title","body"] as const) {
+      for (const k of ["title", "body"] as const) {
         if (args[k] !== undefined) patch[k] = args[k];
       }
       const { error } = await own(s.from("vault_notes").update(patch).eq("id", id));
@@ -861,13 +1284,21 @@ async function dispatch(
     }
     case "delete_vault_note": {
       const { error } = await own(
-        s.from("vault_notes").update({ deleted_at: new Date().toISOString() }).eq("id", required(args.id)),
+        s
+          .from("vault_notes")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", required(args.id)),
       );
       if (error) throw new Error(error.message);
       return { ok: true };
     }
     case "set_item_private": {
-      const kind = required(args.kind) as "priorities" | "tasks" | "expenses" | "pawn_items" | "grocery_items";
+      const kind = required(args.kind) as
+        | "priorities"
+        | "tasks"
+        | "expenses"
+        | "pawn_items"
+        | "grocery_items";
       const { error } = await own(
         (s.from(kind) as any).update({ is_private: !!args.is_private }).eq("id", required(args.id)),
       );
@@ -922,28 +1353,39 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
       return data;
     }
     case "admin_list_messages": {
-      const { data, error } = await s.rpc("admin_list_messages", { _only_open: args.only_open !== false });
+      const { data, error } = await s.rpc("admin_list_messages", {
+        _only_open: args.only_open !== false,
+      });
       if (error) throw new Error(error.message);
       return data;
     }
     case "admin_grant_role": {
-      const { error } = await s.from("user_roles").upsert(
-        { user_id: required(args.user_id), role: required(args.role) },
-        { onConflict: "user_id,role" },
-      );
+      const { error } = await s
+        .from("user_roles")
+        .upsert(
+          { user_id: required(args.user_id), role: required(args.role) },
+          { onConflict: "user_id,role" },
+        );
       if (error) throw new Error(error.message);
       await s.from("admin_audit_log").insert({
-        actor, action: "grant_role", target_user: args.user_id,
+        actor,
+        action: "grant_role",
+        target_user: args.user_id,
         details: { role: args.role, via: "voice_agent" },
       });
       return { ok: true };
     }
     case "admin_revoke_role": {
-      const { error } = await s.from("user_roles").delete()
-        .eq("user_id", required(args.user_id)).eq("role", required(args.role));
+      const { error } = await s
+        .from("user_roles")
+        .delete()
+        .eq("user_id", required(args.user_id))
+        .eq("role", required(args.role));
       if (error) throw new Error(error.message);
       await s.from("admin_audit_log").insert({
-        actor, action: "revoke_role", target_user: args.user_id,
+        actor,
+        action: "revoke_role",
+        target_user: args.user_id,
         details: { role: args.role, via: "voice_agent" },
       });
       return { ok: true };
@@ -951,11 +1393,15 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
     case "admin_resolve_message": {
       const id = required(args.id);
       const resolved = args.resolved !== false;
-      const { error } = await s.from("contact_messages")
-        .update({ resolved_at: resolved ? new Date().toISOString() : null }).eq("id", id);
+      const { error } = await s
+        .from("contact_messages")
+        .update({ resolved_at: resolved ? new Date().toISOString() : null })
+        .eq("id", id);
       if (error) throw new Error(error.message);
       await s.from("admin_audit_log").insert({
-        actor, action: "resolve_message", target_user: null,
+        actor,
+        action: "resolve_message",
+        target_user: null,
         details: { message_id: id, resolved, via: "voice_agent" },
       });
       return { ok: true };
@@ -970,19 +1416,29 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
       });
       if (error) throw new Error(error.message);
       await s.from("admin_audit_log").insert({
-        actor, action: "override_subscription", target_user: user,
+        actor,
+        action: "override_subscription",
+        target_user: user,
         details: { plan: args.plan, status: args.status, via: "voice_agent" },
       });
       return { ok: true };
     }
     case "admin_end_trial": {
       const user = required(args.user_id);
-      const { error } = await s.from("subscriptions").update({
-        status: "expired", trial_ends_at: new Date().toISOString(),
-      }).eq("user_id", user).eq("status", "trialing");
+      const { error } = await s
+        .from("subscriptions")
+        .update({
+          status: "expired",
+          trial_ends_at: new Date().toISOString(),
+        })
+        .eq("user_id", user)
+        .eq("status", "trialing");
       if (error) throw new Error(error.message);
       await s.from("admin_audit_log").insert({
-        actor, action: "end_trial", target_user: user, details: { via: "voice_agent" },
+        actor,
+        action: "end_trial",
+        target_user: user,
+        details: { via: "voice_agent" },
       });
       return { ok: true };
     }
@@ -1060,7 +1516,12 @@ async function resolveOutboundTarget(
   }
   if (!phone && contact) {
     const { data: matches } = await own(
-      s.from("contacts").select("id,name,phone").is("deleted_at", null).ilike("name", `%${contact}%`).limit(2),
+      s
+        .from("contacts")
+        .select("id,name,phone")
+        .is("deleted_at", null)
+        .ilike("name", `%${contact}%`)
+        .limit(2),
     );
     const rows = matches ?? [];
     if (rows.length > 1) {
@@ -1087,7 +1548,12 @@ async function resolveOutboundTarget(
   }
   if (!phone && contact) {
     const { data: match } = await own(
-      s.from("calls").select("contact_name,phone,purpose").ilike("contact_name", `%${contact}%`).not("phone", "is", null).limit(1),
+      s
+        .from("calls")
+        .select("contact_name,phone,purpose")
+        .ilike("contact_name", `%${contact}%`)
+        .not("phone", "is", null)
+        .limit(1),
     );
     const row = (match ?? [])[0];
     if (row) {
@@ -1097,13 +1563,19 @@ async function resolveOutboundTarget(
     }
   }
   if (!phone && args.call_me === true) {
-    const { data: prof } = await s.from("profiles").select("phone,preferred_name,full_name").eq("user_id", user_id).maybeSingle();
+    const { data: prof } = await s
+      .from("profiles")
+      .select("phone,preferred_name,full_name")
+      .eq("user_id", user_id)
+      .maybeSingle();
     phone = prof?.phone ?? null;
     contact = contact ?? prof?.preferred_name ?? prof?.full_name ?? null;
     source = "profile";
   }
   if (!phone) {
-    throw new Error("Missing required argument: phone (or a saved contact / call_id, or call_me:true)");
+    throw new Error(
+      "Missing required argument: phone (or a saved contact / call_id, or call_me:true)",
+    );
   }
 
   const { toE164 } = await import("@/lib/outbound-calls.server");
@@ -1125,12 +1597,12 @@ function spellNumber(e164: string): string {
   return `${body.slice(0, 3).split("").join(" ")}, ${body.slice(3, 6).split("").join(" ")}, ${body.slice(6).split("").join(" ")}`;
 }
 
-async function buildReadback(
-  s: Admin,
-  user_id: string,
-  target: OutboundTarget,
-) {
-  const { data: prof } = await s.from("profiles").select("timezone").eq("user_id", user_id).maybeSingle();
+async function buildReadback(s: Admin, user_id: string, target: OutboundTarget) {
+  const { data: prof } = await s
+    .from("profiles")
+    .select("timezone")
+    .eq("user_id", user_id)
+    .maybeSingle();
   const tz = prof?.timezone || "UTC";
   const when = target.scheduled_at ? new Date(target.scheduled_at) : null;
   const valid = when && !Number.isNaN(when.getTime());
@@ -1139,8 +1611,13 @@ async function buildReadback(
   if (!immediate) {
     try {
       whenSpoken = new Intl.DateTimeFormat("en-US", {
-        timeZone: tz, weekday: "long", month: "long", day: "numeric",
-        hour: "numeric", minute: "2-digit", timeZoneName: "short",
+        timeZone: tz,
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
       }).format(when!);
     } catch {
       whenSpoken = when!.toISOString();

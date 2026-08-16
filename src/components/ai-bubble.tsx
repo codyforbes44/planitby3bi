@@ -1,11 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConversation, ConversationProvider } from "@elevenlabs/react";
 import { useServerFn } from "@tanstack/react-start";
 import { getElevenLabsToken, unlockVoiceVault, endVoiceSession } from "@/lib/elevenlabs.functions";
+import { getMyProfile, setAssistantLook } from "@/lib/profile.functions";
+import { AssistantAvatar, type AvatarState } from "@/components/assistant-avatar";
+import {
+  ASSISTANT_LOOKS,
+  DEFAULT_LOOK,
+  lookReadback,
+  matchLook,
+  resolveLook,
+  type AssistantLookId,
+} from "@/lib/assistant-looks";
 import { useVault } from "@/stores/vault";
-import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send } from "lucide-react";
+import {
+  Mic,
+  X,
+  PhoneOff,
+  Loader2,
+  Volume2,
+  VolumeX,
+  Send,
+  Hand,
+  Palette,
+  Check,
+  CircleDot,
+  CircleCheck,
+  CircleX,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -22,14 +46,21 @@ export function AiBubble() {
   );
 }
 
+type Activity = { id: string; label: string; status: "running" | "done" | "failed" };
+
 function AiBubbleBody() {
   const [open, setOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [transcript, setTranscript] = useState<{ role: "user" | "agent"; text: string; id: string }[]>([]);
-  const [activity, setActivity] = useState<string[]>([]);
+  const [transcript, setTranscript] = useState<
+    { role: "user" | "agent"; text: string; id: string }[]
+  >([]);
+  const [activity, setActivity] = useState<Activity[]>([]);
   const [muted, setMuted] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [looksOpen, setLooksOpen] = useState(false);
+  const [look, setLook] = useState<AssistantLookId>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
   const [pinPrompt, setPinPrompt] = useState(false);
@@ -41,19 +72,74 @@ function AiBubbleBody() {
   const getToken = useServerFn(getElevenLabsToken);
   const unlockVault = useServerFn(unlockVoiceVault);
   const endSession = useServerFn(endVoiceSession);
+  const fetchProfile = useServerFn(getMyProfile);
+  const saveLook = useServerFn(setAssistantLook);
   const wasConnected = useRef(false);
   const sessionToken = useRef<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const profile = useQuery({
+    queryKey: ["profile", "assistant-look"],
+    queryFn: () => fetchProfile({}),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    const saved = (profile.data as any)?.assistant_look;
+    if (saved) setLook(resolveLook(saved).id);
+  }, [profile.data]);
+
+  const pushActivity = useCallback((label: string, status: Activity["status"] = "running") => {
+    setActivity((a) => [{ id: crypto.randomUUID(), label, status }, ...a].slice(0, 10));
+  }, []);
+
+  const applyLook = useCallback(
+    async (id: AssistantLookId) => {
+      setLook(id);
+      try {
+        await saveLook({ data: { look: id } });
+        qc.invalidateQueries({ queryKey: ["profile"] });
+      } catch {
+        toast.error("Couldn\u2019t save that look");
+      }
+      return lookReadback(resolveLook(id));
+    },
+    [saveLook, qc],
+  );
 
   const conversation = useConversation({
     clientTools: {
       navigate: ({ to }: { to: string }) => {
         const dest = String(to || "/").trim();
         navigate({ to: dest as any }).catch(() => {});
-        setActivity((a) => [`\u2192 navigated to ${dest}`, ...a].slice(0, 8));
+        pushActivity(`navigated to ${dest}`, "done");
         return "navigated";
       },
-      open_vault: () => { navigate({ to: "/vault" }); vault.unlock(); return "vault opened"; },
-      close_vault: () => { vault.lock(); return "vault closed"; },
+      list_assistant_looks: () => {
+        setLooksOpen(true);
+        return JSON.stringify({
+          current: look,
+          looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+        });
+      },
+      set_assistant_look: async ({ look: requested }: { look: string }) => {
+        const match = matchLook(String(requested ?? ""));
+        if (!match)
+          return `Unknown look. Available: ${ASSISTANT_LOOKS.map((l) => l.name).join(", ")}.`;
+        const readback = await applyLook(match.id);
+        pushActivity(`look \u2192 ${match.name}`, "done");
+        toast.success(readback);
+        return readback;
+      },
+      open_vault: () => {
+        navigate({ to: "/vault" });
+        vault.unlock();
+        return "vault opened";
+      },
+      close_vault: () => {
+        vault.lock();
+        return "vault closed";
+      },
       /**
        * Grants the server-side session temporary permission to read private
        * items. Only possible once the user has unlocked the vault on screen,
@@ -67,7 +153,7 @@ function AiBubbleBody() {
             setPinPrompt(true);
             return "denied: a vault PIN is required — the user has been asked to enter it on screen";
           }
-          setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+          pushActivity("private access unlocked (15 min)", "done");
           return `private access unlocked for ${res.minutes} minutes`;
         } catch {
           return "denied: could not unlock";
@@ -77,9 +163,14 @@ function AiBubbleBody() {
         toast(title, { description: message });
         return "shown";
       },
-      refresh_data: () => { qc.invalidateQueries(); return "refreshed"; },
+      refresh_data: () => {
+        qc.invalidateQueries();
+        return "refreshed";
+      },
     },
-    onConnect: () => { wasConnected.current = true; },
+    onConnect: () => {
+      wasConnected.current = true;
+    },
     onDisconnect: () => {
       if (wasConnected.current) toast("Voice agent ended");
       wasConnected.current = false;
@@ -87,17 +178,35 @@ function AiBubbleBody() {
     onMessage: (msg: any) => {
       if (msg?.type === "user_transcript") {
         const t = msg.user_transcription_event?.user_transcript;
-        if (t) setTranscript((m) => [...m, { role: "user", text: t, id: crypto.randomUUID() }]);
+        if (t) {
+          setTranscript((m) => [...m, { role: "user", text: t, id: crypto.randomUUID() }]);
+          setThinking(true);
+        }
         // Signal user activity so the agent yields to barge-in cleanly.
-        try { (conversation as any).sendUserActivity?.(); } catch {}
+        try {
+          (conversation as any).sendUserActivity?.();
+        } catch {}
       } else if (msg?.type === "agent_response") {
         const t = msg.agent_response_event?.agent_response;
+        setThinking(false);
         if (t) setTranscript((m) => [...m, { role: "agent", text: t, id: crypto.randomUUID() }]);
       } else if (msg?.type === "client_tool_call") {
-        setActivity((a) => [`tool: ${msg.client_tool_call?.tool_name}`, ...a].slice(0, 8));
+        pushActivity(String(msg.client_tool_call?.tool_name ?? "tool"), "running");
       } else if (msg?.type === "agent_tool_response") {
         const failed = msg?.tool_has_been_called === false || msg?.is_error === true;
-        setActivity((a) => [`${failed ? "failed" : "done"}: ${msg.tool_name ?? "tool"}`, ...a].slice(0, 8));
+        const name = String(msg.tool_name ?? "tool");
+        const nextStatus: Activity["status"] = failed ? "failed" : "done";
+        setActivity((a) => {
+          const idx = a.findIndex((x) => x.label === name && x.status === "running");
+          if (idx === -1)
+            return [{ id: crypto.randomUUID(), label: name, status: nextStatus }, ...a].slice(
+              0,
+              10,
+            );
+          const next = [...a];
+          next[idx] = { ...next[idx], status: nextStatus };
+          return next;
+        });
       }
     },
     onError: (err: any) => {
@@ -108,50 +217,64 @@ function AiBubbleBody() {
   const status = conversation.status as "connected" | "disconnected" | string;
   const isSpeaking = conversation.isSpeaking;
 
-  const start = useCallback(async (opts?: { text?: boolean }) => {
-    setConnecting(true);
-    try {
-      const wantText = !!opts?.text;
-      if (!wantText) {
-        try {
-          await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch {
-          setTextMode(true);
-          toast("Microphone unavailable", { description: "Switched to typing mode." });
-          setConnecting(false);
-          return;
+  const start = useCallback(
+    async (opts?: { text?: boolean }) => {
+      setConnecting(true);
+      try {
+        const wantText = !!opts?.text;
+        if (!wantText) {
+          try {
+            await navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch {
+            setTextMode(true);
+            toast("Microphone unavailable", { description: "Switched to typing mode." });
+            setConnecting(false);
+            return;
+          }
         }
+        const {
+          token,
+          userId,
+          isAdmin,
+          email,
+          sessionToken: st,
+          conversationId,
+        } = await getToken({});
+        sessionToken.current = st;
+        await conversation.startSession({
+          conversationToken: token,
+          connectionType: "webrtc",
+          // The session token is what authorizes every tool call server-side;
+          // user_id is informational only.
+          dynamicVariables: {
+            session_token: st,
+            user_id: userId,
+            user_email: email ?? "",
+            is_admin: isAdmin ? "true" : "false",
+            access_level: isAdmin ? "admin" : "user",
+            // Threaded into every tool webhook payload so admin/voice logs
+            // can correlate tool calls back to one conversation.
+            conversation_id: conversationId,
+          },
+        } as any);
+      } catch (e: any) {
+        toast.error("Couldn\u2019t start voice", { description: e?.message ?? String(e) });
+      } finally {
+        setConnecting(false);
       }
-      const { token, userId, isAdmin, email, sessionToken: st, conversationId } = await getToken({});
-      sessionToken.current = st;
-      await conversation.startSession({
-        conversationToken: token,
-        connectionType: "webrtc",
-        // The session token is what authorizes every tool call server-side;
-        // user_id is informational only.
-        dynamicVariables: {
-          session_token: st,
-          user_id: userId,
-          user_email: email ?? "",
-          is_admin: isAdmin ? "true" : "false",
-          access_level: isAdmin ? "admin" : "user",
-          // Threaded into every tool webhook payload so admin/voice logs
-          // can correlate tool calls back to one conversation.
-          conversation_id: conversationId,
-        },
-      } as any);
-    } catch (e: any) {
-      toast.error("Couldn\u2019t start voice", { description: e?.message ?? String(e) });
-    } finally {
-      setConnecting(false);
-    }
-  }, [conversation, getToken]);
+    },
+    [conversation, getToken],
+  );
 
   const stop = useCallback(async () => {
     await conversation.endSession();
     const st = sessionToken.current;
     sessionToken.current = null;
-    if (st) { try { await endSession({ data: { sessionToken: st } }); } catch {} }
+    if (st) {
+      try {
+        await endSession({ data: { sessionToken: st } });
+      } catch {}
+    }
     setTranscript([]);
   }, [conversation, endSession]);
 
@@ -159,10 +282,16 @@ function AiBubbleBody() {
   // goes away.
   useEffect(() => {
     const teardown = () => {
-      try { void conversation.endSession(); } catch {}
+      try {
+        void conversation.endSession();
+      } catch {}
       const st = sessionToken.current;
       sessionToken.current = null;
-      if (st) { try { void endSession({ data: { sessionToken: st } }); } catch {} }
+      if (st) {
+        try {
+          void endSession({ data: { sessionToken: st } });
+        } catch {}
+      }
     };
     window.addEventListener("pagehide", teardown);
     return () => {
@@ -173,7 +302,9 @@ function AiBubbleBody() {
   }, []);
 
   useEffect(() => {
-    try { void (conversation.setVolume({ volume: muted ? 0 : 1 } as any) as any); } catch {}
+    try {
+      void (conversation.setVolume({ volume: muted ? 0 : 1 } as any) as any);
+    } catch {}
   }, [muted, conversation]);
 
   const send = useCallback(() => {
@@ -181,10 +312,38 @@ function AiBubbleBody() {
     if (!text) return;
     setDraft("");
     setTranscript((m) => [...m, { role: "user", text, id: crypto.randomUUID() }]);
-    try { (conversation as any).sendUserMessage?.(text); } catch {}
+    setThinking(true);
+    try {
+      (conversation as any).sendUserMessage?.(text);
+    } catch {}
   }, [draft, conversation]);
 
-  const recent = transcript.slice(-6);
+  /** Politely interrupt the agent mid-sentence (barge-in without the mic). */
+  const bargeIn = useCallback(() => {
+    try {
+      (conversation as any).interrupt?.();
+    } catch {}
+    try {
+      (conversation as any).sendUserActivity?.();
+    } catch {}
+    pushActivity("interrupted the assistant", "done");
+  }, [conversation, pushActivity]);
+
+  const avatarState: AvatarState = useMemo(() => {
+    if (connecting) return "connecting";
+    if (status !== "connected") return "idle";
+    if (isSpeaking) return "speaking";
+    if (thinking) return "thinking";
+    return "listening";
+  }, [connecting, status, isSpeaking, thinking]);
+
+  const currentLook = resolveLook(look);
+
+  // Keep the transcript pinned to the newest turn.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [transcript, thinking, activity]);
 
   return (
     <>
@@ -192,16 +351,14 @@ function AiBubbleBody() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 active:scale-95",
+          "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-card shadow-lg ring-1 ring-border/60 transition hover:scale-105 active:scale-95",
           "bottom-20 md:bottom-6",
           status === "connected" && "ring-4 ring-primary/30",
         )}
         aria-label={open ? "Close assistant" : "Open voice assistant"}
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
-        {status === "connected"
-          ? (isSpeaking ? <AudioLines className="h-6 w-6 animate-pulse" /> : <Mic className="h-6 w-6" />)
-          : <Mic className="h-6 w-6" />}
+        <AssistantAvatar look={look} state={avatarState} size={52} />
       </button>
 
       {open && (
@@ -213,31 +370,98 @@ function AiBubbleBody() {
             "right-4 bottom-36 w-[min(96vw,360px)] h-[min(70vh,520px)] md:bottom-24",
           )}
         >
-          <header className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div>
-              <div className="font-serif text-base">plan.It voice</div>
+          <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+            <AssistantAvatar look={look} state={avatarState} size={44} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-serif text-base">
+                {currentLook.name} · plan.It voice
+              </div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 {status === "connected"
-                  ? (isSpeaking ? "speaking\u2026" : "listening\u2026")
-                  : connecting ? "connecting\u2026" : "ready"}
+                  ? isSpeaking
+                    ? "speaking…"
+                    : thinking
+                      ? "thinking…"
+                      : "listening…"
+                  : connecting
+                    ? "connecting…"
+                    : "ready"}
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
+            <button
+              onClick={() => setLooksOpen((o) => !o)}
+              className={cn(
+                "text-muted-foreground hover:text-foreground",
+                looksOpen && "text-foreground",
+              )}
+              aria-label="Choose assistant look"
+              title="Choose assistant look"
+            >
+              <Palette className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setOpen(false)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Close"
+            >
               <X className="h-4 w-4" />
             </button>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3">
-            {recent.length === 0 ? (
+          {looksOpen && (
+            <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Looks
+              </div>
+              <ul className="grid grid-cols-4 gap-2">
+                {ASSISTANT_LOOKS.map((l) => (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void applyLook(l.id);
+                        pushActivity(`look → ${l.name}`, "done");
+                      }}
+                      className="group flex w-full flex-col items-center gap-1"
+                      aria-pressed={look === l.id}
+                      title={l.tagline}
+                    >
+                      <span className="relative">
+                        <AssistantAvatar look={l.id} state="idle" size={44} />
+                        {look === l.id && (
+                          <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                            <Check className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground group-hover:text-foreground">
+                        {l.name}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
+              </p>
+            </div>
+          )}
+
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+            {transcript.length === 0 ? (
               <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">
                 <div>
+                  <AssistantAvatar look={look} state="idle" size={72} className="mx-auto mb-3" />
                   <p className="font-serif text-base text-foreground">Hi. Talk to plan.It.</p>
-                  <p className="mt-1">Try: \u201cWhat\u2019s due this week?\u201d, \u201cAdd milk to grocery,\u201d \u201cOpen the vault.\u201d</p>
+                  <p className="mt-1">
+                    Try: “What’s due this week?”, “Add milk to grocery,” “Open the vault,” “Switch
+                    your look to Aurora.”
+                  </p>
                 </div>
               </div>
             ) : (
               <ul className="space-y-3 text-sm">
-                {recent.map((m) => (
+                {transcript.map((m) => (
                   <li key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                     {m.role === "user" ? (
                       <span className="max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-primary-foreground">
@@ -248,14 +472,28 @@ function AiBubbleBody() {
                     )}
                   </li>
                 ))}
+                {thinking && <li className="animate-pulse text-muted-foreground">Thinking…</li>}
               </ul>
             )}
 
             {activity.length > 0 && (
               <details className="mt-4 text-xs text-muted-foreground">
-                <summary className="cursor-pointer">Activity</summary>
-                <ul className="mt-1 space-y-0.5">
-                  {activity.map((a, i) => <li key={i}>{a}</li>)}
+                <summary className="cursor-pointer">Tool activity ({activity.length})</summary>
+                <ul className="mt-1 space-y-1">
+                  {activity.map((a) => (
+                    <li key={a.id} className="flex items-center gap-1.5">
+                      {a.status === "running" ? (
+                        <CircleDot className="h-3 w-3 animate-pulse text-primary" />
+                      ) : a.status === "failed" ? (
+                        <CircleX className="h-3 w-3 text-destructive" />
+                      ) : (
+                        <CircleCheck className="h-3 w-3 text-primary" />
+                      )}
+                      <span className={cn(a.status === "failed" && "text-destructive")}>
+                        {a.label}
+                      </span>
+                    </li>
+                  ))}
                 </ul>
               </details>
             )}
@@ -266,12 +504,14 @@ function AiBubbleBody() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!sessionToken.current) return;
-                const res = await unlockVault({ data: { sessionToken: sessionToken.current, pin } });
+                const res = await unlockVault({
+                  data: { sessionToken: sessionToken.current, pin },
+                });
                 setPin("");
                 if (res.ok) {
                   setPinPrompt(false);
                   vault.unlock();
-                  setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+                  pushActivity("private access unlocked (15 min)", "done");
                   toast.success("Private access unlocked for this call");
                 } else {
                   toast.error("Incorrect vault PIN");
@@ -291,12 +531,18 @@ function AiBubbleBody() {
                 onChange={(e) => setPin(e.target.value)}
                 className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
               />
-              <button type="submit" className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+              <button
+                type="submit"
+                className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+              >
                 Unlock
               </button>
               <button
                 type="button"
-                onClick={() => { setPinPrompt(false); setPin(""); }}
+                onClick={() => {
+                  setPinPrompt(false);
+                  setPin("");
+                }}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Cancel
@@ -312,11 +558,18 @@ function AiBubbleBody() {
                   disabled={connecting}
                   className="flex items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
                 >
-                  {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+                  {connecting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
                   {connecting ? "Connecting\u2026" : "Start voice"}
                 </button>
                 <button
-                  onClick={() => { setTextMode(true); void start({ text: true }); }}
+                  onClick={() => {
+                    setTextMode(true);
+                    void start({ text: true });
+                  }}
                   disabled={connecting}
                   className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
                 >
@@ -333,9 +586,31 @@ function AiBubbleBody() {
                 >
                   {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
+                <button
+                  onClick={bargeIn}
+                  disabled={!isSpeaking}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+                  aria-label="Interrupt the assistant"
+                  title="Interrupt (barge-in)"
+                >
+                  <Hand className="h-4 w-4" />
+                </button>
+                {!textMode && (
+                  <button
+                    onClick={() => setTextMode(true)}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
+                    aria-label="Type to the assistant"
+                    title="Type instead"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                )}
                 {textMode && (
                   <form
-                    onSubmit={(e) => { e.preventDefault(); send(); }}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      send();
+                    }}
                     className="flex flex-1 items-center gap-1"
                   >
                     <input
@@ -345,7 +620,11 @@ function AiBubbleBody() {
                       aria-label="Message the assistant"
                       className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                     />
-                    <button type="submit" aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground">
+                    <button
+                      type="submit"
+                      aria-label="Send"
+                      className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground"
+                    >
                       <Send className="h-4 w-4" />
                     </button>
                   </form>
