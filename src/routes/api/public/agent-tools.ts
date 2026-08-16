@@ -1713,6 +1713,80 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       return { ok: true };
     }
 
+    // ----- Shared command vocabulary (same as email subjects) -----
+    case "resolve_command": {
+      const { parseForUser } = await import("@/lib/command-exec.server");
+      const { buildDraft, commandHelp } = await import("@/lib/command-router");
+      const phrase = required(args.phrase ?? args.text ?? args.command);
+      const { command, areas } = await parseForUser(s, user_id, String(phrase));
+      if (!command) {
+        return {
+          recognized: false,
+          hint: "Ask the user which category they mean.",
+          commands: commandHelp(areas),
+        };
+      }
+      const draft = buildDraft(command, String(args.details ?? ""));
+      return {
+        recognized: true,
+        verb: command.verb,
+        category: command.category,
+        area: command.areaSlug,
+        document_category: command.docCategory,
+        reimbursable: command.reimbursable,
+        canonical: command.canonical,
+        title: draft.target,
+        fields: draft.patch,
+        missing: draft.missing,
+        next_tool:
+          command.verb === "add"
+            ? `create_${command.category}`
+            : command.verb === "del"
+              ? `delete_${command.category}`
+              : `update_${command.category}`,
+      };
+    }
+    case "run_command": {
+      const { parseForUser, executeCommand } = await import("@/lib/command-exec.server");
+      const { buildDraft } = await import("@/lib/command-router");
+      const phrase = required(args.phrase ?? args.text ?? args.command);
+      const { command } = await parseForUser(s, user_id, String(phrase));
+      if (!command) throw new Error("I could not tell which category that is.");
+      if (command.category === "vault") {
+        throw new Error("Vault locked — private access is not unlocked");
+      }
+      const draft = buildDraft(command, String(args.details ?? ""));
+      return executeCommand(s, user_id, draft);
+    }
+    case "find_item": {
+      const { rankByTitle, TABLE_FOR, TITLE_COLUMN } = await import("@/lib/command-router");
+      const category = String(required(args.category)) as keyof typeof TABLE_FOR;
+      const table = TABLE_FOR[category];
+      if (!table) throw new Error(`Unknown category: ${category}`);
+      const titleCol = TITLE_COLUMN[category];
+      let q = own(s.from(table).select(`id,${titleCol}`).limit(200));
+      if (
+        ["tasks", "priorities", "appointments", "contacts", "vault_notes", "documents"].includes(
+          table,
+        )
+      ) {
+        q = q.is("deleted_at", null);
+      }
+      if (table === "tasks" && args.area) q = q.eq("area", String(args.area));
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []).map((r: any) => ({
+        id: String(r.id),
+        title: String(r[titleCol] ?? ""),
+      }));
+      const scored = rankByTitle(rows, String(required(args.search)), "title");
+      return {
+        category,
+        search: args.search,
+        candidates: scored.slice(0, 5).map((r) => ({ id: r.id, title: r.title })),
+      };
+    }
+
     // ----- Admin (gated by has_role) -----
     case "admin_list_users":
     case "admin_grant_role":
