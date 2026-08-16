@@ -48,9 +48,15 @@ function plainText(text: string): string {
     .trim();
 }
 
+/**
+ * Map a Slack author to a plan.It account: the Slack profile email may differ
+ * from the login email, so `profiles.slack_email` is checked first.
+ */
 async function userForEmail(s: Admin, email: string): Promise<string | null> {
-  const { data } = await s.from("profiles").select("user_id,email").ilike("email", email).limit(1);
-  return data?.[0]?.user_id ?? null;
+  const bySlack = await s.from("profiles").select("user_id").ilike("slack_email", email).limit(1);
+  if (bySlack.data?.[0]?.user_id) return bySlack.data[0].user_id;
+  const byLogin = await s.from("profiles").select("user_id").ilike("email", email).limit(1);
+  return byLogin.data?.[0]?.user_id ?? null;
 }
 
 /** Process one pass over a Slack channel. Safe to call repeatedly. */
@@ -132,6 +138,11 @@ export async function processSlackChannel(
             status: "skipped",
             detail: `${who.email} does not match a registered plan.It account.`,
           };
+          await postMessage({
+            channel: channelId,
+            threadTs: msg.thread_ts ?? msg.ts,
+            text: `I don't know who ${who.email} is yet. Add that address as your **Slack email** in plan.It → Settings → Your profile and I'll act on your commands here.${SIGNOFF}`,
+          });
         } else {
           const areas = await loadAreas(s, userId);
           const command: ParsedCommand | null = parseCommand(text, { areas });
