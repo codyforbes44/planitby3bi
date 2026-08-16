@@ -1787,6 +1787,47 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       };
     }
 
+    // ----- Slack (Jessica's workspace presence) -----
+    case "slack_post_message": {
+      const { postMessage } = await import("@/lib/slack.server");
+      const posted = await postMessage({
+        channel: String(args.channel ?? "plan-it"),
+        text: String(required(args.text)),
+        threadTs: args.thread_ts ? String(args.thread_ts) : null,
+      });
+      return { ok: true, channel: posted.channel, ts: posted.ts };
+    }
+    case "slack_list_messages": {
+      const { resolveChannelId, channelHistory, userInfo } = await import("@/lib/slack.server");
+      const channelId = await resolveChannelId(String(args.channel ?? "plan-it"));
+      const limit = Math.min(Number(args.limit ?? 15) || 15, 40);
+      const history = await channelHistory(channelId, { limit });
+      const names = new Map<string, string>();
+      const messages: { ts: string; author: string; text: string }[] = [];
+      for (const m of history) {
+        let author = "Jessica";
+        if (m.user) {
+          if (!names.has(m.user)) names.set(m.user, (await userInfo(m.user)).name);
+          author = names.get(m.user)!;
+        }
+        messages.push({ ts: m.ts, author, text: m.text });
+      }
+      return { channel: String(args.channel ?? "plan-it"), messages };
+    }
+    case "slack_list_channels": {
+      const { listChannels } = await import("@/lib/slack.server");
+      const channels = await listChannels();
+      return { channels: channels.map((c) => ({ name: c.name, is_private: c.is_private })) };
+    }
+    case "slack_process_commands": {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { processSlackChannel } = await import("@/lib/slack-intake.server");
+      const result = await processSlackChannel(supabaseAdmin, {
+        channel: String(args.channel ?? "plan-it"),
+      });
+      return { processed: result.processed, results: result.results };
+    }
+
     // ----- Admin (gated by has_role) -----
     case "admin_list_users":
     case "admin_grant_role":
