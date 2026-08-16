@@ -71,16 +71,18 @@ export function getCustomLooks(): CustomLook[] {
   return customLooks;
 }
 
-export function allLooks(): AssistantLook[] {
+export type AnyLook = Omit<AssistantLook, "id"> & { id: string; custom?: boolean };
+
+export function allLooks(): AnyLook[] {
   return [...ASSISTANT_LOOKS, ...customLooks];
 }
 
-export function resolveLook(id?: string | null): AssistantLook {
+export function resolveLook(id?: string | null): AnyLook {
   return allLooks().find((l) => l.id === id) ?? ASSISTANT_LOOKS[0];
 }
 
 /** Fuzzy match spoken input ("switch to Juniper", "the orb") to a look. */
-export function matchLook(input: string): AssistantLook | null {
+export function matchLook(input: string): AnyLook | null {
   const q = input.trim().toLowerCase();
   if (!q) return null;
   const pool = allLooks();
@@ -93,6 +95,6 @@ export function matchLook(input: string): AssistantLook | null {
 }
 
 /** Short spoken readback confirming a look change. */
-export function lookReadback(look: AssistantLook): string {
+export function lookReadback(look: AnyLook): string {
   return `Your assistant look is now ${look.name} — ${look.tagline}.`;
 }
