@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format, isToday, parseISO } from "date-fns";
 import {
-  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2, Zap, CheckCircle2, AlertCircle,
+  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2, Zap, CheckCircle2, AlertCircle, Hash,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -19,6 +19,7 @@ import {
   getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
 } from "@/lib/gmail.functions";
 import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
+import { getSlackStatus, listSlackIntakeLog, sendSlackTest } from "@/lib/slack-intake.functions";
 
 const LABELS = [
   { id: "INBOX", label: "Inbox" },
@@ -67,6 +68,7 @@ function GmailBody() {
 
   const [labelId, setLabelId] = useState<string>("INBOX");
   const [account, setAccount] = useState<Account>("primary");
+  const [view, setView] = useState<"mail" | "slack">("mail");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
