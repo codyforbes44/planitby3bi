@@ -192,10 +192,27 @@ function GmailBody() {
     <>
       <SheetHeader className="border-b border-border/60 px-4 py-3 text-left">
         <SheetTitle className="font-serif text-base">Inbox</SheetTitle>
-        <SheetDescription className="text-xs">Connected Gmail account</SheetDescription>
+        <SheetDescription className="text-xs">
+          {ACCOUNTS.find((a) => a.id === account)?.email}
+        </SheetDescription>
       </SheetHeader>
 
       <div className="space-y-2 border-b border-border/60 px-3 py-2">
+        <Tabs
+          value={account}
+          onValueChange={(v) => {
+            setAccount(v as Account);
+            setOpenId(null);
+          }}
+        >
+          <TabsList className="w-full">
+            {ACCOUNTS.map((a) => (
+              <TabsTrigger key={a.id} value={a.id} className="flex-1 text-xs">
+                {a.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <Tabs value={labelId} onValueChange={setLabelId}>
           <TabsList className="w-full">
             {LABELS.map((l) => (
