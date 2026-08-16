@@ -302,6 +302,100 @@ function GmailBody() {
   );
 }
 
+/**
+ * Command-intake controls for Jessica's inbox: run a pass on demand and see the
+ * most recent subject-line commands she executed.
+ */
+function IntakeBar() {
+  const queryClient = useQueryClient();
+  const runIntake = useServerFn(processEmailIntake);
+  const fetchLog = useServerFn(listEmailIntakeLog);
+  const [showLog, setShowLog] = useState(false);
+
+  const log = useQuery({
+    queryKey: ["email-intake", "log"],
+    queryFn: () => fetchLog({ data: { limit: 15 } }),
+    enabled: showLog,
+    staleTime: 15_000,
+  });
+
+  const process = useMutation({
+    mutationFn: () => runIntake({}),
+    onSuccess: (r: { processed: number }) => {
+      toast.success(
+        r.processed
+          ? `Processed ${r.processed} message${r.processed === 1 ? "" : "s"}`
+          : "No new commands",
+      );
+      setShowLog(true);
+      queryClient.invalidateQueries({ queryKey: ["email-intake"] });
+      queryClient.invalidateQueries({ queryKey: ["gmail"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="border-b border-border/60 bg-muted/30 px-3 py-2">
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-9 flex-1 text-xs"
+          disabled={process.isPending}
+          onClick={() => process.mutate()}
+        >
+          {process.isPending ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Zap className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Process now
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-9 shrink-0 text-xs text-muted-foreground"
+          onClick={() => setShowLog((v) => !v)}
+        >
+          {showLog ? "Hide activity" : "Activity"}
+        </Button>
+      </div>
+      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+        Runs automatically every 15 minutes. Subject lines like “add todo”, “add expense-re”,
+        “add document-bill” or “upd wf-task” are executed and replied to.
+      </p>
+      {showLog && (
+        <div className="mt-2 space-y-1.5">
+          {log.isLoading ? (
+            <Skeleton className="h-10 w-full" />
+          ) : log.data?.length ? (
+            log.data.map((row) => (
+              <div
+                key={row.id}
+                className="flex items-start gap-2 rounded-md bg-background/70 px-2 py-1.5"
+              >
+                {row.status === "done" ? (
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">{row.subject || "(no subject)"}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {row.detail || row.command || row.status} · {when(row.created_at)}
+                  </p>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="text-[11px] text-muted-foreground">No intake activity yet.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IconAction({
   label, onClick, children,
 }: {
