@@ -328,3 +328,80 @@ function Field({ label, className, children }: { label: string; className?: stri
     </div>
   );
 }
+
+function LooksSection() {
+  const qc = useQueryClient();
+  const fetchLooks = useServerFn(listCustomLooks);
+  const fetchProfile = useServerFn(getMyProfile);
+  const saveLook = useServerFn(setAssistantLook);
+  const [open, setOpen] = useState(false);
+
+  const looks = useQuery({ queryKey: ["assistant-looks"], queryFn: () => fetchLooks({}) });
+  const profile = useQuery({ queryKey: ["my-profile"], queryFn: () => fetchProfile({}) });
+
+  const custom: CustomLook[] = ((looks.data as any[]) ?? [])
+    .filter((r) => r.image_url)
+    .map((r) => ({
+      id: r.id as string,
+      name: r.name as string,
+      tagline: (r.tagline as string) ?? "Custom look",
+      image: r.image_url as string,
+      accent: (["primary", "accent", "secondary"].includes(r.accent) ? r.accent : "primary") as CustomLook["accent"],
+      custom: true,
+    }));
+  registerCustomLooks(custom);
+
+  const current = (profile.data as any)?.assistant_look ?? DEFAULT_LOOK;
+
+  const select = async (id: string) => {
+    try {
+      await saveLook({ data: { look: id } });
+      qc.invalidateQueries({ queryKey: ["my-profile"] });
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      toast.success(lookReadback(resolveLook(id)));
+    } catch (e: any) {
+      toast.error("Couldn’t save that look", { description: e?.message ?? String(e) });
+    }
+  };
+
+  return (
+    <Section title="Assistant Looks" icon={<Palette className="h-4 w-4" />}>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Pick the avatar your voice assistant wears, or upload your own.
+      </p>
+      <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+        {allLooks().map((l) => (
+          <li key={l.id}>
+            <button
+              type="button"
+              onClick={() => void select(l.id)}
+              aria-pressed={current === l.id}
+              title={l.tagline}
+              className="group flex w-full flex-col items-center gap-1"
+            >
+              <span className="relative">
+                <AssistantAvatar look={l.id} state="idle" size={52} />
+                {current === l.id && (
+                  <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="h-2.5 w-2.5" />
+                  </span>
+                )}
+              </span>
+              <span className="text-[10px] text-muted-foreground group-hover:text-foreground">{l.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button variant="outline" className="gap-2" onClick={() => setOpen(true)}>
+        <Settings2 className="h-4 w-4" />Manage &amp; upload Looks
+      </Button>
+      <ManageLooksDialog
+        open={open}
+        onOpenChange={setOpen}
+        customLooks={custom}
+        currentLook={current}
+        onSelect={(id) => void select(id)}
+      />
+    </Section>
+  );
+}
