@@ -44,6 +44,7 @@ const DISPATCHER_TOOLS = [
   "list_documents",
   "get_document_link",
   "read_document",
+  "summarize_document",
   "attach_document",
   "detach_document",
   "list_attached_documents",
@@ -202,6 +203,21 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         description:
           "What to find out from the document. Omit for a general summary of amounts, dates and actions.",
+      },
+      fresh: {
+        type: "boolean",
+        description:
+          "Set true only when the user insists on re-reading the original file instead of the stored summary.",
+      },
+    },
+    required: ["id"],
+  },
+  summarize_document: {
+    properties: {
+      id: ID,
+      force: {
+        type: "boolean",
+        description: "Regenerate the stored summary even if one already exists.",
       },
     },
     required: ["id"],
@@ -835,6 +851,8 @@ function describeTool(name: string): string {
       "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     read_document:
       "Read the actual contents of an uploaded document and answer about it. Required: id (from list_documents). Optional: question (e.g. 'what is the total due and when?'). Works for PDFs, photos/scans, and plain-text/CSV files; for Word/Excel files use get_document_link instead. Use this whenever the user asks what a document says, its amounts, dates, or terms.",
+    summarize_document:
+      "Generate and store a structured summary (headline, amounts, dates, reference numbers, action items) for an uploaded document. Required: id. Optional: force (regenerate). Use when the user asks you to summarize or re-read a document; afterwards follow-up questions are answered instantly from the stored summary.",
     list_vault_items: "List all items flagged private across every list.",
     get_profile:
       "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
@@ -937,7 +955,7 @@ OPERATING RULES
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
-5b. Documents: use list_documents to find a stored file, read_document to answer questions about its contents, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send a document along on a phone call, pass document_ids (or document_search) to BOTH confirm_outbound_call and schedule_outbound_call — the confirmation read-back names the documents, and the outbound agent receives their titles, summaries and links.
+5b. Documents: use list_documents to find a stored file (its `summary` field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send a document along on a phone call, pass document_ids (or document_search) to BOTH confirm_outbound_call and schedule_outbound_call — the confirmation read-back names the documents, and the outbound agent receives their titles, summaries and links.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.
