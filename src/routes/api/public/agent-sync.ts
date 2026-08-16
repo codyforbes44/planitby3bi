@@ -44,6 +44,9 @@ const DISPATCHER_TOOLS = [
   "list_documents",
   "get_document_link",
   "read_document",
+  "attach_document",
+  "detach_document",
+  "list_attached_documents",
   // profile
   "get_profile",
   "update_profile",
