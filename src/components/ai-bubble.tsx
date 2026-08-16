@@ -8,7 +8,7 @@ import { getMyProfile, setAssistantLook } from "@/lib/profile.functions";
 import { AssistantAvatar, type AvatarState } from "@/components/assistant-avatar";
 import { ASSISTANT_LOOKS, DEFAULT_LOOK, lookReadback, matchLook, resolveLook, type AssistantLookId } from "@/lib/assistant-looks";
 import { useVault } from "@/stores/vault";
-import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send, Hand, Palette, Check, CircleDot, CircleCheck, CircleX } from "lucide-react";
+import { Mic, X, PhoneOff, Loader2, Volume2, VolumeX, Send, Hand, Palette, Check, CircleDot, CircleCheck, CircleX } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
