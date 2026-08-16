@@ -380,8 +380,8 @@ function DocumentsPage() {
                     <Lock className={d.is_private ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"} />
                   </Button>
                   <Button
-                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Delete document"
-                    className="text-muted-foreground hover:text-destructive"
+                    variant="ghost" size="sm" aria-label="Delete document"
+                    className="h-10 w-10 p-0 text-muted-foreground hover:text-destructive"
                     onClick={() => remove.mutate(d.id)}
                   >
                     <Trash2 className="h-4 w-4" />
