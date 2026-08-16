@@ -104,6 +104,8 @@ const DISPATCHER_TOOLS = [
   "resolve_command",
   "run_command",
   "find_item",
+  // slack
+  "send_slack_message",
   "add_vault_note",
   "update_vault_note",
   "delete_vault_note",
@@ -721,6 +723,17 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["category", "search"],
   },
+  send_slack_message: {
+    properties: {
+      text: { type: "string", description: "The message to post in Slack, in plain text." },
+      channel: { type: "string", description: "Optional Slack channel id (C...). Defaults to #plan-it." },
+      dm_email: {
+        type: "string",
+        description: "Optional email address to direct-message instead of posting in the channel.",
+      },
+    },
+    required: ["text"],
+  },
   set_item_private: {
     properties: {
       kind: {
@@ -983,6 +996,8 @@ function describeTool(name: string): string {
       "Execute a resolved command end to end (create, update or delete in the right category). Pass the same phrase plus details containing the title and any Due:/Amount:/Note:/Category: lines. Returns needs_choice with candidates when an update or delete matches several items — read them back and retry with the chosen title.",
     find_item:
       "Find existing items by spoken title inside one category so you can confirm which one to update or delete. Returns up to 5 ranked candidates with ids.",
+    send_slack_message:
+      "Post a message in Slack as Jessica. Defaults to the #plan-it channel; pass dm_email to direct-message a workspace member instead. Use it when the user asks you to share, post or tell the team something in Slack. Read the wording back before sending anything that other people will see.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
