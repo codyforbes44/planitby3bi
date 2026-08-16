@@ -31,8 +31,8 @@ export const listGmailMessages = createServerFn({ method: "POST" })
     if (data.labelId) params.set("labelIds", data.labelId);
     if (data.q) params.set("q", data.q);
     if (data.pageToken) params.set("pageToken", data.pageToken);
-    const list = await gmailFetch(`/users/me/messages?${params.toString()}`);
     const account = data.account as GmailAccount;
+    const list = await gmailFetch(`/users/me/messages?${params.toString()}`, { account });
     const ids: string[] = (list?.messages ?? []).map((m: any) => String(m.id));
     const detailed = await Promise.all(
       ids.map((id) =>
@@ -47,11 +47,15 @@ export const listGmailMessages = createServerFn({ method: "POST" })
 
 export const getGmailMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().min(1).max(128) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().min(1).max(128), account: accountSchema }).parse(d),
+  )
   .handler(async ({ data, context }): Promise<GmailFullMessage> => {
     await ensureAdmin(context.supabase, context.userId);
     const { gmailFetch, mapFullMessage } = await import("@/lib/gmail.server");
-    const msg = await gmailFetch(`/users/me/messages/${encodeURIComponent(data.id)}?format=full`);
+    const msg = await gmailFetch(`/users/me/messages/${encodeURIComponent(data.id)}?format=full`, {
+      account: data.account as GmailAccount,
+    });
     return mapFullMessage(msg);
   });
 
@@ -62,6 +66,7 @@ export const modifyGmailMessage = createServerFn({ method: "POST" })
       .object({
         id: z.string().min(1).max(128),
         action: z.enum(["read", "unread", "star", "unstar", "archive", "trash"]),
+        account: accountSchema,
       })
       .parse(d),
   )
@@ -69,8 +74,9 @@ export const modifyGmailMessage = createServerFn({ method: "POST" })
     await ensureAdmin(context.supabase, context.userId);
     const { gmailFetch } = await import("@/lib/gmail.server");
     const path = `/users/me/messages/${encodeURIComponent(data.id)}`;
+    const account = data.account as GmailAccount;
     if (data.action === "trash") {
-      await gmailFetch(`${path}/trash`, { method: "POST" });
+      await gmailFetch(`${path}/trash`, { method: "POST", account });
       return { ok: true };
     }
     const body =
@@ -83,7 +89,7 @@ export const modifyGmailMessage = createServerFn({ method: "POST" })
             : data.action === "unstar"
               ? { removeLabelIds: ["STARRED"] }
               : { removeLabelIds: ["INBOX"] };
-    await gmailFetch(`${path}/modify`, { method: "POST", body });
+    await gmailFetch(`${path}/modify`, { method: "POST", body, account });
     return { ok: true };
   });
 
@@ -97,14 +103,16 @@ export const sendGmailReply = createServerFn({ method: "POST" })
         body: z.string().min(1).max(20000),
         threadId: z.string().max(128).optional(),
         replyToMessageId: z.string().max(128).optional(),
+        account: accountSchema,
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await ensureAdmin(context.supabase, context.userId);
     const { gmailFetch, buildRawEmail, messageHeaderValue } = await import("@/lib/gmail.server");
+    const account = data.account as GmailAccount;
     const messageId = data.replyToMessageId
-      ? await messageHeaderValue(data.replyToMessageId, "Message-Id")
+      ? await messageHeaderValue(data.replyToMessageId, "Message-Id", account)
       : null;
     const raw = buildRawEmail({
       to: data.to,
@@ -116,6 +124,7 @@ export const sendGmailReply = createServerFn({ method: "POST" })
     const sent = await gmailFetch(`/users/me/messages/send`, {
       method: "POST",
       body: { raw, ...(data.threadId ? { threadId: data.threadId } : {}) },
+      account,
     });
     return { ok: true, id: String(sent?.id ?? "") };
   });
