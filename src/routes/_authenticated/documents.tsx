@@ -185,6 +185,21 @@ function DocumentsPage() {
         </p>
       </header>
 
+      <Collapsible open={showUpload} onOpenChange={setShowUpload}>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant={showUpload ? "secondary" : "default"}
+            className="mb-3 h-11 w-full justify-between sm:w-auto sm:justify-start"
+          >
+            <span className="flex items-center gap-2">
+              <Upload className="h-4 w-4" /> Upload a document
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform sm:ml-2 ${showUpload ? "rotate-180" : ""}`}
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
       <Card className="mb-6 space-y-3 p-4 paper">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
@@ -228,30 +243,66 @@ function DocumentsPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <Button onClick={upload} disabled={uploading || !file}>
+          <Button onClick={upload} disabled={uploading || !file} className="h-11 w-full sm:w-auto">
             {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Upload document
           </Button>
         </div>
       </Card>
+        </CollapsibleContent>
+      </Collapsible>
 
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-serif text-lg">Library</h2>
-        <Select value={filter} onValueChange={setFilter}>
-          <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {DOC_CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif text-lg">Library</h2>
+          <span className="text-xs text-muted-foreground">
+            {docs.length} {docs.length === 1 ? "file" : "files"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search title, notes, or summary…"
+              aria-label="Search documents"
+              className="h-11 pl-9 pr-9"
+            />
+            {term && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="h-11 sm:w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              {DOC_CATEGORIES.map((c) => (
+                <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {term && docs.length > 1 && (
+          <p className="text-xs text-muted-foreground">
+            Best match first — {docs.length} documents match “{term}”.
+          </p>
+        )}
       </div>
 
       {docsQ.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : docs.length === 0 ? (
-        <p className="text-sm italic text-muted-foreground">No documents yet.</p>
+        <p className="text-sm italic text-muted-foreground">
+          {term ? `No documents match “${term}”.` : "No documents yet."}
+        </p>
       ) : (
         <ul className="space-y-2">
           {docs.map((d) => (
