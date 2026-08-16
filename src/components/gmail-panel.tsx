@@ -1,0 +1,295 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { format, isToday, parseISO } from "date-fns";
+import {
+  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+import {
+  getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
+} from "@/lib/gmail.functions";
+
+const LABELS = [
+  { id: "INBOX", label: "Inbox" },
+  { id: "STARRED", label: "Starred" },
+  { id: "SENT", label: "Sent" },
+] as const;
+
+function when(iso: string | null) {
+  if (!iso) return "";
+  const d = parseISO(iso);
+  return isToday(d) ? format(d, "h:mm a") : format(d, "MMM d");
+}
+
+export function GmailPanel() {
+  const { data: isAdmin } = useIsAdmin();
+  const [open, setOpen] = useState(false);
+  if (!isAdmin) return null;
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Open inbox" className="h-10 w-10 text-muted-foreground">
+          <Mail className="h-4 w-4" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        {open && <GmailBody />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function GmailBody() {
+  const queryClient = useQueryClient();
+  const list = useServerFn(listGmailMessages);
+  const get = useServerFn(getGmailMessage);
+  const modify = useServerFn(modifyGmailMessage);
+  const send = useServerFn(sendGmailReply);
+
+  const [labelId, setLabelId] = useState<string>("INBOX");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [reply, setReply] = useState("");
+
+  const messages = useQuery({
+    queryKey: ["gmail", "list", labelId, query],
+    queryFn: () => list({ data: { labelId, ...(query ? { q: query } : {}) } }),
+    staleTime: 30_000,
+  });
+
+  const message = useQuery({
+    queryKey: ["gmail", "message", openId],
+    queryFn: () => get({ data: { id: openId! } }),
+    enabled: !!openId,
+  });
+
+  const act = useMutation({
+    mutationFn: (vars: { id: string; action: "read" | "unread" | "star" | "unstar" | "archive" | "trash" }) =>
+      modify({ data: vars }),
+    onSuccess: (_r, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["gmail"] });
+      if (vars.action === "archive" || vars.action === "trash") setOpenId(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const sendReply = useMutation({
+    mutationFn: async () => {
+      const m = message.data;
+      if (!m) throw new Error("No message selected");
+      return send({
+        data: {
+          to: m.fromEmail,
+          subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
+          body: reply,
+          threadId: m.threadId,
+          replyToMessageId: m.id,
+        },
+      });
+    },
+    onSuccess: () => {
+      setReply("");
+      toast.success("Reply sent");
+      queryClient.invalidateQueries({ queryKey: ["gmail"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (openId) {
+    const m = message.data;
+    return (
+      <>
+        <SheetHeader className="border-b border-border/60 px-4 py-3 text-left">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" aria-label="Back to inbox" className="h-9 w-9" onClick={() => setOpenId(null)}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <SheetTitle className="min-w-0 flex-1 truncate font-serif text-base">
+              {m?.subject ?? "Loading…"}
+            </SheetTitle>
+          </div>
+          <SheetDescription className="truncate text-xs">
+            {m ? `${m.from || m.fromEmail} · ${when(m.date)}` : "Fetching message"}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="flex items-center gap-1 border-b border-border/60 px-3 py-2">
+          <IconAction label="Mark unread" onClick={() => act.mutate({ id: openId, action: "unread" })}>
+            <MailOpen className="h-4 w-4" />
+          </IconAction>
+          <IconAction
+            label={m?.starred ? "Unstar" : "Star"}
+            onClick={() => act.mutate({ id: openId, action: m?.starred ? "unstar" : "star" })}
+          >
+            <Star className={`h-4 w-4 ${m?.starred ? "fill-current text-primary" : ""}`} />
+          </IconAction>
+          <IconAction label="Archive" onClick={() => act.mutate({ id: openId, action: "archive" })}>
+            <Archive className="h-4 w-4" />
+          </IconAction>
+          <IconAction label="Move to trash" onClick={() => act.mutate({ id: openId, action: "trash" })}>
+            <Trash2 className="h-4 w-4" />
+          </IconAction>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          {message.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          ) : message.error ? (
+            <p className="text-sm text-destructive">{(message.error as Error).message}</p>
+          ) : (
+            <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{m?.body}</pre>
+          )}
+        </div>
+
+        <div className="space-y-2 border-t border-border/60 p-3">
+          <Textarea
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder={`Reply to ${m?.fromEmail ?? ""}`}
+            rows={3}
+            className="text-sm"
+          />
+          <Button
+            size="sm"
+            className="w-full gap-2"
+            disabled={!reply.trim() || sendReply.isPending}
+            onClick={() => sendReply.mutate()}
+          >
+            {sendReply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Send reply
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SheetHeader className="border-b border-border/60 px-4 py-3 text-left">
+        <SheetTitle className="font-serif text-base">Inbox</SheetTitle>
+        <SheetDescription className="text-xs">Connected Gmail account</SheetDescription>
+      </SheetHeader>
+
+      <div className="space-y-2 border-b border-border/60 px-3 py-2">
+        <Tabs value={labelId} onValueChange={setLabelId}>
+          <TabsList className="w-full">
+            {LABELS.map((l) => (
+              <TabsTrigger key={l.id} value={l.id} className="flex-1 text-xs">
+                {l.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setQuery(search.trim());
+          }}
+        >
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search mail"
+            className="h-10 text-sm"
+            aria-label="Search mail"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Refresh inbox"
+            className="h-10 w-10 shrink-0"
+            onClick={() => messages.refetch()}
+          >
+            <RefreshCw className={`h-4 w-4 ${messages.isFetching ? "animate-spin" : ""}`} />
+          </Button>
+        </form>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        {messages.isLoading ? (
+          <div className="space-y-3 p-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : messages.error ? (
+          <p className="p-4 text-sm text-destructive">{(messages.error as Error).message}</p>
+        ) : (messages.data?.messages.length ?? 0) === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">No messages here.</p>
+        ) : (
+          <ul className="divide-y divide-border/60">
+            {messages.data!.messages.map((m) => (
+              <li key={m.id} className="flex items-stretch">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    setOpenId(m.id);
+                    setReply("");
+                    if (m.unread) act.mutate({ id: m.id, action: "read" });
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`min-w-0 flex-1 truncate text-sm ${m.unread ? "font-semibold" : ""}`}>
+                      {m.from || m.fromEmail}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{when(m.date)}</span>
+                  </div>
+                  <div className={`truncate text-sm ${m.unread ? "font-medium" : "text-muted-foreground"}`}>
+                    {m.subject}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">{m.snippet}</div>
+                </button>
+                <IconAction
+                  label={m.starred ? `Unstar ${m.subject}` : `Star ${m.subject}`}
+                  onClick={() => act.mutate({ id: m.id, action: m.starred ? "unstar" : "star" })}
+                >
+                  <Star className={`h-4 w-4 ${m.starred ? "fill-current text-primary" : ""}`} />
+                </IconAction>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+function IconAction({
+  label, onClick, children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={label}
+      className="my-1 h-10 w-10 shrink-0 text-muted-foreground hover:text-foreground"
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
