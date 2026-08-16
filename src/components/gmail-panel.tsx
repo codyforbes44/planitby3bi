@@ -76,14 +76,16 @@ function GmailBody() {
 
   const messages = useQuery({
     queryKey: ["gmail", "list", account, labelId, query],
-    queryFn: () => list({ data: { account, labelId, ...(query ? { q: query } : {}) } }),
+    queryFn: () =>
+      list({ data: { account: account as "primary" | "cron", labelId, ...(query ? { q: query } : {}) } }),
+    enabled: account !== "slack",
     staleTime: 30_000,
   });
 
   const message = useQuery({
     queryKey: ["gmail", "message", account, openId],
-    queryFn: () => get({ data: { id: openId!, account } }),
-    enabled: !!openId,
+    queryFn: () => get({ data: { id: openId!, account: account as "primary" | "cron" } }),
+    enabled: !!openId && account !== "slack",
   });
 
   const act = useMutation({
