@@ -23,8 +23,9 @@ export function LookBackdrop({
         src={l.image}
         alt=""
         className={cn(
-          "absolute inset-0 h-full w-full object-cover opacity-100 transition-transform duration-[3000ms] ease-out will-change-transform",
+          "absolute inset-0 h-full w-full object-cover transition-transform duration-[3000ms] ease-out will-change-transform",
           state === "speaking" ? "scale-110" : state === "listening" ? "scale-105" : "scale-100",
+          state === "idle" && "animate-[pulse_9s_ease-in-out_infinite]",
         )}
       />
     </div>
