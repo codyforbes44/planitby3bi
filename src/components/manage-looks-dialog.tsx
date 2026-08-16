@@ -11,7 +11,6 @@ import {
   LOOKS_BUCKET,
 } from "@/lib/looks.functions";
 import { ASSISTANT_LOOKS, type CustomLook } from "@/lib/assistant-looks";
-import { AssistantAvatar } from "@/components/assistant-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +31,12 @@ import {
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ACCENTS = ["primary", "accent", "secondary"] as const;
+
+function prettyName(fileName: string) {
+  const base = fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+  if (!base) return "My look";
+  return base.charAt(0).toUpperCase() + base.slice(1).slice(0, 59);
+}
 
 export function ManageLooksDialog({
   open,
@@ -55,7 +60,7 @@ export function ManageLooksDialog({
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [accent, setAccent] = useState<(typeof ACCENTS)[number]>("primary");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editTagline, setEditTagline] = useState("");
@@ -66,33 +71,47 @@ export function ManageLooksDialog({
 
   const upload = useMutation({
     mutationFn: async () => {
-      if (!file) throw new Error("Choose an image first");
-      if (!file.type.startsWith("image/")) throw new Error("That file isn’t an image");
-      if (file.size > MAX_BYTES) throw new Error("Image must be under 5 MB");
       const { data: session } = await supabase.auth.getUser();
       const uid = session.user?.id;
       if (!uid) throw new Error("Please sign in again");
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-      const path = `${uid}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from(LOOKS_BUCKET).upload(path, file, {
-        contentType: file.type,
-        upsert: false,
-      });
-      if (error) throw new Error(error.message);
-      return create({
-        data: {
-          name: name.trim() || "My look",
-          tagline: tagline.trim() || undefined,
-          accent,
-          storage_path: path,
-        },
-      });
+      if (files.length === 0) throw new Error("Choose at least one image");
+      const base = name.trim();
+      let done = 0;
+      const failed: string[] = [];
+      for (const [i, file] of files.entries()) {
+        try {
+          if (!file.type.startsWith("image/")) throw new Error("not an image");
+          if (file.size > MAX_BYTES) throw new Error("over 5 MB");
+          const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+          const path = `${uid}/${crypto.randomUUID()}.${ext}`;
+          const { error } = await supabase.storage.from(LOOKS_BUCKET).upload(path, file, {
+            contentType: file.type,
+            upsert: false,
+          });
+          if (error) throw new Error(error.message);
+          await create({
+            data: {
+              name: base ? (files.length > 1 ? `${base} ${i + 1}` : base) : prettyName(file.name),
+              tagline: tagline.trim() || undefined,
+              accent,
+              storage_path: path,
+            },
+          });
+          done += 1;
+        } catch {
+          failed.push(file.name);
+        }
+      }
+      if (done === 0) throw new Error(`Upload failed: ${failed.join(", ")}`);
+      return { done, failed };
     },
-    onSuccess: () => {
-      toast.success("Look added");
+    onSuccess: ({ done, failed }) => {
+      toast.success(
+        `${done} look${done === 1 ? "" : "s"} added${failed.length ? ` · skipped ${failed.length}` : ""}`,
+      );
       setName("");
       setTagline("");
-      setFile(null);
+      setFiles([]);
       if (fileRef.current) fileRef.current.value = "";
       refresh();
     },
@@ -123,23 +142,32 @@ export function ManageLooksDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Manage Looks</DialogTitle>
+          <DialogTitle>Look gallery</DialogTitle>
           <DialogDescription>
-            Upload your own assistant avatars, rename them, or remove ones you no longer use.
+            Upload one or many images for your assistant, rename them, or remove ones you no longer
+            use.
           </DialogDescription>
         </DialogHeader>
 
         <section className="space-y-3">
-          <h3 className="text-sm font-medium">Your uploads</h3>
+          <h3 className="text-sm font-medium">
+            Your gallery {customLooks.length > 0 && `(${customLooks.length})`}
+          </h3>
           {customLooks.length === 0 ? (
             <p className="text-sm text-muted-foreground">No custom looks yet.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {customLooks.map((l) => (
-                <li key={l.id} className="flex items-center gap-3 rounded-lg border p-2">
-                  <AssistantAvatar look={l.id} state="idle" size={44} />
+                <li key={l.id} className="overflow-hidden rounded-lg border">
+                  <img
+                    src={l.image}
+                    alt={l.name}
+                    loading="lazy"
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                  <div className="space-y-2 p-2">
                   {editing === l.id ? (
-                    <div className="flex-1 space-y-2">
+                    <div className="space-y-2">
                       <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
                       <Input
                         value={editTagline}
@@ -157,39 +185,45 @@ export function ManageLooksDialog({
                     </div>
                   ) : (
                     <>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{l.name}</p>
                         <p className="truncate text-xs text-muted-foreground">{l.tagline}</p>
                       </div>
-                      <Button
-                        size="sm"
-                        variant={currentLook === l.id ? "secondary" : "outline"}
-                        onClick={() => onSelect(l.id)}
-                      >
-                        {currentLook === l.id ? "Active" : "Use"}
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Rename ${l.name}`}
-                        onClick={() => {
-                          setEditing(l.id);
-                          setEditName(l.name);
-                          setEditTagline(l.tagline ?? "");
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Delete ${l.name}`}
-                        onClick={() => del.mutate(l.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          className="h-9 flex-1"
+                          variant={currentLook === l.id ? "secondary" : "outline"}
+                          onClick={() => onSelect(l.id)}
+                        >
+                          {currentLook === l.id ? "Active" : "Use"}
+                        </Button>
+                        <Button
+                          size="icon"
+                          className="h-9 w-9"
+                          variant="ghost"
+                          aria-label={`Rename ${l.name}`}
+                          onClick={() => {
+                            setEditing(l.id);
+                            setEditName(l.name);
+                            setEditTagline(l.tagline ?? "");
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          className="h-9 w-9"
+                          variant="ghost"
+                          aria-label={`Delete ${l.name}`}
+                          onClick={() => del.mutate(l.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </>
                   )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -198,10 +232,10 @@ export function ManageLooksDialog({
 
         <section className="space-y-3 border-t pt-4">
           <h3 className="flex items-center gap-2 text-sm font-medium">
-            <Plus className="h-4 w-4" /> Add a look
+            <Plus className="h-4 w-4" /> Add looks
           </h3>
           <div className="space-y-2">
-            <Label htmlFor="look-name">Name</Label>
+            <Label htmlFor="look-name">Name (optional — filenames used otherwise)</Label>
             <Input
               id="look-name"
               value={name}
@@ -236,18 +270,24 @@ export function ManageLooksDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="look-file">Image (square works best, max 5 MB)</Label>
+            <Label htmlFor="look-file">Images (select multiple, max 5 MB each)</Label>
             <Input
               id="look-file"
               ref={fileRef}
               type="file"
               accept="image/*"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              multiple
+              onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
+            {files.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {files.length} image{files.length === 1 ? "" : "s"} selected
+              </p>
+            )}
           </div>
           <Button
             className="w-full"
-            disabled={!file || upload.isPending}
+            disabled={files.length === 0 || upload.isPending}
             onClick={() => upload.mutate()}
           >
             {upload.isPending ? (
@@ -255,7 +295,7 @@ export function ManageLooksDialog({
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
-            Upload look
+            Upload {files.length > 1 ? `${files.length} looks` : "look"}
           </Button>
         </section>
 
