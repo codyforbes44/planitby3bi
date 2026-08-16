@@ -287,7 +287,8 @@ export async function handleSlackEvent(
           );
           outcome = { ...outcome, status: "skipped", detail: "No command recognised." };
         } else {
-          return null; // plain channel chatter — ignore silently
+          // Plain channel chatter — stay quiet, but record that it arrived.
+          return ignore("Channel chatter with no command and no mention.");
         }
       } else {
         outcome.command = command.canonical;
