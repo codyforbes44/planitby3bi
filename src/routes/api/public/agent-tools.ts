@@ -562,7 +562,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
       const CAP = 100;
-      const [pri, tsk, exp, paw, gro, app, vau, sub, prof, cal, con] = await Promise.all([
+      const [pri, tsk, exp, gro, app, vau, sub, prof, cal, con] = await Promise.all([
         eqPriv(
           own(
             s
@@ -659,8 +659,8 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         appointments: app.data ?? [],
         vault_notes: vau.data ?? [],
         calls: cal.data ?? [],
-        contacts: con.data ?? [],
-        subscription: (sub.data ?? [])[0] ?? null,
+        contacts: con?.data ?? [],
+        subscription: ((sub?.data ?? []) as any[])[0] ?? null,
       };
     }
     case "list_vault_notes": {
