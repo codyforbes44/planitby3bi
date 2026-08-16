@@ -656,6 +656,42 @@ export type Database = {
           },
         ]
       }
+      email_intake_log: {
+        Row: {
+          command: string | null
+          created_at: string
+          detail: string
+          id: string
+          message_id: string
+          sender: string
+          status: string
+          subject: string
+          user_id: string | null
+        }
+        Insert: {
+          command?: string | null
+          created_at?: string
+          detail?: string
+          id?: string
+          message_id: string
+          sender?: string
+          status?: string
+          subject?: string
+          user_id?: string | null
+        }
+        Update: {
+          command?: string | null
+          created_at?: string
+          detail?: string
+          id?: string
+          message_id?: string
+          sender?: string
+          status?: string
+          subject?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number

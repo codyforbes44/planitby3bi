@@ -100,6 +100,10 @@ const DISPATCHER_TOOLS = [
   "delete_contact",
   // misc
   "schedule_item",
+  // shared command vocabulary (same phrases as email subjects)
+  "resolve_command",
+  "run_command",
+  "find_item",
   "add_vault_note",
   "update_vault_note",
   "delete_vault_note",
@@ -681,6 +685,42 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["kind", "id", "date"],
   },
+  resolve_command: {
+    properties: {
+      phrase: {
+        type: "string",
+        description:
+          'What the user said, e.g. "add todo", "upd wf-task", "add expense-re", "add document-bill".',
+      },
+      details: {
+        type: "string",
+        description:
+          "Everything else they said: the title plus optional lines like Due: 2026-09-01, Amount: 42.50, Note: ...",
+      },
+    },
+    required: ["phrase"],
+  },
+  run_command: {
+    properties: {
+      phrase: { type: "string", description: 'The command phrase, e.g. "add mm-task".' },
+      details: {
+        type: "string",
+        description: "Title and optional Due/Amount/Note/Category lines.",
+      },
+    },
+    required: ["phrase", "details"],
+  },
+  find_item: {
+    properties: {
+      category: {
+        type: "string",
+        enum: ["todo", "task", "priority", "expense", "grocery", "appointment", "contact", "vault"],
+      },
+      search: { type: "string", description: "Spoken title fragment to match." },
+      area: { type: "string", description: "Optional task area slug to narrow the search." },
+    },
+    required: ["category", "search"],
+  },
   set_item_private: {
     properties: {
       kind: {
@@ -937,6 +977,12 @@ function describeTool(name: string): string {
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
     schedule_item:
       "Set a date on any item. Required: kind (priorities|tasks|expenses), id, date.",
+    resolve_command:
+      'Interpret a short command phrase the way Jessica reads email subject lines: verbs add/upd/del plus a category ("todo", "task", "expense", "expense-re", "document-bill", "vault", "mm-task", "wf-task", …). Returns the recognized verb, category, task area, the extracted title/fields and which fields are still missing. Use this whenever the user says something like "add todo" or "update task" before asking follow-up questions.',
+    run_command:
+      "Execute a resolved command end to end (create, update or delete in the right category). Pass the same phrase plus details containing the title and any Due:/Amount:/Note:/Category: lines. Returns needs_choice with candidates when an update or delete matches several items — read them back and retry with the chosen title.",
+    find_item:
+      "Find existing items by spoken title inside one category so you can confirm which one to update or delete. Returns up to 5 ranked candidates with ids.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
@@ -988,6 +1034,7 @@ OPERATING RULES
 11. Keep voice responses short and actionable. After a write, summarize the change in one sentence.
 12. Appearance: when the user asks to change how you look ("switch your look to Orion", "show me the looks"), call list_assistant_looks to see the options and set_assistant_look to apply one. Read the returned spoken_confirmation back verbatim as a brief confirmation.
 12. Error handling: if a tool returns {ok:false}, read the "hint" and "code" fields, briefly explain what went wrong in plain language, and either fix the arguments and retry once, or ask the user how to proceed. Never invent success.
+13. Shorthand commands: the user shares one vocabulary with email — verbs add / upd (update) / del (delete) plus a category: "todo", "task", "priority", "expense", "expense-re" (reimbursable), "document-bill" / "document-vehicle" (and other document categories), "vault", "grocery", "appointment", "contact", plus area shortcodes built from the initials of their task areas ("mm-task" = Magnolia Maids, "wf-task" = Woody Ford). When the user says something like "add todo", "update task", "add expense-re" or "upd wf-task", call resolve_command with that phrase (and any details they already gave). It returns the verb, category, area, extracted fields and a "missing" list — ask only for the missing pieces, one short question at a time, then either call run_command with the phrase plus the collected details, or the specific create_/update_/delete_ tool it names. For updates and deletes, use find_item (or run_command's "needs_choice" candidates) to confirm which existing item they mean before changing anything.
 
 You have full visibility into every platform feature via the tools listed and can execute the full add/modify/delete lifecycle for the signed-in user across every category.`;
 
