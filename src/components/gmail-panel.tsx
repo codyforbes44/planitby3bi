@@ -217,6 +217,7 @@ function GmailBody() {
           </TabsList>
         </Tabs>
         {account !== "slack" && (
+        <>
         <Tabs value={labelId} onValueChange={setLabelId}>
           <TabsList className="w-full">
             {LABELS.map((l) => (
