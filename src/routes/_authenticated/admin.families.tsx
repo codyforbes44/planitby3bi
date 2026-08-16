@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { listAdminFamilies } from "@/lib/admin.functions";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
+import { RecordCard, RecordCards, RecordEmpty, RecordField, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/families")({
   head: () => appMeta("Families"),
@@ -17,8 +18,23 @@ function FamiliesPage() {
   });
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm">
+    <div className="space-y-2">
+      <RecordCards>
+        {isLoading || rows.length === 0 ? (
+          <RecordEmpty loading={isLoading} empty="No families yet." />
+        ) : rows.map((f) => (
+          <RecordCard
+            key={f.family_id}
+            title={f.name}
+            meta={f.owner_email ?? f.owner_id.slice(0, 8)}
+          >
+            <RecordField label="Seats">{f.seats_used} / {f.seat_limit}</RecordField>
+            <RecordField label="Created">{format(new Date(f.created_at), "MMM d, yyyy")}</RecordField>
+          </RecordCard>
+        ))}
+      </RecordCards>
+
+      <RecordTable>
         <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">Family</th>
@@ -41,7 +57,7 @@ function FamiliesPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </RecordTable>
     </div>
   );
 }
