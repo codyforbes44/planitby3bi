@@ -345,35 +345,57 @@ function AiBubbleBody() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [transcript, thinking, activity]);
 
+  // Immersive mode: lock background scroll and close on Escape.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
     <>
+      {!open && (
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}
         className={cn(
           "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-card shadow-lg ring-1 ring-border/60 transition hover:scale-105 active:scale-95",
           "bottom-20 md:bottom-6",
           status === "connected" && "ring-4 ring-primary/30",
         )}
-        aria-label={open ? "Close assistant" : "Open voice assistant"}
+        aria-label="Open voice assistant"
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
         <AssistantAvatar look={look} state={avatarState} size={52} />
       </button>
+      )}
 
       {open && (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="Voice assistant"
           className={cn(
-            "fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur paper",
-            "right-4 bottom-36 w-[min(96vw,360px)] h-[min(70vh,520px)] md:bottom-24",
+            "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background/98 backdrop-blur-xl paper",
+            "animate-in fade-in duration-200",
           )}
+          style={{
+            paddingTop: "env(safe-area-inset-top)",
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
         >
-          <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
-            <AssistantAvatar look={look} state={avatarState} size={44} />
+          <header className="mx-auto flex w-full max-w-3xl items-center gap-3 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
+            <AssistantAvatar look={look} state={avatarState} size={48} />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-serif text-base">
+              <div className="truncate font-serif text-lg sm:text-xl">
                 {currentLook.name} · plan.It voice
               </div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -391,29 +413,29 @@ function AiBubbleBody() {
             <button
               onClick={() => setLooksOpen((o) => !o)}
               className={cn(
-                "text-muted-foreground hover:text-foreground",
+                "grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
                 looksOpen && "text-foreground",
               )}
               aria-label="Choose assistant look"
               title="Choose assistant look"
             >
-              <Palette className="h-4 w-4" />
+              <Palette className="h-5 w-5" />
             </button>
             <button
               onClick={() => setOpen(false)}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Close assistant"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </header>
 
           {looksOpen && (
-            <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
+            <div className="mx-auto w-full max-w-3xl border-b border-border/60 bg-muted/30 px-4 py-3 sm:px-6">
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Looks
               </div>
-              <ul className="grid grid-cols-4 gap-2">
+              <ul className="grid grid-cols-4 gap-3 sm:max-w-md">
                 {ASSISTANT_LOOKS.map((l) => (
                   <li key={l.id}>
                     <button
@@ -427,7 +449,7 @@ function AiBubbleBody() {
                       title={l.tagline}
                     >
                       <span className="relative">
-                        <AssistantAvatar look={l.id} state="idle" size={44} />
+                        <AssistantAvatar look={l.id} state="idle" size={52} />
                         {look === l.id && (
                           <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
                             <Check className="h-2.5 w-2.5" />
@@ -447,24 +469,34 @@ function AiBubbleBody() {
             </div>
           )}
 
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+          <div
+            ref={scrollRef}
+            className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8"
+          >
             {transcript.length === 0 ? (
-              <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">
+              <div className="grid h-full place-items-center text-center text-base text-muted-foreground">
                 <div>
-                  <AssistantAvatar look={look} state="idle" size={72} className="mx-auto mb-3" />
-                  <p className="font-serif text-base text-foreground">Hi. Talk to plan.It.</p>
-                  <p className="mt-1">
+                  <AssistantAvatar
+                    look={look}
+                    state={avatarState}
+                    size={140}
+                    className="mx-auto mb-5"
+                  />
+                  <p className="font-serif text-2xl text-foreground sm:text-3xl">
+                    Hi. Talk to plan.It.
+                  </p>
+                  <p className="mx-auto mt-2 max-w-sm text-sm">
                     Try: “What’s due this week?”, “Add milk to grocery,” “Open the vault,” “Switch
                     your look to Aurora.”
                   </p>
                 </div>
               </div>
             ) : (
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-4 text-[15px] leading-relaxed sm:text-base">
                 {transcript.map((m) => (
                   <li key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                     {m.role === "user" ? (
-                      <span className="max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-primary-foreground">
+                      <span className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">
                         {m.text}
                       </span>
                     ) : (
@@ -517,7 +549,7 @@ function AiBubbleBody() {
                   toast.error("Incorrect vault PIN");
                 }
               }}
-              className="flex items-center gap-2 border-t border-border/60 bg-muted/40 px-3 py-2"
+              className="mx-auto flex w-full max-w-3xl items-center gap-2 border-t border-border/60 bg-muted/40 px-4 py-2 sm:px-6"
             >
               <label htmlFor="voice-pin" className="text-xs text-muted-foreground">
                 Vault PIN
@@ -550,18 +582,18 @@ function AiBubbleBody() {
             </form>
           )}
 
-          <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-3">
+          <footer className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-t border-border/60 px-4 py-4 sm:px-6">
             {status !== "connected" ? (
-              <div className="flex flex-1 flex-col gap-2">
+              <div className="flex flex-1 flex-col items-center gap-3">
                 <button
                   onClick={() => start()}
                   disabled={connecting}
-                  className="flex items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                  className="flex w-full max-w-sm items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-base font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
                 >
                   {connecting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
-                    <Mic className="h-4 w-4" />
+                    <Mic className="h-5 w-5" />
                   )}
                   {connecting ? "Connecting\u2026" : "Start voice"}
                 </button>
@@ -580,29 +612,29 @@ function AiBubbleBody() {
               <>
                 <button
                   onClick={() => setMuted((m) => !m)}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
                   aria-label={muted ? "Unmute assistant voice" : "Mute assistant voice"}
                   title={muted ? "Unmute assistant voice" : "Mute assistant voice"}
                 >
-                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                 </button>
                 <button
                   onClick={bargeIn}
                   disabled={!isSpeaking}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border/60 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
                   aria-label="Interrupt the assistant"
                   title="Interrupt (barge-in)"
                 >
-                  <Hand className="h-4 w-4" />
+                  <Hand className="h-5 w-5" />
                 </button>
                 {!textMode && (
                   <button
                     onClick={() => setTextMode(true)}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
                     aria-label="Type to the assistant"
                     title="Type instead"
                   >
-                    <Send className="h-4 w-4" />
+                    <Send className="h-5 w-5" />
                   </button>
                 )}
                 {textMode && (
@@ -618,25 +650,26 @@ function AiBubbleBody() {
                       onChange={(e) => setDraft(e.target.value)}
                       placeholder="Type a request\u2026"
                       aria-label="Message the assistant"
-                      className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                      className="min-w-0 flex-1 rounded-full border border-border/60 bg-background px-4 py-3 text-base outline-none focus:border-primary"
                     />
                     <button
                       type="submit"
                       aria-label="Send"
-                      className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground"
+                      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                     >
-                      <Send className="h-4 w-4" />
+                      <Send className="h-5 w-5" />
                     </button>
                   </form>
                 )}
                 <button
                   onClick={stop}
                   className={cn(
-                    "flex items-center justify-center gap-2 rounded-full bg-destructive py-2 text-sm font-medium text-destructive-foreground transition hover:opacity-90",
-                    textMode ? "px-3" : "flex-1",
+                    "flex shrink-0 items-center justify-center gap-2 rounded-full bg-destructive py-3 text-base font-medium text-destructive-foreground transition hover:opacity-90",
+                    textMode ? "h-12 w-12" : "flex-1",
                   )}
+                  aria-label="End voice session"
                 >
-                  <PhoneOff className="h-4 w-4" /> {textMode ? "" : "End"}
+                  <PhoneOff className="h-5 w-5" /> {!textMode && "End"}
                 </button>
               </>
             )}
