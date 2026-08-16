@@ -1954,7 +1954,9 @@ async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<stri
     own(
       s
         .from("documents")
-        .select("id,title,file_name,mime_type,storage_path")
+        .select(
+          "id,title,file_name,mime_type,storage_path,category,description,summary,doc_date,created_at",
+        )
         .is("deleted_at", null)
         .eq("is_private", false),
     );
@@ -1967,16 +1969,29 @@ async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<stri
   }
   const search = args.document_search ?? args.document_title;
   if (!search) throw new Error("Provide document_id or document_search");
-  const { data, error } = await base().ilike("title", `%${String(search)}%`).limit(3);
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as any[];
-  if (!rows.length) throw new Error(`No document matching "${search}"`);
-  if (rows.length > 1) {
-    throw new Error(
-      `Ambiguous document "${search}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
-    );
+  const rows = await searchDocumentRows(base, String(search));
+  const ranked = rankDocuments(rows, String(search));
+  if (!ranked.length) throw new Error(`No document matching "${search}"`);
+  if (ranked.length > 1 && !hasClearWinner(ranked, String(search))) {
+    throw new AmbiguousDocumentError(String(search), ranked);
   }
-  return rows[0];
+  return ranked[0];
+}
+
+/**
+ * Widen the lookup beyond a title `ilike` so ranking has real candidates to
+ * order: title, file name, description and cached summary are all searched.
+ */
+async function searchDocumentRows(base: () => any, term: string): Promise<any[]> {
+  const like = `%${term.replace(/[%,]/g, " ").trim()}%`;
+  const { data, error } = await base()
+    .or(
+      `title.ilike.${like},file_name.ilike.${like},description.ilike.${like},summary.ilike.${like}`,
+    )
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as any[];
 }
 
 /** Make sure the row the document is being attached to belongs to this user. */
