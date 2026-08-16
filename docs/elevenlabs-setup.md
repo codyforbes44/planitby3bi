@@ -50,7 +50,8 @@ Every tool below uses the same endpoint. Field names match exactly.
 ### Documents
 - `list_documents` `{ user_id, category?, search? }`
 - `get_document_link` `{ user_id, id }` — 10-minute signed download link
-- `read_document` `{ user_id, id, question? }` — reads the file contents (PDF, image/scan, text/CSV) and answers about it
+- `read_document` `{ user_id, id, question?, fresh? }` — answers about a document; uses the stored structured summary when it can, only re-reading the file (PDF, image/scan, text/CSV) when needed
+- `summarize_document` `{ user_id, id, force? }` — builds and caches a structured digest (headline, amounts, dates, reference numbers, action items) so follow-up questions are answered instantly
 - `attach_document` `{ user_id, kind, id, document_id? , document_search? }` — files a document against an expense/task/priority/appointment/pawn item/call/contact/grocery item
 - `detach_document` `{ user_id, kind, id, document_id?, document_search? }`
 - `list_attached_documents` `{ user_id, kind, id }`
