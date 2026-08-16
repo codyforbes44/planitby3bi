@@ -44,6 +44,9 @@ const DISPATCHER_TOOLS = [
   "list_documents",
   "get_document_link",
   "read_document",
+  "attach_document",
+  "detach_document",
+  "list_attached_documents",
   // profile
   "get_profile",
   "update_profile",
@@ -202,6 +205,53 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       },
     },
     required: ["id"],
+  },
+  attach_document: {
+    properties: {
+      document_id: ID,
+      document_search: {
+        type: "string",
+        description: "Match a document by title when the user names it aloud instead of by id.",
+      },
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+        description: "What kind of item the document should be attached to.",
+      },
+      id: { type: "string", description: "Id of the item to attach the document to." },
+    },
+    required: ["kind", "id"],
+  },
+  detach_document: {
+    properties: {
+      document_id: ID,
+      document_search: { type: "string" },
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+      },
+      id: { type: "string" },
+    },
+    required: ["kind", "id"],
+  },
+  list_attached_documents: {
+    properties: {
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+      },
+      id: { type: "string" },
+    },
+    required: ["kind", "id"],
   },
   set_assistant_look: {
     properties: {
@@ -526,6 +576,15 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       call_me: { type: "boolean", description: "True to ring the user's own profile number." },
       scheduled_at: ISO_TS,
       purpose: { type: "string" },
+      document_ids: {
+        type: "array",
+        items: { type: "string" },
+        description: "Document ids (from list_documents) to attach to this call.",
+      },
+      document_search: {
+        type: "string",
+        description: "Attach a single document matched by title instead of by id.",
+      },
     },
   },
   schedule_outbound_call: {
@@ -558,6 +617,16 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       first_message: {
         type: "string",
         description: "Optional opening line for the outbound agent.",
+      },
+      document_ids: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Document ids (from list_documents) to attach to the call. Use the same list confirmed in confirm_outbound_call.",
+      },
+      document_search: {
+        type: "string",
+        description: "Attach a single document matched by title instead of by id.",
       },
     },
   },
@@ -641,6 +710,7 @@ const DESTRUCTIVE = new Set<string>([
   "delete_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "detach_document",
 ]);
 
 type ElResult = { ok: boolean; status: number; body: any };
@@ -839,6 +909,11 @@ function describeTool(name: string): string {
     admin_resolve_message: "Admin: mark a contact message resolved.",
     admin_override_subscription: "Admin: set plan/status for a user.",
     admin_end_trial: "Admin: end a user's trial immediately.",
+    attach_document:
+      "Attach a stored document to another item so it travels with it. Give kind (expenses|tasks|priorities|appointments|pawn_items|calls|contacts|grocery_items) plus that item's id, and either document_id or document_search (title match). Attaching to an expense also files it as that expense's document.",
+    detach_document: "Remove a document attachment from an item. Same arguments as attach_document.",
+    list_attached_documents:
+      "List the documents attached to a specific item (kind + id), e.g. every receipt filed against an expense.",
   };
   return m[name] ?? name;
 }
@@ -862,6 +937,7 @@ OPERATING RULES
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
+5b. Documents: use list_documents to find a stored file, read_document to answer questions about its contents, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send a document along on a phone call, pass document_ids (or document_search) to BOTH confirm_outbound_call and schedule_outbound_call — the confirmation read-back names the documents, and the outbound agent receives their titles, summaries and links.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.

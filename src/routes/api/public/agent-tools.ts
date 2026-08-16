@@ -767,6 +767,72 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         answer,
       };
     }
+    // ----- Document attachments (link a file to any item, or to a call) -----
+    case "attach_document": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const doc = await resolveDocument(s, own, args);
+      await assertOwnsEntity(s, own, kind, entity_id);
+      const { data, error } = await s
+        .from("document_links")
+        .upsert(
+          { user_id, document_id: doc.id, entity_type: kind, entity_id },
+          { onConflict: "document_id,entity_type,entity_id" },
+        )
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      if (kind === "expenses") {
+        await own(s.from("documents").update({ expense_id: entity_id }).eq("id", doc.id));
+      }
+      return {
+        ok: true,
+        link: data,
+        document: { id: doc.id, title: doc.title, file_name: doc.file_name },
+        attached_to: { kind, id: entity_id },
+      };
+    }
+    case "detach_document": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const doc = await resolveDocument(s, own, args);
+      const { error } = await own(
+        s
+          .from("document_links")
+          .delete()
+          .eq("document_id", doc.id)
+          .eq("entity_type", kind)
+          .eq("entity_id", entity_id),
+      );
+      if (error) throw new Error(error.message);
+      if (kind === "expenses") {
+        await own(s.from("documents").update({ expense_id: null }).eq("id", doc.id));
+      }
+      return { ok: true, detached: { document_id: doc.id, kind, id: entity_id } };
+    }
+    case "list_attached_documents": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const { data, error } = await own(
+        s
+          .from("document_links")
+          .select("id,document_id,entity_type,entity_id,created_at")
+          .eq("entity_type", kind)
+          .eq("entity_id", entity_id),
+      );
+      if (error) throw new Error(error.message);
+      const ids = (data ?? []).map((r: any) => r.document_id);
+      if (!ids.length) return [];
+      const { data: docs } = await own(
+        s
+          .from("documents")
+          .select("id,title,file_name,category,mime_type,doc_date")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .in("id", ids),
+      );
+      return docs ?? [];
+    }
     case "read_vault_note": {
       // (see read_document above for file content extraction)
       const { data, error } = await own(
@@ -935,9 +1001,16 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
     case "confirm_outbound_call": {
       const target = await resolveOutboundTarget(s, own, user_id, args);
       const readback = await buildReadback(s, user_id, target);
+      const docs = await collectCallDocuments(s, own, args);
       return {
         needs_confirmation: true,
         ...readback,
+        documents: docs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+        spoken_confirmation:
+          readback.spoken_confirmation +
+          (docs.length
+            ? ` I'll bring ${docs.length === 1 ? `the document "${docs[0].title}"` : `${docs.length} documents`} along for that call.`
+            : ""),
         confirmation_token: await mintCallConfirmation(
           user_id,
           readback.to_number,
@@ -975,6 +1048,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
 
       const phone = target.phone;
       const contact = target.contact;
+      const callDocs = await collectCallDocuments(s, own, args);
       const result = await placeOutboundCall({
         toNumber: phone,
         whenIso: (args.scheduled_at as string | undefined) ?? null,
@@ -982,6 +1056,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         contactName: contact,
         userId: user_id,
         firstMessage: (args.first_message as string | undefined) ?? null,
+        documents: callDocs,
       });
 
       // Track it on the call list so it shows up in the UI and future reads.
@@ -1009,7 +1084,25 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         .select()
         .single();
 
-      return { ...result, placed: true, confirmed: true, call: logged };
+      if (logged?.id && callDocs.length) {
+        await s.from("document_links").upsert(
+          callDocs.map((d) => ({
+            user_id,
+            document_id: d.id,
+            entity_type: "calls",
+            entity_id: logged.id,
+          })),
+          { onConflict: "document_id,entity_type,entity_id" },
+        );
+      }
+
+      return {
+        ...result,
+        placed: true,
+        confirmed: true,
+        call: logged,
+        documents: callDocs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+      };
     }
     case "cancel_outbound_call": {
       const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
@@ -1559,8 +1652,129 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
 }
 
 function required<T>(v: T | undefined | null): T {
-  if (v === undefined || v === null) throw new Error("Missing required argument");
+  if (v === undefined || v === null || v === "") throw new Error("missing required argument");
   return v;
+}
+
+const LINK_KINDS = [
+  "expenses",
+  "tasks",
+  "priorities",
+  "appointments",
+  "pawn_items",
+  "calls",
+  "contacts",
+  "grocery_items",
+] as const;
+type LinkKind = (typeof LINK_KINDS)[number];
+
+function requireLinkKind(v: unknown): LinkKind {
+  const k = String(required(v as any));
+  if (!(LINK_KINDS as readonly string[]).includes(k)) {
+    throw new Error(`Unsupported kind "${k}". Use one of: ${LINK_KINDS.join(", ")}`);
+  }
+  return k as LinkKind;
+}
+
+/** Find a document by id, or fuzzy-match by title when the user names it aloud. */
+async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<string, any>) {
+  const base = () =>
+    own(
+      s
+        .from("documents")
+        .select("id,title,file_name,mime_type,storage_path")
+        .is("deleted_at", null)
+        .eq("is_private", false),
+    );
+  const id = args.document_id ?? args.doc_id;
+  if (id) {
+    const { data, error } = await base().eq("id", String(id)).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("document not found");
+    return data as any;
+  }
+  const search = args.document_search ?? args.document_title;
+  if (!search) throw new Error("Provide document_id or document_search");
+  const { data, error } = await base().ilike("title", `%${String(search)}%`).limit(3);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as any[];
+  if (!rows.length) throw new Error(`No document matching "${search}"`);
+  if (rows.length > 1) {
+    throw new Error(
+      `Ambiguous document "${search}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
+    );
+  }
+  return rows[0];
+}
+
+/** Make sure the row the document is being attached to belongs to this user. */
+type CallDocument = {
+  id: string;
+  title: string;
+  file_name: string;
+  url: string | null;
+  summary: string | null;
+};
+
+/**
+ * Documents the agent should carry into an outbound call: resolved from
+ * `document_ids` / `document_id` / `document_search`, each with a 2-hour signed
+ * link so the callee-facing agent can reference or send the file.
+ */
+async function collectCallDocuments(
+  s: Admin,
+  own: (q: any) => any,
+  args: Record<string, any>,
+): Promise<CallDocument[]> {
+  const ids: string[] = Array.isArray(args.document_ids)
+    ? args.document_ids.map((v: unknown) => String(v))
+    : [];
+  const docs: any[] = [];
+  if (ids.length) {
+    const { data, error } = await own(
+      s
+        .from("documents")
+        .select("id,title,file_name,description,storage_path")
+        .is("deleted_at", null)
+        .eq("is_private", false)
+        .in("id", ids),
+    );
+    if (error) throw new Error(error.message);
+    docs.push(...(data ?? []));
+  } else if (args.document_id || args.document_search || args.document_title) {
+    docs.push(await resolveDocument(s, own, args));
+  }
+  const out: CallDocument[] = [];
+  for (const d of docs) {
+    let url: string | null = null;
+    if (d.storage_path) {
+      const { data: signed } = await s.storage
+        .from("documents")
+        .createSignedUrl(d.storage_path, 7200);
+      url = signed?.signedUrl ?? null;
+    }
+    out.push({
+      id: d.id,
+      title: d.title,
+      file_name: d.file_name,
+      url,
+      summary: d.description ?? null,
+    });
+  }
+  return out;
+}
+
+async function assertOwnsEntity(
+  s: Admin,
+  own: (q: any) => any,
+  kind: LinkKind,
+  entityId: string,
+) {
+  const { data, error } = await own(
+    (s.from(kind) as any).select("id").eq("id", entityId),
+  ).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error(`${kind.replace(/_/g, " ")} not found`);
 }
 
 /**

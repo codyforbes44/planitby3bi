@@ -63,6 +63,7 @@ export async function placeOutboundCall(opts: {
   contactName?: string | null;
   userId: string;
   firstMessage?: string | null;
+  documents?: Array<{ title: string; file_name: string; url?: string | null; summary?: string | null }>;
 }): Promise<OutboundResult> {
   const to_number = toE164(opts.toNumber);
   const agent_id = agentId();
@@ -73,6 +74,19 @@ export async function placeOutboundCall(opts: {
     outbound_contact: opts.contactName ?? "",
     user_id: opts.userId,
   };
+
+  const docs = opts.documents ?? [];
+  if (docs.length) {
+    dynamic_variables.outbound_documents = docs
+      .map(
+        (d, i) =>
+          `${i + 1}. ${d.title} (${d.file_name})` +
+          (d.summary ? ` — ${d.summary}` : "") +
+          (d.url ? ` — link: ${d.url}` : ""),
+      )
+      .join("\n");
+    dynamic_variables.outbound_document_count = String(docs.length);
+  }
 
   const whenMs = opts.whenIso ? Date.parse(opts.whenIso) : NaN;
   const scheduleIt = Number.isFinite(whenMs) && whenMs - Date.now() > 60_000;
