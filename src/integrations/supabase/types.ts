@@ -106,13 +106,20 @@ export type Database = {
       }
       calls: {
         Row: {
+          batch_id: string | null
+          contact_id: string | null
           contact_name: string
+          conversation_id: string | null
           created_at: string
           disposition: string | null
           follow_up_at: string | null
           id: string
+          is_agent_call: boolean
           is_private: boolean
+          notes: string | null
+          outbound_mode: string | null
           phone: string | null
+          placed_at: string | null
           purpose: string | null
           scheduled_at: string | null
           status: string
@@ -120,13 +127,20 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          batch_id?: string | null
+          contact_id?: string | null
           contact_name: string
+          conversation_id?: string | null
           created_at?: string
           disposition?: string | null
           follow_up_at?: string | null
           id?: string
+          is_agent_call?: boolean
           is_private?: boolean
+          notes?: string | null
+          outbound_mode?: string | null
           phone?: string | null
+          placed_at?: string | null
           purpose?: string | null
           scheduled_at?: string | null
           status?: string
@@ -134,20 +148,35 @@ export type Database = {
           user_id: string
         }
         Update: {
+          batch_id?: string | null
+          contact_id?: string | null
           contact_name?: string
+          conversation_id?: string | null
           created_at?: string
           disposition?: string | null
           follow_up_at?: string | null
           id?: string
+          is_agent_call?: boolean
           is_private?: boolean
+          notes?: string | null
+          outbound_mode?: string | null
           phone?: string | null
+          placed_at?: string | null
           purpose?: string | null
           scheduled_at?: string | null
           status?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "calls_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       chat_messages: {
         Row: {
@@ -200,6 +229,48 @@ export type Database = {
           name?: string
           resolved_at?: string | null
           subject?: string | null
+        }
+        Relationships: []
+      }
+      contacts: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          favorite: boolean
+          id: string
+          is_private: boolean
+          label: string | null
+          name: string
+          notes: string | null
+          phone: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          favorite?: boolean
+          id?: string
+          is_private?: boolean
+          label?: string | null
+          name: string
+          notes?: string | null
+          phone: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          favorite?: boolean
+          id?: string
+          is_private?: boolean
+          label?: string | null
+          name?: string
+          notes?: string | null
+          phone?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
