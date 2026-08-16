@@ -49,7 +49,13 @@ export const updateAgentContact = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
-    const clean: Record<string, unknown> = {};
+    const clean: {
+      name?: string;
+      role?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      sort_order?: number;
+    } = {};
     if (patch.name !== undefined) clean.name = patch.name;
     if (patch.role !== undefined) clean.role = patch.role || null;
     if (patch.phone !== undefined) clean.phone = patch.phone || null;
