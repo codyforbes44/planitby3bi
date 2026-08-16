@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getElevenLabsToken, unlockVoiceVault, endVoiceSession } from "@/lib/elevenlabs.functions";
 import { getMyProfile, setAssistantLook } from "@/lib/profile.functions";
 import { AssistantAvatar, type AvatarState } from "@/components/assistant-avatar";
+import { LookBackdrop } from "@/components/look-backdrop";
 import {
   ASSISTANT_LOOKS,
   DEFAULT_LOOK,
@@ -424,7 +425,7 @@ function AiBubbleBody() {
           aria-modal="true"
           aria-label="Voice assistant"
           className={cn(
-            "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background/98 backdrop-blur-xl paper",
+            "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background paper",
             "animate-in fade-in duration-200",
           )}
           style={{
@@ -432,8 +433,9 @@ function AiBubbleBody() {
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
-          <header className="mx-auto flex w-full max-w-3xl items-center gap-3 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
-            <AssistantAvatar look={look} state={avatarState} size={48} />
+          <LookBackdrop look={look} state={avatarState} />
+
+          <header className="relative z-10 mx-auto flex w-full max-w-3xl items-center gap-3 border-b border-border/40 px-4 py-3 sm:px-6 sm:py-4">
             <div className="min-w-0 flex-1">
               <div className="truncate font-serif text-lg sm:text-xl">
                 {currentLook.name} · plan.It voice
