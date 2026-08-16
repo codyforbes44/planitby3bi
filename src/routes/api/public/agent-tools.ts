@@ -698,7 +698,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       let q = s
         .from("documents")
         .select(
-          "id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at",
+          "id,title,description,category,file_name,file_size,mime_type,doc_date,is_private,created_at,summary,summarized_at",
         )
         .is("deleted_at", null)
         .eq("is_private", false)
