@@ -1,0 +1,1 @@
+UPDATE public.profiles SET slack_email = 'c@3bi.io' WHERE lower(email) = 'codyforbes@gmail.com' AND slack_email IS NULL;

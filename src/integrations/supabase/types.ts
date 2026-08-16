@@ -1013,6 +1013,7 @@ export type Database = {
           preferred_name: string | null
           pronouns: string | null
           sidebar_layout: Json
+          slack_email: string | null
           timezone: string | null
           updated_at: string
           user_id: string
@@ -1029,6 +1030,7 @@ export type Database = {
           preferred_name?: string | null
           pronouns?: string | null
           sidebar_layout?: Json
+          slack_email?: string | null
           timezone?: string | null
           updated_at?: string
           user_id: string
@@ -1045,6 +1047,7 @@ export type Database = {
           preferred_name?: string | null
           pronouns?: string | null
           sidebar_layout?: Json
+          slack_email?: string | null
           timezone?: string | null
           updated_at?: string
           user_id?: string
