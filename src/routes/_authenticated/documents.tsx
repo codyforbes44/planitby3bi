@@ -252,6 +252,30 @@ function DocumentsPage() {
             <Label htmlFor="doc-date">Document date</Label>
             <Input id="doc-date" type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
           </div>
+          <div className="space-y-1.5">
+            <Label>Document category</Label>
+            <Select value={bucketId} onValueChange={setBucketId}>
+              <SelectTrigger><SelectValue placeholder="Unfiled" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Unfiled</SelectItem>
+                {buckets.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>App category</Label>
+            <Select value={areaSlug} onValueChange={setAreaSlug}>
+              <SelectTrigger><SelectValue placeholder="Not linked" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not linked</SelectItem>
+                {appCategories.map((o) => (
+                  <SelectItem key={o.slug} value={o.slug}>{o.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex items-end gap-2 pb-1">
             <Switch id="doc-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
             <Label htmlFor="doc-private" className="text-sm text-muted-foreground">Mark private</Label>
