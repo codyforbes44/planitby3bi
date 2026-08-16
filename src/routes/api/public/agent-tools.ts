@@ -767,9 +767,74 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         answer,
       };
     }
+    // ----- Document attachments (link a file to any item, or to a call) -----
+    case "attach_document": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const doc = await resolveDocument(s, own, args);
+      await assertOwnsEntity(s, own, kind, entity_id);
+      const { data, error } = await s
+        .from("document_links")
+        .upsert(
+          { user_id, document_id: doc.id, entity_type: kind, entity_id },
+          { onConflict: "document_id,entity_type,entity_id" },
+        )
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      if (kind === "expenses") {
+        await own(s.from("documents").update({ expense_id: entity_id }).eq("id", doc.id));
+      }
+      return {
+        ok: true,
+        link: data,
+        document: { id: doc.id, title: doc.title, file_name: doc.file_name },
+        attached_to: { kind, id: entity_id },
+      };
+    }
+    case "detach_document": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const doc = await resolveDocument(s, own, args);
+      const { error } = await own(
+        s
+          .from("document_links")
+          .delete()
+          .eq("document_id", doc.id)
+          .eq("entity_type", kind)
+          .eq("entity_id", entity_id),
+      );
+      if (error) throw new Error(error.message);
+      if (kind === "expenses") {
+        await own(s.from("documents").update({ expense_id: null }).eq("id", doc.id));
+      }
+      return { ok: true, detached: { document_id: doc.id, kind, id: entity_id } };
+    }
+    case "list_attached_documents": {
+      const kind = requireLinkKind(args.kind);
+      const entity_id = String(required(args.id ?? args.entity_id));
+      const { data, error } = await own(
+        s
+          .from("document_links")
+          .select("id,document_id,entity_type,entity_id,created_at")
+          .eq("entity_type", kind)
+          .eq("entity_id", entity_id),
+      );
+      if (error) throw new Error(error.message);
+      const ids = (data ?? []).map((r: any) => r.document_id);
+      if (!ids.length) return [];
+      const { data: docs } = await own(
+        s
+          .from("documents")
+          .select("id,title,file_name,category,mime_type,doc_date")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .in("id", ids),
+      );
+      return docs ?? [];
+    }
     case "read_vault_note": {
       // (see read_document above for file content extraction)
-      // eslint-disable-next-line no-fallthrough
       const { data, error } = await own(
         s
           .from("vault_notes")
