@@ -658,6 +658,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       };
     }
     case "read_vault_note": {
+      // (see read_document above for file content extraction)
       const { data, error } = await own(
         s
           .from("vault_notes")
