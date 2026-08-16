@@ -576,6 +576,15 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       call_me: { type: "boolean", description: "True to ring the user's own profile number." },
       scheduled_at: ISO_TS,
       purpose: { type: "string" },
+      document_ids: {
+        type: "array",
+        items: { type: "string" },
+        description: "Document ids (from list_documents) to attach to this call.",
+      },
+      document_search: {
+        type: "string",
+        description: "Attach a single document matched by title instead of by id.",
+      },
     },
   },
   schedule_outbound_call: {
