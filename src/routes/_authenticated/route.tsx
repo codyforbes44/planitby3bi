@@ -17,6 +17,7 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { CommandPalette, openCommandPalette } from "@/components/command-palette";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
+import { GmailPanel } from "@/components/gmail-panel";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -133,6 +134,7 @@ function AppHeader() {
           ⌘K
         </kbd>
       </Button>
+      <GmailPanel />
       <ExportMenu />
     </header>
   );
