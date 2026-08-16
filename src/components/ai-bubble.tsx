@@ -20,7 +20,6 @@ import {
 import { listCustomLooks } from "@/lib/looks.functions";
 import { ManageLooksDialog } from "@/components/manage-looks-dialog";
 import {
-  AGENT_CONTACTS,
   DEFAULT_AGENT_CONTACT,
   mergeAgentContacts,
   readStoredAgentContact,
