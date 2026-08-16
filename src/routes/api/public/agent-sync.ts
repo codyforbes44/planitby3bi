@@ -206,6 +206,53 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["id"],
   },
+  attach_document: {
+    properties: {
+      document_id: ID,
+      document_search: {
+        type: "string",
+        description: "Match a document by title when the user names it aloud instead of by id.",
+      },
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+        description: "What kind of item the document should be attached to.",
+      },
+      id: { type: "string", description: "Id of the item to attach the document to." },
+    },
+    required: ["kind", "id"],
+  },
+  detach_document: {
+    properties: {
+      document_id: ID,
+      document_search: { type: "string" },
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+      },
+      id: { type: "string" },
+    },
+    required: ["kind", "id"],
+  },
+  list_attached_documents: {
+    properties: {
+      kind: {
+        type: "string",
+        enum: [
+          "expenses", "tasks", "priorities", "appointments",
+          "pawn_items", "calls", "contacts", "grocery_items",
+        ],
+      },
+      id: { type: "string" },
+    },
+    required: ["kind", "id"],
+  },
   set_assistant_look: {
     properties: {
       look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
