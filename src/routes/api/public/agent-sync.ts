@@ -710,6 +710,7 @@ const DESTRUCTIVE = new Set<string>([
   "delete_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "detach_document",
 ]);
 
 type ElResult = { ok: boolean; status: number; body: any };
