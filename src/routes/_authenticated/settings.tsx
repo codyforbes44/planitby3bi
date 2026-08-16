@@ -313,8 +313,11 @@ function ProfileSection() {
         <Field label="Full name"><Input value={form.full_name} onChange={f("full_name")} maxLength={120} className="h-11" /></Field>
         <Field label="Preferred name"><Input value={form.preferred_name} onChange={f("preferred_name")} maxLength={80} className="h-11" /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={f("email")} maxLength={255} className="h-11" /></Field>
-        <Field label="Slack email" hint="The email on your Slack profile, so Jessica knows commands in #plan-it are yours.">
+        <Field label="Slack email">
           <Input type="email" value={form.slack_email} onChange={f("slack_email")} maxLength={255} className="h-11" placeholder="you@work.com" />
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            The address on your Slack profile, so Jessica knows commands in #plan-it are yours.
+          </p>
         </Field>
         <Field label="Phone"><Input type="tel" value={form.phone} onChange={f("phone")} maxLength={40} className="h-11" /></Field>
         <Field label="Birthday"><Input type="date" value={form.birthday} onChange={f("birthday")} className="h-11" /></Field>
