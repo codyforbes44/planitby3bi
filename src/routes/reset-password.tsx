@@ -173,7 +173,7 @@ function ResetPasswordPage() {
             <Button onClick={() => navigate({ to: "/auth", replace: true })} className="w-full">
               Back to sign-in
             </Button>
-            <p className="text-[11px] text-muted-foreground">Redirecting in a few seconds\u2026</p>
+            <p className="text-[11px] text-muted-foreground">Redirecting in a few seconds…</p>
           </div>
         )}
 
