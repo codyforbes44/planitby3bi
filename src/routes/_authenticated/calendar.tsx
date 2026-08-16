@@ -29,18 +29,18 @@ import { ListSkeleton } from "@/components/list-skeleton";
 import { cn } from "@/lib/utils";
 
 const VIEW = z.enum(["month", "week", "agenda"]);
-const KIND_KEY = z.enum(["prio", "exp", "pawn", "task"]);
+const KIND_KEY = z.enum(["prio", "exp", "task"]);
 const KIND_MAP: Record<z.infer<typeof KIND_KEY>, EventKind> = {
-  prio: "priority", exp: "expense", pawn: "pawn", task: "task",
+  prio: "priority", exp: "expense", task: "task",
 };
-const SERVER_KIND: Record<EventKind, "priorities" | "expenses" | "pawn" | "tasks"> = {
-  priority: "priorities", expense: "expenses", pawn: "pawn", task: "tasks",
+const SERVER_KIND: Record<EventKind, "priorities" | "expenses" | "tasks"> = {
+  priority: "priorities", expense: "expenses", task: "tasks",
 };
 
 const Search = z.object({
   view: fallback(VIEW, "month").default("month"),
   date: fallback(z.string(), toIso(new Date())).default(toIso(new Date())),
-  kinds: fallback(z.array(KIND_KEY), ["prio", "exp", "pawn", "task"]).default(["prio", "exp", "pawn", "task"]),
+  kinds: fallback(z.array(KIND_KEY), ["prio", "exp", "task"]).default(["prio", "exp", "task"]),
   completed: fallback(z.boolean(), false).default(false),
   day: z.string().optional(),
 });
@@ -78,7 +78,7 @@ function CalendarPage() {
     return { from: toIso(addDays(focus, -7)), to: toIso(addDays(focus, 53)) };
   }, [view, focus]);
 
-  const serverKinds: Array<"priorities" | "expenses" | "pawn" | "tasks"> =
+  const serverKinds: Array<"priorities" | "expenses" | "tasks"> =
     kinds.map((k) => SERVER_KIND[KIND_MAP[k]]);
 
   const { data, isLoading } = useQuery({
@@ -127,7 +127,7 @@ function CalendarPage() {
 
   function toggleKind(k: Kind) {
     const next: Kind[] = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
-    setSearch({ kinds: next.length === 0 ? (["prio", "exp", "pawn", "task"] as Kind[]) : next });
+    setSearch({ kinds: next.length === 0 ? (["prio", "exp", "task"] as Kind[]) : next });
   }
 
   return (
@@ -169,7 +169,7 @@ function CalendarPage() {
 
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border/40 bg-card/50 px-2 py-1.5">
         <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-        {(["prio", "exp", "pawn", "task"] as const).map((k) => {
+        {(["prio", "exp", "task"] as const).map((k) => {
           const ek = KIND_MAP[k];
           const active = kinds.includes(k);
           return (
@@ -228,5 +228,5 @@ function CalendarPage() {
 }
 
 function invertKind(k: EventKind): z.infer<typeof KIND_KEY> {
-  return k === "priority" ? "prio" : k === "expense" ? "exp" : k === "pawn" ? "pawn" : "task";
+  return k === "priority" ? "prio" : k === "expense" ? "exp" : "task";
 }

@@ -415,6 +415,42 @@ export type Database = {
           },
         ]
       }
+      document_buckets: {
+        Row: {
+          area_slug: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          position: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          area_slug?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          position?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          area_slug?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          position?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       document_links: {
         Row: {
           created_at: string
@@ -493,6 +529,8 @@ export type Database = {
       }
       documents: {
         Row: {
+          area_slug: string | null
+          bucket_id: string | null
           category: string
           created_at: string
           deleted_at: string | null
@@ -516,6 +554,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          area_slug?: string | null
+          bucket_id?: string | null
           category?: string
           created_at?: string
           deleted_at?: string | null
@@ -539,6 +579,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          area_slug?: string | null
+          bucket_id?: string | null
           category?: string
           created_at?: string
           deleted_at?: string | null
@@ -562,6 +604,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_bucket_id_fkey"
+            columns: ["bucket_id"]
+            isOneToOne: false
+            referencedRelation: "document_buckets"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "documents_expense_id_fkey"
             columns: ["expense_id"]

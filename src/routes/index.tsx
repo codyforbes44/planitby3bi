@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  CalendarDays, ShoppingBasket, Star, Receipt, Coins, Sparkles, ListChecks,
+  CalendarDays, ShoppingBasket, Star, Receipt, Sparkles, ListChecks,
   Check, ArrowRight, Quote,
 } from "lucide-react";
 import { MarketingLayout, MarketingHero } from "@/components/marketing/marketing-layout";
@@ -24,7 +24,6 @@ const features = [
   { icon: ShoppingBasket, title: "Smart Grocery", body: "Quick add with quantity, aisle, and running price total." },
   { icon: Star, title: "Priorities", body: "Rank what matters. Re-rank with a drag. Never lose the thread." },
   { icon: Receipt, title: "Expenses", body: "Bills, due dates, paid history. Plain and honest." },
-  { icon: Coins, title: "One Off's Tracker", body: "Track redeem deadlines so you never lose a thing." },
   { icon: Sparkles, title: "AI Assistant", body: "Brain-dump and let it sort tasks into the right list." },
   { icon: Check, title: "Reminders", body: "Notify you the moment something needs doing." },
 ];

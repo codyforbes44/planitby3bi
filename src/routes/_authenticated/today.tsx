@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  getDashboard, getRolloverPreview, togglePaid, toggleTask, updatePriority, upsertPawn,
+  getDashboard, getRolloverPreview, togglePaid, toggleTask, updatePriority,
 } from "@/lib/data.functions";
 import { differenceInCalendarDays, format, parseISO, formatDistanceToNow } from "date-fns";
 import {
-  Star, Coins, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check, RefreshCw,
+  Star, Receipt, ListChecks, ArrowRight, Activity, CalendarClock, Wand2, Check, RefreshCw,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,29 +52,21 @@ function Today() {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["priorities"] });
     qc.invalidateQueries({ queryKey: ["expenses"] });
-    qc.invalidateQueries({ queryKey: ["pawn"] });
     qc.invalidateQueries({ queryKey: ["tasks"] });
   };
 
   const pay = useServerFn(togglePaid);
   const tt = useServerFn(toggleTask);
   const up = useServerFn(updatePriority);
-  const upPawn = useServerFn(upsertPawn);
   const payM = useMutation({ mutationFn: (id: string) => pay({ data: { id, paid: true } }), onSuccess: inv });
   const taskM = useMutation({ mutationFn: (id: string) => tt({ data: { id, done: true } }), onSuccess: inv });
   const prioM = useMutation({ mutationFn: (id: string) => up({ data: { id, done: true } }), onSuccess: inv });
-  const pawnM = useMutation({
-    mutationFn: (row: any) => upPawn({ data: { id: row.id, item: row.item, amount: Number(row.amount), status: "redeemed" } }),
-    onSuccess: inv,
-  });
 
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const priorities = (data?.priorities ?? []).filter((p) => !p.done);
-  const pawn = (data?.pawn ?? []).filter((p) => p.status === "active")
-    .slice().sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""));
   const expenses = (data?.expenses ?? []).filter((e) => !e.paid);
   const tasks = (data?.tasks ?? []).filter((t) => !t.done);
   const expenseTotal = expenses.reduce((s, e) => s + Number(e.amount), 0);
@@ -83,7 +75,6 @@ function Today() {
   const upcoming: UpItem[] = [];
   for (const e of expenses) if (e.due_date) upcoming.push({ id: `e-${e.id}`, section: "Expense", title: `${e.name} · ${fmt(Number(e.amount))}`, date: e.due_date, href: "/expenses" });
   for (const t of tasks) if (t.due_date) upcoming.push({ id: `t-${t.id}`, section: t.area, title: t.title, date: t.due_date, href: `/area/${t.area}` });
-  for (const p of pawn) if (p.deadline) upcoming.push({ id: `p-${p.id}`, section: "One Off's", title: p.item, date: p.deadline, href: "/pawn" });
   for (const pr of priorities) if (pr.due_date) upcoming.push({ id: `pr-${pr.id}`, section: "Priority", title: pr.title, date: pr.due_date, href: "/priorities" });
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
   const upcoming7 = upcoming.filter((u) => {
@@ -93,11 +84,6 @@ function Today() {
 
   type Sug = { id: string; label: string; action: () => void };
   const suggestions: Sug[] = [];
-  for (const p of pawn) {
-    if (p.deadline && differenceInCalendarDays(parseISO(p.deadline), now) <= 1) {
-      suggestions.push({ id: `pawn-${p.id}`, label: `Redeem ${p.item} ($${Number(p.amount).toFixed(0)})`, action: () => pawnM.mutate(p) });
-    }
-  }
   for (const e of expenses) {
     if (e.due_date && differenceInCalendarDays(parseISO(e.due_date), now) <= 0) {
       suggestions.push({ id: `exp-${e.id}`, label: `Pay ${e.name} (${fmt(Number(e.amount))})`, action: () => payM.mutate(e.id) });
@@ -118,7 +104,6 @@ function Today() {
   const changedItems: { id: string; label: string; when: string; section: string }[] = [];
   for (const r of changed?.priorities ?? []) changedItems.push({ id: `cp-${r.id}`, label: r.done ? `Completed "${r.title}"` : `Updated "${r.title}"`, when: r.updated_at, section: "Priority" });
   for (const r of changed?.expenses ?? []) changedItems.push({ id: `ce-${r.id}`, label: r.paid ? `Paid "${r.name}"` : `Updated "${r.name}"`, when: r.updated_at, section: "Expense" });
-  for (const r of changed?.pawn ?? []) changedItems.push({ id: `cw-${r.id}`, label: `${r.status === "redeemed" ? "Redeemed" : "Updated"} "${r.item}"`, when: r.updated_at, section: "One Off's" });
   for (const r of changed?.tasks ?? []) changedItems.push({ id: `ct-${r.id}`, label: r.done ? `Completed "${r.title}"` : `Updated "${r.title}"`, when: r.updated_at, section: r.area });
   changedItems.sort((a, b) => b.when.localeCompare(a.when));
 
@@ -240,29 +225,6 @@ function Today() {
           )}
         </Card>
 
-        <Card title="One Off's — redeem soon" icon={<Coins className="h-4 w-4" />} href="/pawn">
-          {isLoading ? <CardSkeleton /> : pawn.length === 0 ? (
-            <Empty text="No one off's yet." />
-          ) : (
-            <ul className="space-y-2">
-              {pawn.slice(0, 4).map((p) => {
-                const days = p.deadline ? differenceInCalendarDays(parseISO(p.deadline), now) : null;
-                const tone = days === null ? "muted" : days < 0 ? "danger" : days <= 1 ? "danger" : days <= 7 ? "warn" : "muted";
-                const label = days === null ? "—" : days < 0 ? `${-days}d overdue` : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days}d`;
-                return (
-                  <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate min-w-0 flex-1">{p.item}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-                      tone === "danger" ? "bg-destructive/15 text-destructive" :
-                      tone === "warn" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
-                    }`}>{label}</span>
-                    <span className="w-12 shrink-0 text-right font-serif">${Number(p.amount).toFixed(0)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
 
         <Card title="Expenses still due" icon={<Receipt className="h-4 w-4" />} href="/expenses">
           <div className="mb-2 flex items-baseline justify-between">

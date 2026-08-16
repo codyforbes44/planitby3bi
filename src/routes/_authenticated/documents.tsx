@@ -6,7 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   DOC_BUCKET, DOC_CATEGORIES, createDocument, deleteDocument,
   getDocumentLink, listDocuments, updateDocument, summarizeDocument,
+  listDocumentBuckets,
 } from "@/lib/documents.functions";
+import { listAreas } from "@/lib/data.functions";
+import { appCategoryOptions } from "@/lib/app-categories";
+import { DocumentCategoriesDialog } from "@/components/document-categories-dialog";
 import { appMeta } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,14 +67,26 @@ function DocumentsPage() {
   const del = useServerFn(deleteDocument);
   const link = useServerFn(getDocumentLink);
   const summarize = useServerFn(summarizeDocument);
+  const listBuckets = useServerFn(listDocumentBuckets);
+  const listAreasFn = useServerFn(listAreas);
 
   const docsQ = useQuery({ queryKey: ["documents"], queryFn: () => list({}) });
+  const bucketsQ = useQuery({ queryKey: ["document-buckets"], queryFn: () => listBuckets({}) });
+  const areasQ = useQuery({ queryKey: ["areas"], queryFn: () => listAreasFn({}) });
+  const buckets = bucketsQ.data ?? [];
+  const appCategories = appCategoryOptions(areasQ.data ?? []);
+  const bucketName = (id: string | null | undefined) =>
+    id ? buckets.find((b) => b.id === id)?.name ?? null : null;
+  const appCategoryName = (slug: string | null | undefined) =>
+    slug ? appCategories.find((o) => o.slug === slug)?.name ?? slug : null;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>("bill");
+  const [bucketId, setBucketId] = useState<string>("none");
+  const [areaSlug, setAreaSlug] = useState<string>("none");
   const [docDate, setDocDate] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,6 +96,7 @@ function DocumentsPage() {
 
   const reset = () => {
     setFile(null); setTitle(""); setDescription(""); setDocDate(""); setIsPrivate(false);
+    setBucketId("none"); setAreaSlug("none");
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -107,6 +124,8 @@ function DocumentsPage() {
           file_size: file.size,
           mime_type: file.type || undefined,
           doc_date: docDate || undefined,
+          bucket_id: bucketId === "none" ? null : bucketId,
+          area_slug: areaSlug === "none" ? null : areaSlug,
           is_private: isPrivate,
         },
       });
@@ -167,8 +186,25 @@ function DocumentsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
 
+  // Re-file a document into a different document category / app category.
+  const refile = useMutation({
+    mutationFn: (v: { id: string; bucket_id?: string | null; area_slug?: string | null }) =>
+      update({ data: v }),
+    onSuccess: () => {
+      toast.success("Document re-filed");
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    },
+    onError: () => toast.error("Could not update this document"),
+  });
+
   const inCategory = (docsQ.data ?? []).filter(
-    (d) => filter === "all" || d.category === filter,
+    (d) =>
+      filter === "all" ||
+      (filter.startsWith("bucket:")
+        ? d.bucket_id === filter.slice(7)
+        : filter === "unfiled"
+          ? !d.bucket_id
+          : d.category === filter),
   );
   // Search ranks by title > file name > notes/summary so the likeliest document
   // is always the first card — the same ranking the voice agent uses.
@@ -233,6 +269,30 @@ function DocumentsPage() {
             <Label htmlFor="doc-date">Document date</Label>
             <Input id="doc-date" type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
           </div>
+          <div className="space-y-1.5">
+            <Label>Document category</Label>
+            <Select value={bucketId} onValueChange={setBucketId}>
+              <SelectTrigger><SelectValue placeholder="Unfiled" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Unfiled</SelectItem>
+                {buckets.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>App category</Label>
+            <Select value={areaSlug} onValueChange={setAreaSlug}>
+              <SelectTrigger><SelectValue placeholder="Not linked" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not linked</SelectItem>
+                {appCategories.map((o) => (
+                  <SelectItem key={o.slug} value={o.slug}>{o.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex items-end gap-2 pb-1">
             <Switch id="doc-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
             <Label htmlFor="doc-private" className="text-sm text-muted-foreground">Mark private</Label>
@@ -284,11 +344,20 @@ function DocumentsPage() {
             <SelectTrigger className="h-11 sm:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
+              {buckets.length > 0 && (
+                <>
+                  {buckets.map((b) => (
+                    <SelectItem key={b.id} value={`bucket:${b.id}`}>{b.name}</SelectItem>
+                  ))}
+                  <SelectItem value="unfiled">Unfiled</SelectItem>
+                </>
+              )}
               {DOC_CATEGORIES.map((c) => (
                 <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <DocumentCategoriesDialog />
         </div>
         {term && docs.length > 1 && (
           <p className="text-xs text-muted-foreground">
@@ -323,7 +392,51 @@ function DocumentsPage() {
                     <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                       {CATEGORY_LABELS[d.category] ?? d.category}
                     </span>
+                    {bucketName(d.bucket_id) && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {bucketName(d.bucket_id)}
+                      </span>
+                    )}
+                    {appCategoryName(d.area_slug) && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
+                        {appCategoryName(d.area_slug)}
+                      </span>
+                    )}
                     {d.is_private && <Lock className="h-3.5 w-3.5 text-primary" aria-label="Private" />}
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <Select
+                      value={d.bucket_id ?? "none"}
+                      onValueChange={(v) =>
+                        refile.mutate({ id: d.id, bucket_id: v === "none" ? null : v })
+                      }
+                    >
+                      <SelectTrigger className="h-10" aria-label={`Document category for ${d.title}`}>
+                        <SelectValue placeholder="Unfiled" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Unfiled</SelectItem>
+                        {buckets.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={d.area_slug ?? "none"}
+                      onValueChange={(v) =>
+                        refile.mutate({ id: d.id, area_slug: v === "none" ? null : v })
+                      }
+                    >
+                      <SelectTrigger className="h-10" aria-label={`App category for ${d.title}`}>
+                        <SelectValue placeholder="Not linked" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Not linked</SelectItem>
+                        {appCategories.map((o) => (
+                          <SelectItem key={o.slug} value={o.slug}>{o.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   {d.summary ? (
                     <div className="mt-2 rounded-md border border-border/50 bg-muted/30 p-2.5">
