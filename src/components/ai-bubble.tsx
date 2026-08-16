@@ -22,10 +22,13 @@ import { ManageLooksDialog } from "@/components/manage-looks-dialog";
 import {
   AGENT_CONTACTS,
   DEFAULT_AGENT_CONTACT,
+  mergeAgentContacts,
   readStoredAgentContact,
   resolveAgentContact,
   storeAgentContact,
+  type AgentContactRow,
 } from "@/lib/agent-contacts";
+import { listAgentContacts } from "@/lib/agent-contacts.functions";
 import { useVault } from "@/stores/vault";
 import {
   Mic,
