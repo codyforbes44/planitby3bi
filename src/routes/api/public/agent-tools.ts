@@ -709,6 +709,55 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       if (error) throw new Error(error.message);
       return data;
     }
+    case "summarize_document": {
+      const { data: row, error } = await own(
+        s
+          .from("documents")
+          .select("id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("id", required(args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("document not found");
+
+      const existing = (row as any).summary_json as any;
+      if (existing?.summary && args.force !== true) {
+        return {
+          id: row.id,
+          title: row.title,
+          from_cache: true,
+          summary: (row as any).summary,
+          details: existing,
+        };
+      }
+
+      const { generateDocumentSummary, summaryToText, SUMMARY_MODEL } = await import(
+        "@/lib/document-summary.server"
+      );
+      const { data: blob, error: dErr } = await s.storage
+        .from("documents")
+        .download(row.storage_path);
+      if (dErr || !blob) throw new Error(dErr?.message ?? "could not download document");
+      const summary = await generateDocumentSummary({
+        bytes: new Uint8Array(await blob.arrayBuffer()),
+        mime: row.mime_type ?? "application/octet-stream",
+        fileName: row.file_name,
+        title: row.title,
+      });
+      const text = summaryToText(summary);
+      await s
+        .from("documents")
+        .update({
+          summary: text,
+          summary_json: JSON.parse(JSON.stringify(summary)),
+          summary_model: SUMMARY_MODEL,
+          summary_error: null,
+          summarized_at: new Date().toISOString(),
+        })
+        .eq("id", row.id);
+      return { id: row.id, title: row.title, from_cache: false, summary: text, details: summary };
+    }
     case "get_document_link": {
       const { data: row, error } = await own(
         s
