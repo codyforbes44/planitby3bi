@@ -19,6 +19,13 @@ import {
 } from "@/lib/assistant-looks";
 import { listCustomLooks } from "@/lib/looks.functions";
 import { ManageLooksDialog } from "@/components/manage-looks-dialog";
+import {
+  AGENT_CONTACTS,
+  DEFAULT_AGENT_CONTACT,
+  readStoredAgentContact,
+  resolveAgentContact,
+  storeAgentContact,
+} from "@/lib/agent-contacts";
 import { useVault } from "@/stores/vault";
 import {
   Mic,
@@ -71,6 +78,11 @@ function AiBubbleBody() {
   const [looksOpen, setLooksOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [contactId, setContactId] = useState<string>(DEFAULT_AGENT_CONTACT);
+  const activeContact = resolveAgentContact(contactId);
+  useEffect(() => {
+    setContactId(readStoredAgentContact());
+  }, []);
   const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
@@ -305,10 +317,12 @@ function AiBubbleBody() {
             // Threaded into every tool webhook payload so admin/voice logs
             // can correlate tool calls back to one conversation.
             conversation_id: conversationId,
-            // Agent identity so Jessica can reference her own contact details.
-            agent_name: "Jessica",
-            agent_phone: "+18175338844",
-            agent_email: "planit.cron@gmail.com",
+            // Active agent contact profile so the agent can reference the
+            // right identity and contact details.
+            agent_name: activeContact.name,
+            agent_role: activeContact.role,
+            agent_phone: activeContact.phone,
+            agent_email: activeContact.email,
           },
         } as any);
       } catch (e: any) {
@@ -317,7 +331,7 @@ function AiBubbleBody() {
         setConnecting(false);
       }
     },
-    [conversation, getToken],
+    [conversation, getToken, activeContact],
   );
 
   const stop = useCallback(async () => {
@@ -501,29 +515,60 @@ function AiBubbleBody() {
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Agent identity
               </div>
+              <div
+                role="tablist"
+                aria-label="Agent contact profiles"
+                className="mb-3 flex gap-2 overflow-x-auto pb-1"
+              >
+                {AGENT_CONTACTS.map((c) => {
+                  const active = c.id === activeContact.id;
+                  return (
+                    <button
+                      key={c.id}
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setContactId(c.id);
+                        storeAgentContact(c.id);
+                      }}
+                      className={cn(
+                        "flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm transition",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border/50 bg-card/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {active && <Check className="h-3.5 w-3.5" />}
+                      <span className="truncate">{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-card p-3 shadow-sm sm:p-4">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <Contact className="h-6 w-6" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-serif text-lg text-foreground">Jessica</div>
-                  <div className="text-xs text-muted-foreground">plan.It voice assistant</div>
+                  <div className="truncate font-serif text-lg text-foreground">
+                    {activeContact.name}
+                  </div>
+                  <div className="text-xs text-muted-foreground">{activeContact.role}</div>
                 </div>
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <a
-                  href="tel:+18175338844"
+                  href={`tel:${activeContact.phone}`}
                   className="flex items-center gap-3 rounded-xl border border-border/50 bg-card/60 px-3 py-2.5 text-sm text-foreground transition hover:bg-muted"
                 >
                   <Phone className="h-4 w-4 shrink-0 text-primary" />
-                  <span className="min-w-0 truncate">+1 (817) 533-8844</span>
+                  <span className="min-w-0 truncate">{activeContact.phoneDisplay}</span>
                 </a>
                 <a
-                  href="mailto:planit.cron@gmail.com"
+                  href={`mailto:${activeContact.email}`}
                   className="flex items-center gap-3 rounded-xl border border-border/50 bg-card/60 px-3 py-2.5 text-sm text-foreground transition hover:bg-muted"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-primary" />
-                  <span className="min-w-0 truncate">planit.cron@gmail.com</span>
+                  <span className="min-w-0 truncate">{activeContact.email}</span>
                 </a>
               </div>
             </div>
