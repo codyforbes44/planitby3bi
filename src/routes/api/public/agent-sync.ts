@@ -32,7 +32,6 @@ const DISPATCHER_TOOLS = [
   "list_priorities",
   "list_tasks",
   "list_expenses",
-  "list_pawn",
   "list_grocery",
   "list_calendar",
   "list_appointments",
@@ -80,11 +79,6 @@ const DISPATCHER_TOOLS = [
   "mark_expense_paid",
   "delete_expense",
   "set_expense_reimbursement",
-  // pawn
-  "create_pawn_item",
-  "update_pawn_item",
-  "update_pawn_status",
-  "delete_pawn_item",
   // grocery
   "add_grocery_item",
   "update_grocery_item",
@@ -280,7 +274,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "pawn_items", "calls", "contacts", "grocery_items",
+          "calls", "contacts", "grocery_items",
         ],
         description: "What kind of item the document should be attached to.",
       },
@@ -296,7 +290,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "pawn_items", "calls", "contacts", "grocery_items",
+          "calls", "contacts", "grocery_items",
         ],
       },
       id: { type: "string" },
@@ -309,7 +303,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         enum: [
           "expenses", "tasks", "priorities", "appointments",
-          "pawn_items", "calls", "contacts", "grocery_items",
+          "calls", "contacts", "grocery_items",
         ],
       },
       id: { type: "string" },
@@ -476,42 +470,6 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     required: ["id", "stage"],
   },
   delete_expense: { properties: { id: ID }, required: ["id"] },
-  // pawn
-  create_pawn_item: {
-    properties: {
-      item: { type: "string" },
-      amount: { type: "number" },
-      deadline: ISO_DATE,
-      is_private: { type: "boolean" },
-    },
-    required: ["item", "amount"],
-  },
-  update_pawn_item: {
-    properties: {
-      id: ID,
-      item: { type: "string" },
-      amount: { type: "number" },
-      deadline: ISO_DATE,
-      status: { type: "string", enum: ["active", "redeemed", "forfeited"] },
-      is_private: { type: "boolean" },
-    },
-    required: ["id"],
-  },
-  update_pawn_status: {
-    properties: { id: ID, status: { type: "string", enum: ["active", "redeemed", "forfeited"] } },
-    required: ["id", "status"],
-  },
-  delete_pawn_item: { properties: { id: ID }, required: ["id"] },
-  // grocery
-  add_grocery_item: {
-    properties: {
-      name: { type: "string" },
-      qty: { type: "number" },
-      category: { type: "string" },
-      is_private: { type: "boolean" },
-    },
-    required: ["name"],
-  },
   update_grocery_item: {
     properties: {
       id: ID,
@@ -717,7 +675,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   // scheduling / privacy / vault
   schedule_item: {
     properties: {
-      kind: { type: "string", enum: ["priorities", "tasks", "expenses", "pawn_items"] },
+      kind: { type: "string", enum: ["priorities", "tasks", "expenses"] },
       id: ID,
       date: ISO_DATE,
     },
@@ -727,7 +685,7 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     properties: {
       kind: {
         type: "string",
-        enum: ["priorities", "tasks", "expenses", "pawn_items", "grocery_items"],
+        enum: ["priorities", "tasks", "expenses", "grocery_items"],
       },
       id: ID,
       is_private: { type: "boolean" },
@@ -777,7 +735,6 @@ const DESTRUCTIVE = new Set<string>([
   "delete_priority",
   "delete_task",
   "delete_expense",
-  "delete_pawn_item",
   "delete_appointment",
   "delete_vault_note",
   "remove_grocery_item",
