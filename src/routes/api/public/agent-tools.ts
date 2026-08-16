@@ -375,7 +375,7 @@ async function dispatch(
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
       const CAP = 100;
-      const [pri, tsk, exp, paw, gro, app, vau, sub, prof] = await Promise.all([
+      const [pri, tsk, exp, paw, gro, app, vau, sub, prof, cal, con] = await Promise.all([
         eqPriv(own(s.from("priorities").select("id,title,note,due_date,done,recurrence,is_private").is("deleted_at", null).order("position").limit(CAP))),
         eqPriv(own(s.from("tasks").select("id,title,area,due_date,done,recurrence,is_private").is("deleted_at", null).eq("done", false).order("created_at").limit(CAP))),
         eqPriv(own(s.from("expenses").select("id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private").is("archived_at", null).order("due_date", { nullsFirst: false }).limit(CAP))),
@@ -385,6 +385,8 @@ async function dispatch(
         includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
         s.from("profiles").select("full_name,preferred_name,email,phone,timezone,pronouns").eq("user_id", user_id).maybeSingle(),
+        eqPriv(own(s.from("calls").select("id,contact_name,phone,purpose,scheduled_at,status,is_agent_call,placed_at,notes").order("scheduled_at", { nullsFirst: false }).limit(CAP))),
+        eqPriv(own(s.from("contacts").select("id,name,phone,label,favorite,notes").is("deleted_at", null).order("name").limit(CAP))),
       ]);
       return {
         generated_at: new Date().toISOString(),
@@ -396,6 +398,8 @@ async function dispatch(
         grocery: gro.data ?? [],
         appointments: app.data ?? [],
         vault_notes: vau.data ?? [],
+        calls: cal.data ?? [],
+        contacts: con.data ?? [],
         subscription: (sub.data ?? [])[0] ?? null,
       };
     }
@@ -500,36 +504,88 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true, id };
     }
+    // ----- Contacts (saved, labelled numbers) -----
+    case "list_contacts": {
+      let q = own(
+        s.from("contacts").select("*").is("deleted_at", null).eq("is_private", false).order("name"),
+      );
+      if (args.search) q = q.or(`name.ilike.%${args.search}%,label.ilike.%${args.search}%,phone.ilike.%${args.search}%`);
+      if (args.favorites_only === true) q = q.eq("favorite", true);
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "create_contact": {
+      const name = String(required(args.name));
+      const dupe = await recentDuplicate(s, user_id, "contacts", "name", name);
+      if (dupe) return dupe;
+      const { data, error } = await s.from("contacts").insert({
+        user_id,
+        name,
+        phone: String(required(args.phone)),
+        label: (args.label as string | undefined) ?? null,
+        notes: (args.notes as string | undefined) ?? null,
+        favorite: args.favorite === true,
+        is_private: args.is_private === true,
+      }).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "update_contact": {
+      const id = required(args.id);
+      const patch: Record<string, unknown> = {};
+      for (const k of ["name","phone","label","notes","favorite","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
+      }
+      const { data, error } = await own(s.from("contacts").update(patch as any).eq("id", id)).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "delete_contact": {
+      const id = required(args.id);
+      const { error } = await own(
+        s.from("contacts").update({ deleted_at: new Date().toISOString() }).eq("id", id),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true, id };
+    }
+
+    case "confirm_outbound_call": {
+      const target = await resolveOutboundTarget(s, own, user_id, args);
+      const readback = await buildReadback(s, user_id, target);
+      return {
+        needs_confirmation: true,
+        ...readback,
+        confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+        instruction:
+          "Read spoken_confirmation to the user verbatim and wait for a clear yes. " +
+          "Then call schedule_outbound_call with the same phone/scheduled_at plus this confirmation_token.",
+      };
+    }
     case "schedule_outbound_call": {
       const { placeOutboundCall } = await import("@/lib/outbound-calls.server");
-      // Resolve the number: explicit arg, an existing call-list row, or profile.
-      let phone = args.phone ? String(args.phone) : null;
-      let contact = args.contact_name ? String(args.contact_name) : null;
-      if (!phone && args.call_id) {
-        const { data: row } = await own(s.from("calls").select("contact_name,phone,purpose").eq("id", args.call_id)).maybeSingle();
-        if (!row) throw new Error("call not found");
-        phone = row.phone;
-        contact = contact ?? row.contact_name;
-        if (!args.purpose) args.purpose = row.purpose;
-      }
-      if (!phone && contact) {
-        const { data: match } = await own(
-          s.from("calls").select("contact_name,phone,purpose").ilike("contact_name", `%${contact}%`).not("phone", "is", null).limit(1),
-        );
-        const row = (match ?? [])[0];
-        if (row) { phone = row.phone; if (!args.purpose) args.purpose = row.purpose; }
-      }
-      if (!phone && args.call_me === true) {
-        const { data: prof } = await s.from("profiles").select("phone,preferred_name,full_name").eq("user_id", user_id).maybeSingle();
-        phone = prof?.phone ?? null;
-        contact = contact ?? prof?.preferred_name ?? prof?.full_name ?? null;
-      }
-      if (!phone) throw new Error("Missing required argument: phone (or a contact/call_id with a saved number)");
+      const target = await resolveOutboundTarget(s, own, user_id, args);
+      const readback = await buildReadback(s, user_id, target);
 
+      const token = args.confirmation_token ? String(args.confirmation_token) : null;
+      if (!token || !(await verifyCallConfirmation(token, user_id, readback.to_number, readback.scheduled_at))) {
+        return {
+          needs_confirmation: true,
+          placed: false,
+          ...readback,
+          confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+          instruction:
+            "No valid confirmation. Read spoken_confirmation to the user verbatim, get an explicit yes, " +
+            "then call schedule_outbound_call again with this confirmation_token and the same number/time.",
+        };
+      }
+
+      const phone = target.phone;
+      const contact = target.contact;
       const result = await placeOutboundCall({
         toNumber: phone,
         whenIso: (args.scheduled_at as string | undefined) ?? null,
-        purpose: (args.purpose as string | undefined) ?? null,
+        purpose: target.purpose ?? null,
         contactName: contact,
         userId: user_id,
         firstMessage: (args.first_message as string | undefined) ?? null,
@@ -540,15 +596,22 @@ async function dispatch(
         user_id,
         contact_name: contact ?? result.to_number,
         phone: result.to_number,
-        purpose: (args.purpose as string | undefined) ?? "Automated outbound agent call",
+        purpose: target.purpose ?? "Automated outbound agent call",
         scheduled_at: result.scheduled_at,
         status: result.mode === "scheduled" ? "pending" : "completed",
+        is_agent_call: true,
+        outbound_mode: result.mode,
+        batch_id: result.batch_id ?? null,
+        conversation_id: result.conversation_id ?? null,
+        placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
+        contact_id: target.contact_id,
+        notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
         disposition: result.mode === "scheduled"
           ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
           : "Outbound agent call placed",
       }).select().single();
 
-      return { ...result, call: logged };
+      return { ...result, placed: true, confirmed: true, call: logged };
     }
     case "cancel_outbound_call": {
       const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
@@ -957,4 +1020,181 @@ async function recentDuplicate(
     .limit(1);
   const row = (data ?? [])[0];
   return row ? { ...row, _deduped: true } : null;
+}
+// ---------- Outbound call resolution + spoken confirmation ----------
+
+type OutboundTarget = {
+  phone: string;
+  contact: string | null;
+  contact_id: string | null;
+  purpose: string | null;
+  scheduled_at: string | null;
+  source: "explicit" | "contact" | "call_list" | "profile";
+};
+
+/**
+ * Work out which number the agent is about to dial: an explicit number, a saved
+ * contact (by id or fuzzy name), a call-list row, or the user's own profile
+ * number when they say "call me".
+ */
+async function resolveOutboundTarget(
+  s: Admin,
+  own: (q: any) => any,
+  user_id: string,
+  args: Record<string, any>,
+): Promise<OutboundTarget> {
+  let phone: string | null = args.phone ? String(args.phone) : null;
+  let contact: string | null = args.contact_name ? String(args.contact_name) : null;
+  let contact_id: string | null = args.contact_id ? String(args.contact_id) : null;
+  let purpose: string | null = args.purpose ? String(args.purpose) : null;
+  let source: OutboundTarget["source"] = phone ? "explicit" : "contact";
+
+  if (!phone && contact_id) {
+    const { data: row } = await own(
+      s.from("contacts").select("id,name,phone,notes").is("deleted_at", null).eq("id", contact_id),
+    ).maybeSingle();
+    if (!row) throw new Error("contact not found");
+    phone = row.phone;
+    contact = contact ?? row.name;
+    source = "contact";
+  }
+  if (!phone && contact) {
+    const { data: matches } = await own(
+      s.from("contacts").select("id,name,phone").is("deleted_at", null).ilike("name", `%${contact}%`).limit(2),
+    );
+    const rows = matches ?? [];
+    if (rows.length > 1) {
+      throw new Error(
+        `Ambiguous contact "${contact}" — matches ${rows.map((r: any) => r.name).join(", ")}. Ask which one.`,
+      );
+    }
+    if (rows[0]) {
+      phone = rows[0].phone;
+      contact = rows[0].name;
+      contact_id = rows[0].id;
+      source = "contact";
+    }
+  }
+  if (!phone && args.call_id) {
+    const { data: row } = await own(
+      s.from("calls").select("contact_name,phone,purpose").eq("id", args.call_id),
+    ).maybeSingle();
+    if (!row) throw new Error("call not found");
+    phone = row.phone;
+    contact = contact ?? row.contact_name;
+    purpose = purpose ?? row.purpose;
+    source = "call_list";
+  }
+  if (!phone && contact) {
+    const { data: match } = await own(
+      s.from("calls").select("contact_name,phone,purpose").ilike("contact_name", `%${contact}%`).not("phone", "is", null).limit(1),
+    );
+    const row = (match ?? [])[0];
+    if (row) {
+      phone = row.phone;
+      purpose = purpose ?? row.purpose;
+      source = "call_list";
+    }
+  }
+  if (!phone && args.call_me === true) {
+    const { data: prof } = await s.from("profiles").select("phone,preferred_name,full_name").eq("user_id", user_id).maybeSingle();
+    phone = prof?.phone ?? null;
+    contact = contact ?? prof?.preferred_name ?? prof?.full_name ?? null;
+    source = "profile";
+  }
+  if (!phone) {
+    throw new Error("Missing required argument: phone (or a saved contact / call_id, or call_me:true)");
+  }
+
+  const { toE164 } = await import("@/lib/outbound-calls.server");
+  return {
+    phone: toE164(phone),
+    contact,
+    contact_id,
+    purpose,
+    scheduled_at: args.scheduled_at ? String(args.scheduled_at) : null,
+    source,
+  };
+}
+
+/** Digit-by-digit readback so the agent speaks the number clearly. */
+function spellNumber(e164: string): string {
+  const d = e164.replace(/\D/g, "");
+  const body = d.length === 11 && d.startsWith("1") ? d.slice(1) : d;
+  if (body.length !== 10) return d.split("").join(" ");
+  return `${body.slice(0, 3).split("").join(" ")}, ${body.slice(3, 6).split("").join(" ")}, ${body.slice(6).split("").join(" ")}`;
+}
+
+async function buildReadback(
+  s: Admin,
+  user_id: string,
+  target: OutboundTarget,
+) {
+  const { data: prof } = await s.from("profiles").select("timezone").eq("user_id", user_id).maybeSingle();
+  const tz = prof?.timezone || "UTC";
+  const when = target.scheduled_at ? new Date(target.scheduled_at) : null;
+  const valid = when && !Number.isNaN(when.getTime());
+  const immediate = !valid || when!.getTime() - Date.now() <= 60_000;
+  let whenSpoken = "right now";
+  if (!immediate) {
+    try {
+      whenSpoken = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz, weekday: "long", month: "long", day: "numeric",
+        hour: "numeric", minute: "2-digit", timeZoneName: "short",
+      }).format(when!);
+    } catch {
+      whenSpoken = when!.toISOString();
+    }
+  }
+  const who = target.contact ? `${target.contact} at ` : "";
+  return {
+    to_number: target.phone,
+    to_number_spoken: spellNumber(target.phone),
+    contact_name: target.contact,
+    number_source: target.source,
+    scheduled_at: immediate ? null : when!.toISOString(),
+    scheduled_at_spoken: whenSpoken,
+    timezone: tz,
+    purpose: target.purpose,
+    spoken_confirmation:
+      `Just to confirm — I'll call ${who}${spellNumber(target.phone)} ${immediate ? "right now" : `on ${whenSpoken}`}` +
+      `${target.purpose ? `, about ${target.purpose}` : ""}. Should I go ahead?`,
+  };
+}
+
+const CONFIRM_TTL_MS = 10 * 60 * 1000;
+
+function confirmSecret(): string {
+  const secret = process.env.AGENT_SYNC_ADMIN_TOKEN ?? process.env.ELEVENLABS_TOOL_SECRET;
+  if (!secret) throw new Error("confirmation secret missing");
+  return secret;
+}
+
+async function mintCallConfirmation(user_id: string, to: string, scheduled: string | null) {
+  const issued = Date.now();
+  return `${issued}.${confirmDigest(user_id, to, scheduled, issued)}`;
+}
+
+function confirmDigest(user_id: string, to: string, scheduled: string | null, issued: number) {
+  return createHmac("sha256", confirmSecret())
+    .update(`${user_id}|${to}|${scheduled ?? "now"}|${issued}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+async function verifyCallConfirmation(
+  token: string,
+  user_id: string,
+  to: string,
+  scheduled: string | null,
+) {
+  const [issuedRaw, digest] = token.split(".");
+  const issued = Number(issuedRaw);
+  if (!Number.isFinite(issued) || !digest) return false;
+  if (Date.now() - issued > CONFIRM_TTL_MS || issued > Date.now() + 60_000) return false;
+  const expected = confirmDigest(user_id, to, scheduled, issued);
+  const a = Buffer.from(digest);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }

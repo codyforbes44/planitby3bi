@@ -52,6 +52,7 @@ type Draft = {
   status: Status;
   disposition: string;
   follow_up_at: string;
+  notes: string;
   is_private: boolean;
 };
 
@@ -59,7 +60,7 @@ function emptyDraft(isPrivate = false): Draft {
   return {
     contact_name: "", phone: "", purpose: "",
     scheduled_at: "", status: "pending",
-    disposition: "", follow_up_at: "", is_private: isPrivate,
+    disposition: "", follow_up_at: "", notes: "", is_private: isPrivate,
   };
 }
 
@@ -122,6 +123,7 @@ export function CallsView() {
         status: d.status,
         disposition: d.disposition.trim() || null,
         follow_up_at: toIso(d.follow_up_at),
+        notes: d.notes.trim() || null,
         is_private: d.is_private,
       } });
     },
@@ -145,6 +147,7 @@ export function CallsView() {
     let arr = items
       .filter((c) => {
         if (status === "all") return true;
+        if (status === "agent") return !!c.is_agent_call;
         if (status === "open") return c.status === "pending" || c.status === "follow_up";
         return c.status === status;
       })
@@ -203,6 +206,7 @@ export function CallsView() {
         status={status} onStatus={setStatus}
         statusOptions={[
           { value: "open", label: "Open" },
+          { value: "agent", label: "Agent calls" },
           { value: "pending", label: "Pending" },
           { value: "follow_up", label: "Follow up" },
           { value: "completed", label: "Completed" },
@@ -254,10 +258,19 @@ export function CallsView() {
                 <span>{STATUS_LABELS[c.status as Status] ?? c.status}</span>
                 {c.phone && <span>{c.phone}</span>}
                 {c.scheduled_at && (
-                  <span>{format(parseISO(c.scheduled_at), "MMM d, p")}</span>
+                  <span>{c.is_agent_call ? "scheduled " : ""}{format(parseISO(c.scheduled_at), "MMM d, p")}</span>
+                )}
+                {c.placed_at && <span>placed {format(parseISO(c.placed_at), "MMM d, p")}</span>}
+                {(c.notes || c.disposition) && (
+                  <span className="truncate">{c.notes || c.disposition}</span>
                 )}
               </>
             );
+            const agentBadge = c.is_agent_call ? (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-primary">
+                {c.outbound_mode === "scheduled" ? "auto · scheduled" : "auto"}
+              </span>
+            ) : null;
             const trailing = c.follow_up_at ? (
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 follow-up {format(parseISO(c.follow_up_at), "MMM d")}
@@ -274,7 +287,7 @@ export function CallsView() {
                   selected={selected.has(c.id)}
                   onSelectChange={(v) => toggleSelect(c.id, v)}
                   onLongPress={() => { setSelectMode(true); toggleSelect(c.id, true); }}
-                  trailing={trailing}
+                  trailing={<>{agentBadge}{trailing}</>}
                   menu={
                     <>
                       <DropdownMenuItem onSelect={() => setEditing({
@@ -286,6 +299,7 @@ export function CallsView() {
                         status: (c.status as Status) ?? "pending",
                         disposition: c.disposition ?? "",
                         follow_up_at: fromIso(c.follow_up_at),
+                        notes: c.notes ?? "",
                         is_private: !!c.is_private,
                       })}>
                         <Pencil className="h-4 w-4 mr-2" />Edit
@@ -407,6 +421,16 @@ function CallForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d: D
           onChange={(e) => setD({ ...d, disposition: e.target.value })}
           placeholder="What happened on the call?"
           rows={4}
+        />
+      </div>
+      <div>
+        <Label htmlFor="call-notes">Additional notes</Label>
+        <Textarea
+          id="call-notes"
+          value={d.notes}
+          onChange={(e) => setD({ ...d, notes: e.target.value })}
+          placeholder="Account numbers, reference details, next steps…"
+          rows={3}
         />
       </div>
       <VaultToggle

@@ -50,7 +50,9 @@ const DISPATCHER_TOOLS = [
   "add_grocery_item","update_grocery_item","mark_grocery_bought","remove_grocery_item",
   // phone calls + outbound telephony
   "list_calls","create_call","update_call","complete_call","delete_call",
-  "schedule_outbound_call","cancel_outbound_call",
+  "confirm_outbound_call","schedule_outbound_call","cancel_outbound_call",
+  // contacts (saved, labelled numbers)
+  "list_contacts","create_contact","update_contact","delete_contact",
   // misc
   "schedule_item","add_vault_note","update_vault_note","delete_vault_note","set_item_private",
   // admin
@@ -149,9 +151,24 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
   update_call: { properties: { id: ID, contact_name: { type: "string" }, phone: { type: "string" }, purpose: { type: "string" }, scheduled_at: ISO_TS, status: { type: "string", enum: ["pending","completed","missed","voicemail","no_answer","follow_up","cancelled"] }, disposition: { type: "string" }, follow_up_at: ISO_TS, is_private: { type: "boolean" } }, required: ["id"] },
   complete_call: { properties: { id: ID, disposition: { type: "string", description: "What happened on the call" } }, required: ["id"] },
   delete_call: { properties: { id: ID }, required: ["id"] },
+  list_contacts: { properties: { search: { type: "string", description: "Match on name, label or number" }, favorites_only: { type: "boolean" } } },
+  create_contact: { properties: { name: { type: "string" }, phone: { type: "string", description: "E.164 preferred, e.g. +18175551234" }, label: { type: "string", description: "mobile | home | work | business | billing | support | family | other" }, notes: { type: "string" }, favorite: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["name","phone"] },
+  update_contact: { properties: { id: ID, name: { type: "string" }, phone: { type: "string" }, label: { type: "string" }, notes: { type: "string" }, favorite: { type: "boolean" }, is_private: { type: "boolean" } }, required: ["id"] },
+  delete_contact: { properties: { id: ID }, required: ["id"] },
+  confirm_outbound_call: { properties: {
+    phone: { type: "string", description: "Number to dial, E.164 preferred. Optional if contact_name / contact_id / call_id / call_me is given." },
+    contact_name: { type: "string", description: "Saved contact or call-list name to look the number up from." },
+    contact_id: ID,
+    call_id: ID,
+    call_me: { type: "boolean", description: "True to ring the user's own profile number." },
+    scheduled_at: ISO_TS,
+    purpose: { type: "string" },
+  } },
   schedule_outbound_call: { properties: {
-    phone: { type: "string", description: "Number to dial, E.164 preferred (e.g. +18175551234). Optional if call_id, contact_name, or call_me is given." },
-    contact_name: { type: "string", description: "Who to call; used to look up a saved number on the call list." },
+    confirmation_token: { type: "string", description: "Token returned by confirm_outbound_call. REQUIRED — obtain it and get a spoken yes first." },
+    phone: { type: "string", description: "Number to dial, E.164 preferred (e.g. +18175551234). Optional if call_id, contact_name, contact_id or call_me is given." },
+    contact_name: { type: "string", description: "Who to call; looks up a saved contact, then the call list." },
+    contact_id: ID,
     call_id: ID,
     call_me: { type: "boolean", description: "True to call the user back on their own profile phone number." },
     scheduled_at: ISO_TS,
@@ -327,12 +344,17 @@ function describeTool(name: string): string {
     update_grocery_item: "Update a grocery item by id (name, qty, unit, category, note, aisle, est_price, checked, is_private).",
     mark_grocery_bought: "Check off a grocery item by id.",
     remove_grocery_item: "Delete a grocery item by id.",
+    list_contacts: "List the user's saved contacts (name, label, phone, notes, favorite). Use this to resolve a spoken name to a number before calling.",
+    create_contact: "Save a new contact. Required: name, phone. Optional: label (mobile/home/work/business/billing/support/family/other), notes, favorite.",
+    update_contact: "Update a saved contact by id (name, phone, label, notes, favorite).",
+    delete_contact: "Remove a saved contact by id.",
+    confirm_outbound_call: "STEP 1 of placing a real call. Resolves the destination number (explicit phone, saved contact, call-list entry, or call_me) and returns spoken_confirmation, to_number_spoken, scheduled_at_spoken and a confirmation_token. Read spoken_confirmation to the user verbatim and wait for a clear yes.",
     list_calls: "List phone calls the user needs to make (contact, number, purpose, scheduled time, status).",
     create_call: "Add a phone call to the call list. Required: contact_name. Optional: phone, purpose, scheduled_at.",
     update_call: "Update a call-list entry by id (contact, phone, purpose, scheduled_at, status, disposition, follow_up_at).",
     complete_call: "Mark a call completed by id, optionally with a disposition note.",
     delete_call: "Remove a call from the call list by id.",
-    schedule_outbound_call: "Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Confirm the number and time out loud before calling. Returns mode, to_number, scheduled_at and batch_id.",
+    schedule_outbound_call: "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at and batch_id.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
     schedule_item: "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
     add_vault_note: "Create a private note. Body+title strings.",
@@ -370,7 +392,8 @@ OPERATING RULES
 2. Every tool call MUST include session_token from the session context. The server resolves the acting user from it and authorizes every read and write under that user's scope.
 3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, pawn items, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
-5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list. To actually place a live automated phone call from plan.It's number, use schedule_outbound_call — "call Ally Auto now", "call me back at 4pm tomorrow", "schedule a call to PHH Mortgage Monday morning". Read back the number and time for confirmation first, then call the tool; use cancel_outbound_call with the returned batch_id if they change their mind.
+5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
+5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.

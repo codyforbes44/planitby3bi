@@ -98,6 +98,7 @@ const SECTION_TITLES: Record<string, string> = {
   "/settings": "Settings",
   "/vault": "Vault",
   "/calls": "Calls",
+  "/contacts": "Contacts",
   "/todo": "To-do",
   "/house": "House",
   "/business": "Business",
