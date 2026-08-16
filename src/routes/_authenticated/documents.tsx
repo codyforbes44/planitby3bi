@@ -75,6 +75,8 @@ function DocumentsPage() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [filter, setFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [showUpload, setShowUpload] = useState(false);
 
   const reset = () => {
     setFile(null); setTitle(""); setDescription(""); setDocDate(""); setIsPrivate(false);
@@ -165,7 +167,13 @@ function DocumentsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
 
-  const docs = (docsQ.data ?? []).filter((d) => filter === "all" || d.category === filter);
+  const inCategory = (docsQ.data ?? []).filter(
+    (d) => filter === "all" || d.category === filter,
+  );
+  // Search ranks by title > file name > notes/summary so the likeliest document
+  // is always the first card — the same ranking the voice agent uses.
+  const term = search.trim();
+  const docs = term ? rankDocuments(inCategory as any[], term, 25) : inCategory;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 md:pb-10">
