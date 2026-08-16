@@ -47,6 +47,11 @@ Every tool below uses the same endpoint. Field names match exactly.
 - `list_vault_notes` — args: `{ user_id }`
 - `list_vault_items` — args: `{ user_id }`
 
+### Documents
+- `list_documents` `{ user_id, category?, search? }`
+- `get_document_link` `{ user_id, id }` — 10-minute signed download link
+- `read_document` `{ user_id, id, question? }` — reads the file contents (PDF, image/scan, text/CSV) and answers about it
+
 ### Write tools — items
 - `create_priority` `{ user_id, title, note?, due_date?, is_private? }`
 - `update_priority` `{ user_id, id, title?, note?, due_date?, done?, is_private? }`
