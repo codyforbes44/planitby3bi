@@ -375,7 +375,7 @@ async function dispatch(
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
       const CAP = 100;
-      const [pri, tsk, exp, paw, gro, app, vau, sub, prof] = await Promise.all([
+      const [pri, tsk, exp, paw, gro, app, vau, sub, prof, cal, con] = await Promise.all([
         eqPriv(own(s.from("priorities").select("id,title,note,due_date,done,recurrence,is_private").is("deleted_at", null).order("position").limit(CAP))),
         eqPriv(own(s.from("tasks").select("id,title,area,due_date,done,recurrence,is_private").is("deleted_at", null).eq("done", false).order("created_at").limit(CAP))),
         eqPriv(own(s.from("expenses").select("id,name,amount,category,due_date,paid,recurrence,reimbursable,reimburse_from,submitted_at,reimbursed_at,is_private").is("archived_at", null).order("due_date", { nullsFirst: false }).limit(CAP))),
@@ -385,6 +385,8 @@ async function dispatch(
         includePrivate ? own(s.from("vault_notes").select("id,title,updated_at").is("deleted_at", null).limit(CAP)) : Promise.resolve({ data: [] }),
         own(s.from("subscriptions").select("plan,status,trial_ends_at,seat_role,family_id")),
         s.from("profiles").select("full_name,preferred_name,email,phone,timezone,pronouns").eq("user_id", user_id).maybeSingle(),
+        eqPriv(own(s.from("calls").select("id,contact_name,phone,purpose,scheduled_at,status,is_agent_call,placed_at,notes").order("scheduled_at", { nullsFirst: false }).limit(CAP))),
+        eqPriv(own(s.from("contacts").select("id,name,phone,label,favorite,notes").is("deleted_at", null).order("name").limit(CAP))),
       ]);
       return {
         generated_at: new Date().toISOString(),
@@ -396,6 +398,8 @@ async function dispatch(
         grocery: gro.data ?? [],
         appointments: app.data ?? [],
         vault_notes: vau.data ?? [],
+        calls: cal.data ?? [],
+        contacts: con.data ?? [],
         subscription: (sub.data ?? [])[0] ?? null,
       };
     }
