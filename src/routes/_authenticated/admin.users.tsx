@@ -13,6 +13,7 @@ import {
 import { format } from "date-fns";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
 import { appMeta } from "@/lib/seo";
+import { RecordCard, RecordCards, RecordEmpty, RecordField, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => appMeta("Users"),
@@ -85,16 +86,95 @@ function UsersPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by email…" className="max-w-sm" />
-        <div className="ml-auto flex items-center gap-2">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by email…"
+          className="w-full sm:max-w-sm"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <span className="text-xs text-muted-foreground">{sorted.length} users</span>
-          <Button size="sm" variant="outline" onClick={() => downloadCsv(`users-${new Date().toISOString().slice(0,10)}.csv`, sorted as unknown as Record<string, unknown>[])} disabled={sorted.length === 0}>
+          <Button size="sm" variant="outline" className="ml-auto sm:ml-0" onClick={() => downloadCsv(`users-${new Date().toISOString().slice(0,10)}.csv`, sorted as unknown as Record<string, unknown>[])} disabled={sorted.length === 0}>
             <Download className="mr-1 h-4 w-4" /> CSV
           </Button>
         </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm">
+
+      {/* Phones: sort control + stacked cards instead of a sideways-scrolling table */}
+      <div className="flex items-center gap-2 sm:hidden">
+        <label className="text-xs text-muted-foreground" htmlFor="users-sort">Sort</label>
+        <select
+          id="users-sort"
+          value={`${sortKey}:${sortDir}`}
+          onChange={(e) => {
+            const [k, d] = e.target.value.split(":");
+            setSortKey(k as SortKey);
+            setSortDir(d as "asc" | "desc");
+          }}
+          className="h-10 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+        >
+          <option value="created_at:desc">Newest first</option>
+          <option value="created_at:asc">Oldest first</option>
+          <option value="email:asc">Email A–Z</option>
+          <option value="plan:asc">Plan</option>
+          <option value="status:asc">Status</option>
+          <option value="trial_ends_at:asc">Trial ends soonest</option>
+        </select>
+      </div>
+      <RecordCards>
+        {isLoading || sorted.length === 0 ? (
+          <RecordEmpty loading={isLoading} empty="No users." />
+        ) : sorted.map((u) => (
+          <RecordCard
+            key={u.user_id}
+            title={u.email}
+            meta={`${u.user_id.slice(0, 8)}… · joined ${format(new Date(u.created_at), "MMM d, yyyy")}`}
+            badges={
+              <>
+                <Badge variant="outline" className="capitalize">{u.plan ?? "—"}</Badge>
+                {u.is_admin && <Badge className="bg-primary/15 text-primary hover:bg-primary/15">admin</Badge>}
+              </>
+            }
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 flex-1"
+                  onClick={() =>
+                    u.is_admin
+                      ? run(revoke({ data: { userId: u.user_id } }), "Revoked admin")
+                      : run(grant({ data: { userId: u.user_id } }), "Granted admin")
+                  }
+                >
+                  {u.is_admin ? "Revoke admin" : "Make admin"}
+                </Button>
+                {u.status === "trialing" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-10 flex-1"
+                    onClick={() => run(endTrial({ data: { userId: u.user_id } }), "Trial ended")}
+                  >
+                    End trial
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <RecordField label="Status">
+              <span className="capitalize">{u.status ?? "—"}</span>
+            </RecordField>
+            <RecordField label="Trial ends">
+              {u.trial_ends_at ? format(new Date(u.trial_ends_at), "MMM d, yyyy") : "—"}
+            </RecordField>
+          </RecordCard>
+        ))}
+      </RecordCards>
+
+      <RecordTable>
           <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <Th k="email" current={sortKey} dir={sortDir} onClick={toggleSort}>User</Th>
@@ -122,8 +202,7 @@ function UsersPage() {
               ))
             )}
           </tbody>
-        </table>
-      </div>
+      </RecordTable>
     </div>
   );
 }
