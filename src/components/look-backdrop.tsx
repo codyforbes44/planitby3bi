@@ -36,10 +36,10 @@ export function LookBackdrop({
           state === "idle" && "animate-[pulse_9s_ease-in-out_infinite]",
         )}
       />
-      {/* Readability scrims: keep copy legible over any uploaded image. */}
-      <div className="absolute inset-0 bg-background/72 backdrop-blur-[2px]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/92 via-background/55 to-background/95" />
-      <div className={cn("absolute inset-0 bg-gradient-to-t to-transparent opacity-70", wash)} />
+      {/* Readability scrims: keep copy legible without hiding the image. */}
+      <div className="absolute inset-0 bg-background/25" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/20 to-background/90" />
+      <div className={cn("absolute inset-0 bg-gradient-to-t to-transparent opacity-40", wash)} />
       {state === "thinking" && (
         <div className="absolute inset-0 animate-pulse bg-background/20 [animation-duration:1.8s]" />
       )}
