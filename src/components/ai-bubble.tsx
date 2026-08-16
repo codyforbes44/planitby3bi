@@ -236,16 +236,19 @@ function AiBubbleBody() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 active:scale-95",
+          "fixed right-4 z-40 grid h-14 w-14 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 active:scale-95",
           "bottom-20 md:bottom-6",
           status === "connected" && "ring-4 ring-primary/30",
         )}
-        aria-label={open ? "Close assistant" : "Open voice assistant"}
+        aria-label={open ? "Close assistant" : `Open ${look.name}, your voice assistant`}
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
-        {status === "connected"
-          ? (isSpeaking ? <AudioLines className="h-6 w-6 animate-pulse" /> : <Mic className="h-6 w-6" />)
-          : <Mic className="h-6 w-6" />}
+        <img src={look.frames.closed} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+        <span className="relative grid h-full w-full place-items-center bg-foreground/35 text-primary-foreground">
+          {status === "connected"
+            ? (isSpeaking ? <AudioLines className="h-5 w-5 animate-pulse" /> : <Mic className="h-5 w-5" />)
+            : <Mic className="h-5 w-5" />}
+        </span>
       </button>
 
       {open && (
@@ -254,56 +257,126 @@ function AiBubbleBody() {
           aria-label="Voice assistant"
           className={cn(
             "fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur paper",
-            "right-4 bottom-36 w-[min(96vw,360px)] h-[min(70vh,520px)] md:bottom-24",
+            "right-4 bottom-36 w-[min(96vw,360px)] h-[min(80vh,600px)] md:bottom-24",
           )}
         >
-          <header className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div>
-              <div className="font-serif text-base">plan.It voice</div>
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+          <header className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
+            <div className="min-w-0">
+              <div className="truncate font-serif text-base">{look.name}</div>
+              <div className="truncate text-[10px] uppercase tracking-widest text-muted-foreground">
                 {status === "connected"
                   ? (isSpeaking ? "speaking\u2026" : "listening\u2026")
-                  : connecting ? "connecting\u2026" : "ready"}
+                  : connecting ? "connecting\u2026" : look.role}
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => { setShowLooks((s) => !s); setShowTranscript(false); }}
+                aria-pressed={showLooks}
+                className={cn("grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground", showLooks && "bg-muted text-foreground")}
+                aria-label="Change look"
+                title="Change look"
+              >
+                <Users className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => { setShowTranscript((s) => !s); setShowLooks(false); }}
+                aria-pressed={showTranscript}
+                className={cn("grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground", showTranscript && "bg-muted text-foreground")}
+                aria-label="Show transcript"
+                title="Transcript"
+              >
+                <MessageSquare className="h-4 w-4" />
+              </button>
+              <button onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground" aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3">
+          {showLooks ? (
+            <div className="flex-1 overflow-y-auto">
+              <LooksPicker
+                value={lookId}
+                locked={status === "connected"}
+                onChange={(id) => {
+                  setLookId(id);
+                  storeLookId(id);
+                  if (status === "connected") {
+                    toast("Look saved", { description: "The new voice starts on your next call." });
+                  }
+                }}
+              />
+            </div>
+          ) : showTranscript ? (
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              {transcript.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No transcript yet.</p>
+              ) : (
+                <ul className="space-y-3 text-sm">
+                  {transcript.map((m) => (
+                    <li key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
+                      {m.role === "user" ? (
+                        <span className="max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-primary-foreground">{m.text}</span>
+                      ) : (
+                        <span className="whitespace-pre-wrap text-foreground">{m.text}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {activity.length > 0 && (
+                <details className="mt-4 text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">Activity</summary>
+                  <ul className="mt-1 space-y-0.5">
+                    {activity.map((a, i) => <li key={i}>{a}</li>)}
+                  </ul>
+                </details>
+              )}
+            </div>
+          ) : (
+          <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 py-4">
+            <AvatarStage
+              look={look}
+              speaking={isSpeaking}
+              connected={status === "connected"}
+              getFrequency={getOutputFrequency}
+            />
+            <div className="mt-4 w-full text-center">
             {recent.length === 0 ? (
-              <div className="grid h-full place-items-center text-center text-sm text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 <div>
-                  <p className="font-serif text-base text-foreground">Hi. Talk to plan.It.</p>
+                  <p className="font-serif text-base text-foreground">Hi, I\u2019m {look.name}.</p>
                   <p className="mt-1">Try: \u201cWhat\u2019s due this week?\u201d, \u201cAdd milk to grocery,\u201d \u201cOpen the vault.\u201d</p>
                 </div>
               </div>
             ) : (
-              <ul className="space-y-3 text-sm">
-                {recent.map((m) => (
-                  <li key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
-                    {m.role === "user" ? (
-                      <span className="max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-primary-foreground">
-                        {m.text}
-                      </span>
-                    ) : (
-                      <span className="whitespace-pre-wrap text-foreground">{m.text}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <p className="whitespace-pre-wrap text-sm text-foreground">{recent[recent.length - 1]?.text}</p>
             )}
-
-            {activity.length > 0 && (
-              <details className="mt-4 text-xs text-muted-foreground">
-                <summary className="cursor-pointer">Activity</summary>
-                <ul className="mt-1 space-y-0.5">
-                  {activity.map((a, i) => <li key={i}>{a}</li>)}
-                </ul>
-              </details>
+            {activity[0] && (
+              <p className="mt-2 truncate text-[11px] text-muted-foreground">{activity[0]}</p>
             )}
+            {status === "connected" && (
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <button
+                  onClick={() => { setFeedback(true); try { (conversation as any).sendFeedback?.(true); } catch {} }}
+                  aria-label="Helpful"
+                  className={cn("grid h-8 w-8 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground", feedback === true && "border-primary text-primary")}
+                >
+                  <ThumbsUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => { setFeedback(false); try { (conversation as any).sendFeedback?.(false); } catch {} }}
+                  aria-label="Not helpful"
+                  className={cn("grid h-8 w-8 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground", feedback === false && "border-destructive text-destructive")}
+                >
+                  <ThumbsDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            </div>
           </div>
+          )}
 
           {pinPrompt && (
             <form
