@@ -1694,11 +1694,6 @@ async function assertOwnsEntity(
   if (!data) throw new Error(`${kind.replace(/_/g, " ")} not found`);
 }
 
-function legacyRequired<T>(v: T | undefined | null): T {
-  if (v === undefined || v === null) throw new Error("Missing required argument");
-  return v;
-}
-
 /**
  * Idempotency for creates: the agent retries a tool call when a response is
  * slow, which would otherwise duplicate the row. If the same user created a
