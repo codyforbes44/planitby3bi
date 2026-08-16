@@ -79,6 +79,7 @@ function AiBubbleBody() {
   const [manageOpen, setManageOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactId, setContactId] = useState<string>(DEFAULT_AGENT_CONTACT);
+  const activeContact = resolveAgentContact(contactId);
   const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
