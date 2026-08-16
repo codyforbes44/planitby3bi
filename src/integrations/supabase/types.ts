@@ -1057,9 +1057,11 @@ export type Database = {
       slack_intake_log: {
         Row: {
           channel: string
+          channel_type: string
           command: string | null
           created_at: string
           detail: string
+          event_id: string | null
           id: string
           message_ts: string
           sender: string
@@ -1070,9 +1072,11 @@ export type Database = {
         }
         Insert: {
           channel?: string
+          channel_type?: string
           command?: string | null
           created_at?: string
           detail?: string
+          event_id?: string | null
           id?: string
           message_ts: string
           sender?: string
@@ -1083,9 +1087,11 @@ export type Database = {
         }
         Update: {
           channel?: string
+          channel_type?: string
           command?: string | null
           created_at?: string
           detail?: string
+          event_id?: string | null
           id?: string
           message_ts?: string
           sender?: string

@@ -1787,6 +1787,27 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       };
     }
 
+    // ----- Slack (post as Jessica) -----
+    case "send_slack_message": {
+      const { planitChannelId, postMessage, lookupByEmail, openDm } = await import(
+        "@/lib/slack.server"
+      );
+      const text = String(required(args.text));
+      let channel: string | null = null;
+      if (args.dm_email) {
+        const slackUser = await lookupByEmail(String(args.dm_email).toLowerCase());
+        if (!slackUser) throw new Error(`No Slack member found for ${args.dm_email}.`);
+        channel = await openDm(slackUser);
+      } else if (args.channel && String(args.channel).startsWith("C")) {
+        channel = String(args.channel);
+      } else {
+        channel = await planitChannelId();
+      }
+      if (!channel) throw new Error("Could not find the #plan-it channel in Slack.");
+      const sent = await postMessage({ channel, text });
+      return { ok: true, channel: sent.channel, ts: sent.ts, text };
+    }
+
     // ----- Admin (gated by has_role) -----
     case "admin_list_users":
     case "admin_grant_role":

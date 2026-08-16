@@ -1,0 +1,322 @@
+/**
+ * Slack intake for Jessica's custom Slack app.
+ *
+ * Handles one Slack `message` / `app_mention` event: maps the Slack user to a
+ * registered account by profile email, parses the text with the shared command
+ * vocabulary (identical to email subjects and voice phrases), performs the
+ * write, stores any shared files as documents and replies in-thread.
+ */
+import { buildDraft, commandHelp, type ParsedCommand } from "@/lib/command-router";
+import {
+  MissingFieldsError,
+  NeedsChoiceError,
+  executeCommand,
+  loadAreas,
+  parseCommand,
+  type Admin,
+} from "@/lib/command-exec.server";
+import {
+  addReaction,
+  downloadFile,
+  planitChannelId,
+  plainText,
+  postMessage,
+  userEmail,
+} from "@/lib/slack.server";
+
+const DOC_BUCKET = "documents";
+const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
+
+export type SlackEvent = {
+  type?: string;
+  subtype?: string;
+  bot_id?: string;
+  user?: string;
+  text?: string;
+  channel?: string;
+  channel_type?: string;
+  ts?: string;
+  thread_ts?: string;
+  files?: any[];
+};
+
+export type SlackOutcome = {
+  event_id: string;
+  channel: string;
+  channel_type: string;
+  slack_user: string;
+  sender: string;
+  text: string;
+  command: string | null;
+  status: "done" | "skipped" | "error";
+  detail: string;
+};
+
+async function userForSender(s: Admin, email: string): Promise<string | null> {
+  const { data } = await s.from("profiles").select("user_id,email").ilike("email", email).limit(1);
+  return data?.[0]?.user_id ?? null;
+}
+
+async function storeSlackFile(
+  s: Admin,
+  userId: string,
+  file: any,
+  meta: { title: string; category: string; areaSlug: string | null; description: string | null },
+): Promise<{ id: string; title: string }> {
+  const url = String(file?.url_private_download ?? file?.url_private ?? "");
+  if (!url) throw new Error("That file has no downloadable URL.");
+  const bytes = await downloadFile(url);
+  const name = String(file?.name ?? "slack-upload");
+  const mime = String(file?.mimetype ?? "application/octet-stream");
+  const safe = name.replace(/[^A-Za-z0-9._-]+/g, "-");
+  const path = `${userId}/${crypto.randomUUID()}-${safe}`;
+  const { error: upErr } = await s.storage
+    .from(DOC_BUCKET)
+    .upload(path, bytes, { contentType: mime, upsert: false });
+  if (upErr) throw new Error(upErr.message);
+  const { data: row, error } = await s
+    .from("documents")
+    .insert({
+      user_id: userId,
+      title: meta.title || name,
+      description: meta.description,
+      category: meta.category,
+      area_slug: meta.areaSlug,
+      storage_path: path,
+      file_name: name,
+      file_size: bytes.byteLength,
+      mime_type: mime,
+    })
+    .select("id,title")
+    .single();
+  if (error) throw new Error(error.message);
+  void summarizeStored(s, userId, String(row.id)).catch((e) =>
+    console.error("slack summarize failed", e),
+  );
+  return { id: String(row.id), title: String(row.title) };
+}
+
+/** Same digest flow as email intake / the Documents page upload. */
+async function summarizeStored(s: Admin, userId: string, documentId: string): Promise<void> {
+  const { data: row } = await s
+    .from("documents")
+    .select("id,title,file_name,mime_type,storage_path,summary_version")
+    .eq("id", documentId)
+    .maybeSingle();
+  if (!row) return;
+  const { isSummarizableMime, generateDocumentSummary, summaryToText, SUMMARY_MODEL } =
+    await import("@/lib/document-summary.server");
+  if (!isSummarizableMime(row.mime_type)) return;
+  const { data: blob, error } = await s.storage.from(DOC_BUCKET).download(row.storage_path);
+  if (error || !blob) return;
+  const summary = await generateDocumentSummary({
+    bytes: new Uint8Array(await blob.arrayBuffer()),
+    mime: row.mime_type ?? "application/octet-stream",
+    fileName: row.file_name,
+    title: row.title,
+  });
+  const text = summaryToText(summary);
+  const version = (row.summary_version ?? 0) + 1;
+  const json = JSON.parse(JSON.stringify(summary));
+  await s
+    .from("documents")
+    .update({
+      summary: text,
+      summary_json: json,
+      summary_model: SUMMARY_MODEL,
+      summary_error: null,
+      summary_version: version,
+      summarized_at: new Date().toISOString(),
+    })
+    .eq("id", row.id);
+  await s.from("document_summary_versions").insert({
+    user_id: userId,
+    document_id: row.id,
+    version,
+    summary: text,
+    summary_json: json,
+    summary_model: SUMMARY_MODEL,
+  });
+}
+
+const ENTITY_FOR: Record<string, string> = {
+  task: "tasks",
+  expense: "expenses",
+  priority: "priorities",
+  appointment: "appointments",
+  call: "calls",
+  contact: "contacts",
+  grocery: "grocery_items",
+};
+
+async function say(channel: string, thread: string | undefined, text: string): Promise<void> {
+  try {
+    await postMessage({ channel, text: `${text}${SIGNOFF}`, thread_ts: thread ?? null });
+  } catch (e) {
+    console.error("slack reply failed", e instanceof Error ? e.message : e);
+  }
+}
+
+/** True when this event should be treated as a command source. */
+export async function inScope(event: SlackEvent): Promise<boolean> {
+  if (event.channel_type === "im") return true;
+  if (event.type === "app_mention") return true;
+  const planit = await planitChannelId().catch(() => null);
+  return !!planit && event.channel === planit;
+}
+
+/**
+ * Handle a single Slack event end to end. Records the outcome in
+ * slack_intake_log; the unique event id keeps Slack retries idempotent.
+ */
+export async function handleSlackEvent(
+  s: Admin,
+  event: SlackEvent,
+  eventId: string,
+): Promise<SlackOutcome | null> {
+  // Ignore bots, edits, joins and our own messages so Jessica never loops.
+  if (event.bot_id || (event.subtype && event.subtype !== "file_share")) return null;
+  if (!event.user) return null;
+  if (event.type !== "message" && event.type !== "app_mention") return null;
+  if (!(await inScope(event))) return null;
+
+  const { data: seen } = await s
+    .from("slack_intake_log")
+    .select("id")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  if (seen) return null;
+
+  const channel = String(event.channel ?? "");
+  const thread = event.thread_ts ?? event.ts;
+  const text = plainText(event.text ?? "");
+  const mentioned = /<@[A-Z0-9]+>/.test(String(event.text ?? "")) || event.type === "app_mention";
+  const isDm = event.channel_type === "im";
+
+  let outcome: SlackOutcome = {
+    event_id: eventId,
+    channel,
+    channel_type: String(event.channel_type ?? (event.type === "app_mention" ? "channel" : "")),
+    slack_user: String(event.user),
+    sender: "",
+    text: text.slice(0, 2000),
+    command: null,
+    status: "error",
+    detail: "",
+  };
+  let userId: string | null = null;
+
+  try {
+    const email = await userEmail(String(event.user));
+    outcome.sender = email ?? "";
+    userId = email ? await userForSender(s, email) : null;
+    if (!userId) {
+      // Only speak up when actually addressed, so #plan-it stays quiet.
+      if (isDm || mentioned) {
+        await say(
+          channel,
+          thread,
+          `I don't recognise ${email ?? "that Slack account"} as a plan.It account, so I can't make changes from it.`,
+        );
+      }
+      outcome = { ...outcome, status: "skipped", detail: `Unknown sender ${email ?? event.user}.` };
+    } else {
+      const areas = await loadAreas(s, userId);
+      const command: ParsedCommand | null = parseCommand(text, { areas });
+      if (!command) {
+        if (isDm || mentioned) {
+          await say(
+            channel,
+            thread,
+            `I couldn't spot a command in that. Try one of these:\n${commandHelp(areas)
+              .map((l) => `• ${l}`)
+              .join("\n")}`,
+          );
+          outcome = { ...outcome, status: "skipped", detail: "No command recognised." };
+        } else {
+          return null; // plain channel chatter — ignore silently
+        }
+      } else {
+        outcome.command = command.canonical;
+        const draft = buildDraft(command, text);
+        const files: any[] = Array.isArray(event.files) ? event.files : [];
+
+        if (command.category === "document") {
+          if (!files.length) throw new Error("Attach the file to the message and send it again.");
+          const stored: string[] = [];
+          for (const f of files) {
+            const doc = await storeSlackFile(s, userId, f, {
+              title: draft.target || String(f?.name ?? "").replace(/\.[^.]+$/, ""),
+              category: command.docCategory ?? "other",
+              areaSlug: command.areaSlug,
+              description: (draft.patch["description"] as string) ?? null,
+            });
+            stored.push(doc.title);
+          }
+          outcome = {
+            ...outcome,
+            status: "done",
+            detail: `Stored ${stored.length} document${stored.length === 1 ? "" : "s"}: ${stored.join(", ")}`,
+          };
+          await say(channel, thread, outcome.detail);
+          if (event.ts) await addReaction(channel, event.ts, "white_check_mark");
+        } else {
+          const result = await executeCommand(s, userId, draft);
+          const extras: string[] = [];
+          if (files.length && result.action !== "deleted") {
+            for (const f of files) {
+              const doc = await storeSlackFile(s, userId, f, {
+                title: String(f?.name ?? "attachment").replace(/\.[^.]+$/, ""),
+                category: command.category === "expense" ? "receipt" : "other",
+                areaSlug: command.category === "task" ? command.areaSlug : null,
+                description: null,
+              });
+              await s.from("document_links").insert({
+                user_id: userId,
+                document_id: doc.id,
+                entity_type: ENTITY_FOR[command.category] ?? "grocery_items",
+                entity_id: result.id,
+              });
+              extras.push(doc.title);
+            }
+          }
+          outcome = {
+            ...outcome,
+            status: "done",
+            detail: result.summary + (extras.length ? ` Attached: ${extras.join(", ")}.` : ""),
+          };
+          await say(channel, thread, outcome.detail);
+          if (event.ts) await addReaction(channel, event.ts, "white_check_mark");
+        }
+      }
+    }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    outcome = { ...outcome, status: "error", detail: message };
+    const extra =
+      e instanceof NeedsChoiceError
+        ? `\n\nMatches:\n${e.payload.candidates
+            .map((c, i) => `${i + 1}. ${c.title}`)
+            .join("\n")}\n\nReply with the number or the exact title.`
+        : e instanceof MissingFieldsError
+          ? `\n\nAdd the missing detail on its own line, e.g. \`Amount: 84.20\` or \`Due: Friday\`.`
+          : "";
+    await say(channel, thread, `I couldn't complete that: ${message}${extra}`);
+  }
+
+  await s.from("slack_intake_log").insert({
+    event_id: outcome.event_id,
+    channel: outcome.channel,
+    channel_type: outcome.channel_type,
+    message_ts: event.ts ?? "",
+    slack_user: outcome.slack_user,
+    sender: outcome.sender,
+    user_id: userId,
+    text: outcome.text,
+    command: outcome.command,
+    status: outcome.status,
+    detail: outcome.detail.slice(0, 2000),
+  });
+
+  return outcome;
+}

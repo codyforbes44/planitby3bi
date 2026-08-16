@@ -104,6 +104,8 @@ const DISPATCHER_TOOLS = [
   "resolve_command",
   "run_command",
   "find_item",
+  // slack
+  "send_slack_message",
   "add_vault_note",
   "update_vault_note",
   "delete_vault_note",
@@ -721,6 +723,17 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["category", "search"],
   },
+  send_slack_message: {
+    properties: {
+      text: { type: "string", description: "The message to post in Slack, in plain text." },
+      channel: { type: "string", description: "Optional Slack channel id (C...). Defaults to #plan-it." },
+      dm_email: {
+        type: "string",
+        description: "Optional email address to direct-message instead of posting in the channel.",
+      },
+    },
+    required: ["text"],
+  },
   set_item_private: {
     properties: {
       kind: {
@@ -983,6 +996,8 @@ function describeTool(name: string): string {
       "Execute a resolved command end to end (create, update or delete in the right category). Pass the same phrase plus details containing the title and any Due:/Amount:/Note:/Category: lines. Returns needs_choice with candidates when an update or delete matches several items — read them back and retry with the chosen title.",
     find_item:
       "Find existing items by spoken title inside one category so you can confirm which one to update or delete. Returns up to 5 ranked candidates with ids.",
+    send_slack_message:
+      "Post a message in Slack as Jessica. Defaults to the #plan-it channel; pass dm_email to direct-message a workspace member instead. Use it when the user asks you to share, post or tell the team something in Slack. Read the wording back before sending anything that other people will see.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
@@ -1027,6 +1042,7 @@ OPERATING RULES
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
 5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest (refreshing keeps the previous digest — list_document_summary_versions shows the history so you can compare what changed), and get_document_link for a share link. Documents also produce reminders: extract_document_reminders pulls out due dates, notice/cancellation windows, renewal dates and documents the user must gather; list_document_reminders reads the pending ones back; confirm_document_reminder puts one on the calendar (and Google Calendar when connected) only after the user says yes to the title and date; dismiss_document_reminder drops one. Never confirm a reminder without an explicit spoken yes. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool returns code "needs_choice" with a ranked candidates list (title, date, short summary) — read those numbered options back and ask the user which one(s) they meant, then retry with the chosen document_ids. Never guess when needs_choice comes back.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
+6a. Slack: the user's Slack workspace has a #plan-it channel you belong to. Messages there (and direct messages to you) that use the shorthand vocabulary are executed automatically and answered in-thread. When the user asks you out loud to post, share or tell the team something in Slack, call send_slack_message — default to #plan-it, or pass dm_email to direct-message one person. Read the wording back before sending anything other people will see. You cannot join or speak in a Slack huddle; offer to post the notes or a summary in the channel instead.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.
 9. Confirm destructive actions (delete_*, admin_end_trial, admin_revoke_role) by reading back what will happen before calling. Non-destructive writes do not require confirmation.

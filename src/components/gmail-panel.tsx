@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format, isToday, parseISO } from "date-fns";
 import {
-  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2, Zap, CheckCircle2, AlertCircle,
+  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2, Zap, CheckCircle2, AlertCircle, Hash,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -19,6 +19,7 @@ import {
   getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
 } from "@/lib/gmail.functions";
 import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
+import { getSlackStatus, listSlackIntakeLog, sendSlackTest } from "@/lib/slack-intake.functions";
 
 const LABELS = [
   { id: "INBOX", label: "Inbox" },
@@ -67,6 +68,7 @@ function GmailBody() {
 
   const [labelId, setLabelId] = useState<string>("INBOX");
   const [account, setAccount] = useState<Account>("primary");
+  const [view, setView] = useState<"mail" | "slack">("mail");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -192,12 +194,29 @@ function GmailBody() {
   return (
     <>
       <SheetHeader className="border-b border-border/60 px-4 py-3 text-left">
-        <SheetTitle className="font-serif text-base">Inbox</SheetTitle>
+        <SheetTitle className="font-serif text-base">{view === "slack" ? "Slack" : "Inbox"}</SheetTitle>
         <SheetDescription className="text-xs">
-          {ACCOUNTS.find((a) => a.id === account)?.email}
+          {view === "slack" ? "#plan-it and direct messages" : ACCOUNTS.find((a) => a.id === account)?.email}
         </SheetDescription>
       </SheetHeader>
 
+      <div className="border-b border-border/60 px-3 pt-2">
+        <Tabs value={view} onValueChange={(v) => setView(v as "mail" | "slack")}>
+          <TabsList className="w-full">
+            <TabsTrigger value="mail" className="flex-1 gap-1.5 text-xs">
+              <Mail className="h-3.5 w-3.5" /> Mail
+            </TabsTrigger>
+            <TabsTrigger value="slack" className="flex-1 gap-1.5 text-xs">
+              <Hash className="h-3.5 w-3.5" /> Slack
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {view === "slack" ? (
+        <SlackPanel />
+      ) : (
+      <>
       <div className="space-y-2 border-b border-border/60 px-3 py-2">
         <Tabs
           value={account}
@@ -298,6 +317,8 @@ function GmailBody() {
           </ul>
         )}
       </div>
+      </>
+      )}
     </>
   );
 }
@@ -414,5 +435,103 @@ function IconAction({
     >
       {children}
     </Button>
+  );
+}
+/**
+ * Slack tab: wiring status for Jessica's Slack app, a test post into #plan-it
+ * and the most recent commands she handled from Slack.
+ */
+function SlackPanel() {
+  const status = useServerFn(getSlackStatus);
+  const fetchLog = useServerFn(listSlackIntakeLog);
+  const test = useServerFn(sendSlackTest);
+  const queryClient = useQueryClient();
+
+  const info = useQuery({ queryKey: ["slack", "status"], queryFn: () => status({}), staleTime: 60_000 });
+  const log = useQuery({
+    queryKey: ["slack", "log"],
+    queryFn: () => fetchLog({ data: { limit: 15 } }),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
+  const ping = useMutation({
+    mutationFn: () => test({ data: { text: "plan.It is connected. Send me a command like “add todo: call the bank”." } }),
+    onSuccess: () => {
+      toast.success("Posted to #plan-it");
+      queryClient.invalidateQueries({ queryKey: ["slack"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const s = info.data as
+    | { configured: boolean; bot?: string | null; channel?: string | null; error?: string }
+    | undefined;
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
+        {info.isLoading ? (
+          <Skeleton className="h-10 w-full" />
+        ) : !s?.configured ? (
+          <p className="text-xs leading-snug text-muted-foreground">
+            Slack isn’t connected yet. Create Jessica’s Slack app from the manifest in{" "}
+            <span className="font-medium">docs/slack-setup.md</span>, then add her bot token and
+            signing secret.
+          </p>
+        ) : s.error ? (
+          <p className="text-xs leading-snug text-destructive">{s.error}</p>
+        ) : (
+          <>
+            <p className="text-xs">
+              Connected as <span className="font-medium">{s.bot}</span>
+              {s.channel ? " · #plan-it linked" : " · #plan-it not found (invite her to the channel)"}
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-2 h-9 w-full text-xs"
+              disabled={ping.isPending || !s.channel}
+              onClick={() => ping.mutate()}
+            >
+              {ping.isPending ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Post test message
+            </Button>
+          </>
+        )}
+        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+          In #plan-it or a DM, messages like “add todo: call the bank”, “add expense-re”, “add
+          document-bill” (with a file) or “upd wf-task” run instantly and Jessica replies in thread.
+        </p>
+      </div>
+
+      <div className="space-y-1.5 p-3">
+        {log.isLoading ? (
+          <Skeleton className="h-10 w-full" />
+        ) : log.data?.length ? (
+          log.data.map((row) => (
+            <div key={row.id} className="flex items-start gap-2 rounded-md bg-muted/40 px-2 py-1.5">
+              {row.status === "done" ? (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium">{row.text || row.command || "(no text)"}</p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {row.detail || row.status} · {when(row.created_at)}
+                </p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-[11px] text-muted-foreground">No Slack activity yet.</p>
+        )}
+      </div>
+    </div>
   );
 }
