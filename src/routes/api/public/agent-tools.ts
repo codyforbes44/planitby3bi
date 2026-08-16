@@ -720,10 +720,18 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         .eq("is_private", false)
         .order("created_at", { ascending: false });
       if (args.category) q = q.eq("category", String(args.category));
-      if (args.search) q = q.ilike("title", `%${String(args.search)}%`);
       const { data, error } = await own(q);
       if (error) throw new Error(error.message);
-      return data;
+      const rows = (data ?? []) as any[];
+      const term = args.search ? String(args.search) : "";
+      // Ranked, speakable rows: best title matches first with date + snippet so
+      // the agent can offer the top options instead of a raw dump.
+      const picked = term ? rankDocuments(rows, term, 8) : rows;
+      return picked.map((d: any) => ({
+        ...d,
+        date: formatDocDate(d),
+        short_summary: shortSummary(d),
+      }));
     }
     case "summarize_document": {
       const { data: row, error } = await own(
