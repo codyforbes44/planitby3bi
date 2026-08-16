@@ -137,7 +137,7 @@ export async function generateDocumentSummary(input: {
   title?: string | null;
 }): Promise<DocumentSummary> {
   const content = buildFileContent({
-    bytes: bytes(input),
+    bytes: input.bytes,
     mime: input.mime,
     fileName: input.fileName,
     prompt:
@@ -174,10 +174,6 @@ export async function generateDocumentSummary(input: {
   }
   if (!parsed?.summary) throw new Error("AI summary was empty");
   return parsed as DocumentSummary;
-}
-
-function bytes(input: { bytes: Uint8Array }): Uint8Array {
-  return input.bytes;
 }
 
 /** Flatten a structured summary into the compact text the voice agent reads. */
