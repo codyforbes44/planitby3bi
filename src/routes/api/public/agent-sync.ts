@@ -178,6 +178,31 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
   },
   list_assistant_looks: { properties: {} },
+  // documents
+  list_documents: {
+    properties: {
+      category: {
+        type: "string",
+        enum: [
+          "bill", "receipt", "statement", "insurance", "tax",
+          "contract", "id", "medical", "vehicle", "other",
+        ],
+      },
+      search: { type: "string", description: "Match against the document title" },
+    },
+  },
+  get_document_link: { properties: { id: ID }, required: ["id"] },
+  read_document: {
+    properties: {
+      id: ID,
+      question: {
+        type: "string",
+        description:
+          "What to find out from the document. Omit for a general summary of amounts, dates and actions.",
+      },
+    },
+    required: ["id"],
+  },
   set_assistant_look: {
     properties: {
       look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
