@@ -7,7 +7,7 @@ export type CalendarEvent = {
   /** ISO date `YYYY-MM-DD` the event anchors to. */
   date: string;
   done: boolean;
-  /** Optional money amount (expenses, pawn). */
+  /** Optional money amount (expenses). */
   amount?: number;
   /** Optional sub-label (status, project, recurrence). */
   badge?: string;
