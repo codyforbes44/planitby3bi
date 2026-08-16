@@ -35,6 +35,9 @@ import {
   CircleDot,
   CircleCheck,
   CircleX,
+  Contact,
+  Phone,
+  Mail,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -67,6 +70,7 @@ function AiBubbleBody() {
   const [thinking, setThinking] = useState(false);
   const [looksOpen, setLooksOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
@@ -301,6 +305,10 @@ function AiBubbleBody() {
             // Threaded into every tool webhook payload so admin/voice logs
             // can correlate tool calls back to one conversation.
             conversation_id: conversationId,
+            // Agent identity so Jessica can reference her own contact details.
+            agent_name: "Jessica",
+            agent_phone: "+18175338844",
+            agent_email: "planit.cron@gmail.com",
           },
         } as any);
       } catch (e: any) {
@@ -458,6 +466,17 @@ function AiBubbleBody() {
               </div>
             </div>
             <button
+              onClick={() => setContactOpen((o) => !o)}
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+                contactOpen && "text-foreground",
+              )}
+              aria-label="Assistant contact card"
+              title="Assistant contact card"
+            >
+              <Contact className="h-5 w-5" />
+            </button>
+            <button
               onClick={() => setLooksOpen((o) => !o)}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -476,6 +495,39 @@ function AiBubbleBody() {
               <X className="h-5 w-5" />
             </button>
           </header>
+
+          {contactOpen && (
+            <div className="relative z-10 mx-auto w-full max-w-3xl border-b border-border/40 bg-background/70 px-4 py-3 backdrop-blur sm:px-6">
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Agent identity
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-card p-3 shadow-sm sm:p-4">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                  <Contact className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-serif text-lg text-foreground">Jessica</div>
+                  <div className="text-xs text-muted-foreground">plan.It voice assistant</div>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <a
+                  href="tel:+18175338844"
+                  className="flex items-center gap-3 rounded-xl border border-border/50 bg-card/60 px-3 py-2.5 text-sm text-foreground transition hover:bg-muted"
+                >
+                  <Phone className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 truncate">+1 (817) 533-8844</span>
+                </a>
+                <a
+                  href="mailto:planit.cron@gmail.com"
+                  className="flex items-center gap-3 rounded-xl border border-border/50 bg-card/60 px-3 py-2.5 text-sm text-foreground transition hover:bg-muted"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 truncate">planit.cron@gmail.com</span>
+                </a>
+              </div>
+            </div>
+          )}
 
           {looksOpen && (
             <div className="relative z-10 mx-auto w-full max-w-3xl border-b border-border/40 bg-background/70 px-4 py-3 backdrop-blur sm:px-6">
