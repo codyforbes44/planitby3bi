@@ -908,6 +908,11 @@ function describeTool(name: string): string {
     admin_resolve_message: "Admin: mark a contact message resolved.",
     admin_override_subscription: "Admin: set plan/status for a user.",
     admin_end_trial: "Admin: end a user's trial immediately.",
+    attach_document:
+      "Attach a stored document to another item so it travels with it. Give kind (expenses|tasks|priorities|appointments|pawn_items|calls|contacts|grocery_items) plus that item's id, and either document_id or document_search (title match). Attaching to an expense also files it as that expense's document.",
+    detach_document: "Remove a document attachment from an item. Same arguments as attach_document.",
+    list_attached_documents:
+      "List the documents attached to a specific item (kind + id), e.g. every receipt filed against an expense.",
   };
   return m[name] ?? name;
 }
