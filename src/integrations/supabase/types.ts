@@ -647,6 +647,7 @@ export type Database = {
       profiles: {
         Row: {
           address: string | null
+          assistant_look: string | null
           birthday: string | null
           created_at: string
           email: string | null
@@ -662,6 +663,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          assistant_look?: string | null
           birthday?: string | null
           created_at?: string
           email?: string | null
@@ -677,6 +679,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          assistant_look?: string | null
           birthday?: string | null
           created_at?: string
           email?: string | null
