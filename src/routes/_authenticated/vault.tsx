@@ -41,7 +41,7 @@ function VaultPage() {
 
   useEffect(() => () => lock(), [lock]);
 
-  if (!lockInfo) return <div className="p-10 text-sm text-muted-foreground">Loading\u2026</div>;
+  if (!lockInfo) return <div className="p-10 text-sm text-muted-foreground">Loading…</div>;
   if (!unlocked) return <UnlockGate hasPin={lockInfo.hasPin} onUnlock={unlock} />;
   return <VaultContents />;
 }
