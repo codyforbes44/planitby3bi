@@ -187,7 +187,13 @@ function DocumentsPage() {
   });
 
   const inCategory = (docsQ.data ?? []).filter(
-    (d) => filter === "all" || d.category === filter,
+    (d) =>
+      filter === "all" ||
+      (filter.startsWith("bucket:")
+        ? d.bucket_id === filter.slice(7)
+        : filter === "unfiled"
+          ? !d.bucket_id
+          : d.category === filter),
   );
   // Search ranks by title > file name > notes/summary so the likeliest document
   // is always the first card — the same ranking the voice agent uses.
@@ -327,11 +333,20 @@ function DocumentsPage() {
             <SelectTrigger className="h-11 sm:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
+              {buckets.length > 0 && (
+                <>
+                  {buckets.map((b) => (
+                    <SelectItem key={b.id} value={`bucket:${b.id}`}>{b.name}</SelectItem>
+                  ))}
+                  <SelectItem value="unfiled">Unfiled</SelectItem>
+                </>
+              )}
               {DOC_CATEGORIES.map((c) => (
                 <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <DocumentCategoriesDialog />
         </div>
         {term && docs.length > 1 && (
           <p className="text-xs text-muted-foreground">
