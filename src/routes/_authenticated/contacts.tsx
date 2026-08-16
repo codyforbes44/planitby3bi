@@ -135,6 +135,7 @@ export function ContactsView() {
           renderItem={(c) => (
             <div className="pb-2">
               <ListItem
+                id={c.id}
                 title={c.name}
                 leading={
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">

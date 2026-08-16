@@ -926,6 +926,7 @@ export const upsertCall = createServerFn({ method: "POST" })
     status: CallStatus.optional(),
     disposition: z.string().nullable().optional(),
     follow_up_at: z.string().nullable().optional(),
+    notes: z.string().nullable().optional(),
     is_private: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
