@@ -2108,7 +2108,8 @@ async function collectCallDocuments(
   own: (q: any) => any,
   args: Record<string, any>,
 ): Promise<CallDocument[]> {
-  const select = "id,title,file_name,description,storage_path,summary";
+  const select =
+    "id,title,file_name,description,storage_path,summary,category,doc_date,created_at";
   const base = () =>
     own(
       s
@@ -2143,19 +2144,15 @@ async function collectCallDocuments(
   }
 
   for (const term of searches) {
-    const { data, error } = await base().ilike("title", `%${term}%`).limit(4);
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as any[];
-    if (!rows.length) throw new Error(`No document matching "${term}"`);
-    if (rows.length > 1) {
-      // Already-selected match wins, otherwise ask the user.
-      const already = rows.find((r) => found.has(r.id));
-      if (already) continue;
-      throw new Error(
-        `Ambiguous document "${term}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
-      );
+    const rows = await searchDocumentRows(base, term);
+    const ranked = rankDocuments(rows, term);
+    if (!ranked.length) throw new Error(`No document matching "${term}"`);
+    if (ranked.length > 1 && !hasClearWinner(ranked, term)) {
+      // An already-selected match wins; otherwise surface the ranked options.
+      if (ranked.some((r) => found.has(r.id))) continue;
+      throw new AmbiguousDocumentError(term, ranked);
     }
-    found.set(rows[0].id, rows[0]);
+    found.set(ranked[0].id, ranked[0]);
   }
 
   const out: CallDocument[] = [];
