@@ -19,6 +19,7 @@ import {
   getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
 } from "@/lib/gmail.functions";
 import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
+import { SlackTab } from "@/components/slack-panel";
 
 const LABELS = [
   { id: "INBOX", label: "Inbox" },
@@ -26,11 +27,12 @@ const LABELS = [
   { id: "SENT", label: "Sent" },
 ] as const;
 
-type Account = "primary" | "cron";
+type Account = "primary" | "cron" | "slack";
 
 const ACCOUNTS = [
   { id: "primary", label: "Cody", email: "codyforbes@gmail.com" },
   { id: "cron", label: "Jessica", email: "planit.cron@gmail.com" },
+  { id: "slack", label: "Slack", email: "#plan-it · Slack" },
 ] as const;
 
 function when(iso: string | null) {
@@ -214,6 +216,7 @@ function GmailBody() {
             ))}
           </TabsList>
         </Tabs>
+        {account !== "slack" && (
         <Tabs value={labelId} onValueChange={setLabelId}>
           <TabsList className="w-full">
             {LABELS.map((l) => (
@@ -248,8 +251,14 @@ function GmailBody() {
             <RefreshCw className={`h-4 w-4 ${messages.isFetching ? "animate-spin" : ""}`} />
           </Button>
         </form>
+        </>
+        )}
       </div>
 
+      {account === "slack" ? (
+        <SlackTab />
+      ) : (
+        <>
       {account === "cron" && <IntakeBar />}
 
       <div className="flex-1 overflow-y-auto">
@@ -298,6 +307,8 @@ function GmailBody() {
           </ul>
         )}
       </div>
+        </>
+      )}
     </>
   );
 }
