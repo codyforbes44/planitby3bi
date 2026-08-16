@@ -618,6 +618,16 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "string",
         description: "Optional opening line for the outbound agent.",
       },
+      document_ids: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Document ids (from list_documents) to attach to the call. Use the same list confirmed in confirm_outbound_call.",
+      },
+      document_search: {
+        type: "string",
+        description: "Attach a single document matched by title instead of by id.",
+      },
     },
   },
   cancel_outbound_call: {
