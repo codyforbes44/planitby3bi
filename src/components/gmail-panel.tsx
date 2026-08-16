@@ -194,12 +194,29 @@ function GmailBody() {
   return (
     <>
       <SheetHeader className="border-b border-border/60 px-4 py-3 text-left">
-        <SheetTitle className="font-serif text-base">Inbox</SheetTitle>
+        <SheetTitle className="font-serif text-base">{view === "slack" ? "Slack" : "Inbox"}</SheetTitle>
         <SheetDescription className="text-xs">
-          {ACCOUNTS.find((a) => a.id === account)?.email}
+          {view === "slack" ? "#plan-it and direct messages" : ACCOUNTS.find((a) => a.id === account)?.email}
         </SheetDescription>
       </SheetHeader>
 
+      <div className="border-b border-border/60 px-3 pt-2">
+        <Tabs value={view} onValueChange={(v) => setView(v as "mail" | "slack")}>
+          <TabsList className="w-full">
+            <TabsTrigger value="mail" className="flex-1 gap-1.5 text-xs">
+              <Mail className="h-3.5 w-3.5" /> Mail
+            </TabsTrigger>
+            <TabsTrigger value="slack" className="flex-1 gap-1.5 text-xs">
+              <Hash className="h-3.5 w-3.5" /> Slack
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {view === "slack" ? (
+        <SlackPanel />
+      ) : (
+      <>
       <div className="space-y-2 border-b border-border/60 px-3 py-2">
         <Tabs
           value={account}
@@ -300,6 +317,8 @@ function GmailBody() {
           </ul>
         )}
       </div>
+      </>
+      )}
     </>
   );
 }
