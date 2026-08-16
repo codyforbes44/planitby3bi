@@ -473,11 +473,11 @@ function AiBubbleBody() {
           </header>
 
           {looksOpen && (
-            <div className="mx-auto w-full max-w-3xl border-b border-border/60 bg-muted/30 px-4 py-3 sm:px-6">
+            <div className="relative z-10 mx-auto w-full max-w-3xl border-b border-border/40 bg-background/70 px-4 py-3 backdrop-blur sm:px-6">
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                Looks
+                Looks · session backdrop
               </div>
-              <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 sm:max-w-xl">
+              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {allLooks().map((l) => (
                   <li key={l.id}>
                     <button
@@ -486,19 +486,29 @@ function AiBubbleBody() {
                         void applyLook(l.id);
                         pushActivity(`look → ${l.name}`, "done");
                       }}
-                      className="group flex w-full flex-col items-center gap-1"
+                      className="group flex w-full flex-col gap-1 text-left"
                       aria-pressed={look === l.id}
                       title={l.tagline}
                     >
-                      <span className="relative">
-                        <AssistantAvatar look={l.id} state="idle" size={52} />
+                      <span
+                        className={cn(
+                          "relative block aspect-[4/5] w-full overflow-hidden rounded-xl border bg-muted",
+                          look === l.id ? "border-primary ring-2 ring-primary/40" : "border-border/50",
+                        )}
+                      >
+                        <img
+                          src={resolveLook(l.id).image}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
                         {look === l.id && (
                           <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
                             <Check className="h-2.5 w-2.5" />
                           </span>
                         )}
                       </span>
-                      <span className="text-[10px] text-muted-foreground group-hover:text-foreground">
+                      <span className="truncate text-[11px] text-muted-foreground group-hover:text-foreground">
                         {l.name}
                       </span>
                     </button>
@@ -530,17 +540,11 @@ function AiBubbleBody() {
 
           <div
             ref={scrollRef}
-            className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8"
+            className="relative z-10 mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8"
           >
             {transcript.length === 0 ? (
               <div className="grid h-full place-items-center text-center text-base text-muted-foreground">
                 <div>
-                  <AssistantAvatar
-                    look={look}
-                    state={avatarState}
-                    size={140}
-                    className="mx-auto mb-5"
-                  />
                   <p className="font-serif text-2xl text-foreground sm:text-3xl">
                     Hi. Talk to plan.It.
                   </p>
@@ -609,6 +613,7 @@ function AiBubbleBody() {
                 }
               }}
               className="mx-auto flex w-full max-w-3xl items-center gap-2 border-t border-border/60 bg-muted/40 px-4 py-2 sm:px-6"
+              style={{ position: "relative", zIndex: 10 }}
             >
               <label htmlFor="voice-pin" className="text-xs text-muted-foreground">
                 Vault PIN
@@ -641,7 +646,7 @@ function AiBubbleBody() {
             </form>
           )}
 
-          <footer className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-t border-border/60 px-4 py-4 sm:px-6">
+          <footer className="relative z-10 mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-t border-border/40 bg-background/60 px-4 py-4 backdrop-blur sm:px-6">
             {status !== "connected" ? (
               <div className="flex flex-1 flex-col items-center gap-3">
                 <button
