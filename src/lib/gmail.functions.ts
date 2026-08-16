@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import type { GmailFullMessage, GmailListItem } from "@/lib/gmail.server";
+import type { GmailAccount, GmailFullMessage, GmailListItem } from "@/lib/gmail.server";
+
+const accountSchema = z.enum(["primary", "cron"]).default("primary");
 
 async function ensureAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
@@ -18,6 +20,7 @@ export const listGmailMessages = createServerFn({ method: "POST" })
         labelId: z.string().max(64).default("INBOX"),
         maxResults: z.number().int().min(1).max(50).default(20),
         pageToken: z.string().optional(),
+        account: accountSchema,
       })
       .parse(d ?? {}),
   )
@@ -29,11 +32,13 @@ export const listGmailMessages = createServerFn({ method: "POST" })
     if (data.q) params.set("q", data.q);
     if (data.pageToken) params.set("pageToken", data.pageToken);
     const list = await gmailFetch(`/users/me/messages?${params.toString()}`);
+    const account = data.account as GmailAccount;
     const ids: string[] = (list?.messages ?? []).map((m: any) => String(m.id));
     const detailed = await Promise.all(
       ids.map((id) =>
         gmailFetch(
           `/users/me/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
+          { account },
         ).then(mapMessage),
       ),
     );
