@@ -356,6 +356,11 @@ export type Database = {
           is_private: boolean
           mime_type: string | null
           storage_path: string
+          summarized_at: string | null
+          summary: string | null
+          summary_error: string | null
+          summary_json: Json | null
+          summary_model: string | null
           title: string
           updated_at: string
           user_id: string
@@ -373,6 +378,11 @@ export type Database = {
           is_private?: boolean
           mime_type?: string | null
           storage_path: string
+          summarized_at?: string | null
+          summary?: string | null
+          summary_error?: string | null
+          summary_json?: Json | null
+          summary_model?: string | null
           title: string
           updated_at?: string
           user_id: string
@@ -390,6 +400,11 @@ export type Database = {
           is_private?: boolean
           mime_type?: string | null
           storage_path?: string
+          summarized_at?: string | null
+          summary?: string | null
+          summary_error?: string | null
+          summary_json?: Json | null
+          summary_model?: string | null
           title?: string
           updated_at?: string
           user_id?: string
