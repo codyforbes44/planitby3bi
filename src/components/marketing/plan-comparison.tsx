@@ -10,7 +10,41 @@ function Cell({ v }: { v: PlanCellValue }) {
 
 export function PlanComparison({ highlight = "pro" as PlanId }: { highlight?: PlanId }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+    <>
+      {/* Phones: one stacked block per feature group, so nothing scrolls sideways */}
+      <div className="space-y-4 sm:hidden">
+        {PLAN_COMPARISON.map((group) => (
+          <div key={group.title} className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="border-b border-border bg-muted/30 px-4 py-2 text-xs uppercase tracking-widest text-muted-foreground">
+              {group.title}
+            </div>
+            <ul className="divide-y divide-border/60">
+              {group.rows.map((row) => (
+                <li key={row.label} className="px-4 py-3">
+                  <div className="text-sm text-foreground">{row.label}</div>
+                  <dl className="mt-2 grid grid-cols-3 gap-2">
+                    {PLANS.map((p) => (
+                      <div
+                        key={p.id}
+                        className={`rounded-lg px-2 py-1.5 text-center ${
+                          p.id === highlight ? "bg-primary/5" : "bg-muted/30"
+                        }`}
+                      >
+                        <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">{p.name}</dt>
+                        <dd className="mt-0.5 text-xs">
+                          <Cell v={row.values[p.id]} />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card sm:block">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-border">
@@ -52,6 +86,7 @@ export function PlanComparison({ highlight = "pro" as PlanId }: { highlight?: Pl
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
