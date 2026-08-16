@@ -152,13 +152,20 @@ function AiBubbleBody() {
         setLooksOpen(true);
         return JSON.stringify({
           current: look,
-          looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+          looks: allLooks().map((l) => ({
+            id: l.id,
+            name: l.name,
+            tagline: l.tagline,
+            custom: !!l.custom,
+          })),
         });
       },
       set_assistant_look: async ({ look: requested }: { look: string }) => {
         const match = matchLook(String(requested ?? ""));
         if (!match)
-          return `Unknown look. Available: ${ASSISTANT_LOOKS.map((l) => l.name).join(", ")}.`;
+          return `Unknown look. Available: ${allLooks()
+            .map((l) => l.name)
+            .join(", ")}.`;
         const readback = await applyLook(match.id);
         pushActivity(`look \u2192 ${match.name}`, "done");
         toast.success(readback);
@@ -468,8 +475,8 @@ function AiBubbleBody() {
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Looks
               </div>
-              <ul className="grid grid-cols-4 gap-3 sm:max-w-md">
-                {ASSISTANT_LOOKS.map((l) => (
+              <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 sm:max-w-xl">
+                {allLooks().map((l) => (
                   <li key={l.id}>
                     <button
                       type="button"
@@ -496,11 +503,28 @@ function AiBubbleBody() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-muted-foreground">
+                  Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setManageOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  <Settings2 className="h-3.5 w-3.5" /> Manage &amp; upload Looks
+                </button>
+              </div>
             </div>
           )}
+
+          <ManageLooksDialog
+            open={manageOpen}
+            onOpenChange={setManageOpen}
+            customLooks={customLooks}
+            currentLook={look}
+            onSelect={(id) => void applyLook(id)}
+          />
 
           <div
             ref={scrollRef}
