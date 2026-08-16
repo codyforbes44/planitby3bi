@@ -56,6 +56,7 @@ function SettingsPage() {
     <PageShell title="Settings" subtitle="Tune how reminders find you.">
       <div className="space-y-6">
         <ProfileSection />
+        <LooksSection />
 
         <Section title="Reminder channels" icon={<Bell className="h-4 w-4" />}>
           <Row
