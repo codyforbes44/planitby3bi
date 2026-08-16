@@ -6,7 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   DOC_BUCKET, DOC_CATEGORIES, createDocument, deleteDocument,
   getDocumentLink, listDocuments, updateDocument, summarizeDocument,
+  listDocumentBuckets,
 } from "@/lib/documents.functions";
+import { listAreas } from "@/lib/data.functions";
+import { appCategoryOptions } from "@/lib/app-categories";
+import { DocumentCategoriesDialog } from "@/components/document-categories-dialog";
 import { appMeta } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,14 +67,26 @@ function DocumentsPage() {
   const del = useServerFn(deleteDocument);
   const link = useServerFn(getDocumentLink);
   const summarize = useServerFn(summarizeDocument);
+  const listBuckets = useServerFn(listDocumentBuckets);
+  const listAreasFn = useServerFn(listAreas);
 
   const docsQ = useQuery({ queryKey: ["documents"], queryFn: () => list({}) });
+  const bucketsQ = useQuery({ queryKey: ["document-buckets"], queryFn: () => listBuckets({}) });
+  const areasQ = useQuery({ queryKey: ["areas"], queryFn: () => listAreasFn({}) });
+  const buckets = bucketsQ.data ?? [];
+  const appCategories = appCategoryOptions(areasQ.data ?? []);
+  const bucketName = (id: string | null | undefined) =>
+    id ? buckets.find((b) => b.id === id)?.name ?? null : null;
+  const appCategoryName = (slug: string | null | undefined) =>
+    slug ? appCategories.find((o) => o.slug === slug)?.name ?? slug : null;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>("bill");
+  const [bucketId, setBucketId] = useState<string>("none");
+  const [areaSlug, setAreaSlug] = useState<string>("none");
   const [docDate, setDocDate] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,6 +96,7 @@ function DocumentsPage() {
 
   const reset = () => {
     setFile(null); setTitle(""); setDescription(""); setDocDate(""); setIsPrivate(false);
+    setBucketId("none"); setAreaSlug("none");
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -107,6 +124,8 @@ function DocumentsPage() {
           file_size: file.size,
           mime_type: file.type || undefined,
           doc_date: docDate || undefined,
+          bucket_id: bucketId === "none" ? null : bucketId,
+          area_slug: areaSlug === "none" ? null : areaSlug,
           is_private: isPrivate,
         },
       });
