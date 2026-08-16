@@ -476,6 +476,25 @@ function AiBubbleBody() {
                 >
                   {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
+                <button
+                  onClick={bargeIn}
+                  disabled={!isSpeaking}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+                  aria-label="Interrupt the assistant"
+                  title="Interrupt (barge-in)"
+                >
+                  <Hand className="h-4 w-4" />
+                </button>
+                {!textMode && (
+                  <button
+                    onClick={() => setTextMode(true)}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-border/60 text-muted-foreground hover:text-foreground"
+                    aria-label="Type to the assistant"
+                    title="Type instead"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                )}
                 {textMode && (
                   <form
                     onSubmit={(e) => { e.preventDefault(); send(); }}
