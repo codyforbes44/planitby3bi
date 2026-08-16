@@ -100,6 +100,10 @@ const DISPATCHER_TOOLS = [
   "delete_contact",
   // misc
   "schedule_item",
+  // shared command vocabulary (same phrases as email subjects)
+  "resolve_command",
+  "run_command",
+  "find_item",
   "add_vault_note",
   "update_vault_note",
   "delete_vault_note",
