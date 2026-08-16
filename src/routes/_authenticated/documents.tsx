@@ -19,7 +19,14 @@ import {
 } from "@/components/ui/select";
 import { DocumentReminders } from "@/components/document-reminders";
 import { SummaryVersionsDialog } from "@/components/summary-versions-dialog";
-import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw } from "lucide-react";
+import { rankDocuments, formatDocDate } from "@/lib/document-match";
+import {
+  Collapsible, CollapsibleContent, CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw,
+  Search, ChevronDown, X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/documents")({
@@ -68,6 +75,8 @@ function DocumentsPage() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [filter, setFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [showUpload, setShowUpload] = useState(false);
 
   const reset = () => {
     setFile(null); setTitle(""); setDescription(""); setDocDate(""); setIsPrivate(false);
@@ -158,7 +167,13 @@ function DocumentsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
 
-  const docs = (docsQ.data ?? []).filter((d) => filter === "all" || d.category === filter);
+  const inCategory = (docsQ.data ?? []).filter(
+    (d) => filter === "all" || d.category === filter,
+  );
+  // Search ranks by title > file name > notes/summary so the likeliest document
+  // is always the first card — the same ranking the voice agent uses.
+  const term = search.trim();
+  const docs = term ? rankDocuments(inCategory as any[], term, 25) : inCategory;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 md:pb-10">
@@ -170,6 +185,21 @@ function DocumentsPage() {
         </p>
       </header>
 
+      <Collapsible open={showUpload} onOpenChange={setShowUpload}>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant={showUpload ? "secondary" : "default"}
+            className="mb-3 h-11 w-full justify-between sm:w-auto sm:justify-start"
+          >
+            <span className="flex items-center gap-2">
+              <Upload className="h-4 w-4" /> Upload a document
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform sm:ml-2 ${showUpload ? "rotate-180" : ""}`}
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
       <Card className="mb-6 space-y-3 p-4 paper">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
@@ -213,41 +243,83 @@ function DocumentsPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <Button onClick={upload} disabled={uploading || !file}>
+          <Button onClick={upload} disabled={uploading || !file} className="h-11 w-full sm:w-auto">
             {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Upload document
           </Button>
         </div>
       </Card>
+        </CollapsibleContent>
+      </Collapsible>
 
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-serif text-lg">Library</h2>
-        <Select value={filter} onValueChange={setFilter}>
-          <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {DOC_CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif text-lg">Library</h2>
+          <span className="text-xs text-muted-foreground">
+            {docs.length} {docs.length === 1 ? "file" : "files"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search title, notes, or summary…"
+              aria-label="Search documents"
+              className="h-11 pl-9 pr-9"
+            />
+            {term && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="h-11 sm:w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              {DOC_CATEGORIES.map((c) => (
+                <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {term && docs.length > 1 && (
+          <p className="text-xs text-muted-foreground">
+            Best match first — {docs.length} documents match “{term}”.
+          </p>
+        )}
       </div>
 
       {docsQ.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : docs.length === 0 ? (
-        <p className="text-sm italic text-muted-foreground">No documents yet.</p>
+        <p className="text-sm italic text-muted-foreground">
+          {term ? `No documents match “${term}”.` : "No documents yet."}
+        </p>
       ) : (
         <ul className="space-y-2">
-          {docs.map((d) => (
+          {docs.map((d, i) => (
             <li key={d.id}>
-              <Card className="flex items-start gap-3 p-4 paper">
-                <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border/60 bg-muted/40">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="min-w-0 flex-1">
+              <Card className="p-4 paper">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border/60 bg-muted/40">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-medium">{d.title}</span>
+                    {term && i === 0 && docs.length > 1 && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
+                        Best match
+                      </span>
+                    )}
+                    <span className="min-w-0 break-words font-medium">{d.title}</span>
                     <span className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                       {CATEGORY_LABELS[d.category] ?? d.category}
                     </span>
@@ -272,13 +344,14 @@ function DocumentsPage() {
                     <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.description}</p>
                   )}
                   {d.summary && <DocumentReminders documentId={d.id} />}
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
                     {d.file_name}
                     {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
-                    {d.doc_date ? ` · dated ${d.doc_date}` : ""}
+                    {formatDocDate(d as any) ? ` · ${d.doc_date ? "dated" : "added"} ${formatDocDate(d as any)}` : ""}
                   </p>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-border/40 pt-2 sm:mt-2 sm:border-0 sm:pt-0">
                   {(d.summary_version ?? 0) > 0 && (
                     <SummaryVersionsDialog
                       documentId={d.id}
@@ -287,7 +360,7 @@ function DocumentsPage() {
                     />
                   )}
                   <Button
-                    variant="ghost" size="sm" aria-label="Regenerate summary"
+                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Regenerate summary"
                     disabled={resummarize.isPending && resummarize.variables === d.id}
                     onClick={() => resummarize.mutate(d.id)}
                   >
@@ -297,18 +370,18 @@ function DocumentsPage() {
                       <RefreshCw className="h-4 w-4 text-muted-foreground" />
                     )}
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => open.mutate(d.id)} aria-label="Open document">
+                  <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => open.mutate(d.id)} aria-label="Open document">
                     <ExternalLink className="h-4 w-4" />
                   </Button>
                   <Button
-                    variant="ghost" size="sm" aria-label="Toggle private"
+                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Toggle private"
                     onClick={() => togglePrivate.mutate({ id: d.id, is_private: !d.is_private })}
                   >
                     <Lock className={d.is_private ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"} />
                   </Button>
                   <Button
                     variant="ghost" size="sm" aria-label="Delete document"
-                    className="text-muted-foreground hover:text-destructive"
+                    className="h-10 w-10 p-0 text-muted-foreground hover:text-destructive"
                     onClick={() => remove.mutate(d.id)}
                   >
                     <Trash2 className="h-4 w-4" />

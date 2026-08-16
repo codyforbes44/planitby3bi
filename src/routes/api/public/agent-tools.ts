@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { z } from "zod";
+import {
+  AmbiguousDocumentError,
+  hasClearWinner,
+  rankDocuments,
+  formatDocDate,
+  shortSummary,
+} from "@/lib/document-match";
 
 /**
  * ElevenLabs agent tool webhook.
@@ -149,6 +156,15 @@ export const Route = createFileRoute("/api/public/agent-tools")({
             code,
             message,
           );
+          // Ambiguous document references are answerable: hand the agent the
+          // ranked candidate list (title, date, short summary) so it can ask
+          // the user to pick instead of guessing or dead-ending.
+          if (e instanceof AmbiguousDocumentError) {
+            return json(
+              { ok: false, code: "needs_choice", error: message, hint, ...e.payload },
+              200,
+            );
+          }
           return json({ ok: false, code, error: message, hint }, 200);
         }
       },
@@ -704,10 +720,18 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         .eq("is_private", false)
         .order("created_at", { ascending: false });
       if (args.category) q = q.eq("category", String(args.category));
-      if (args.search) q = q.ilike("title", `%${String(args.search)}%`);
       const { data, error } = await own(q);
       if (error) throw new Error(error.message);
-      return data;
+      const rows = (data ?? []) as any[];
+      const term = args.search ? String(args.search) : "";
+      // Ranked, speakable rows: best title matches first with date + snippet so
+      // the agent can offer the top options instead of a raw dump.
+      const picked = term ? rankDocuments(rows, term, 8) : rows;
+      return picked.map((d: any) => ({
+        ...d,
+        date: formatDocDate(d),
+        short_summary: shortSummary(d),
+      }));
     }
     case "summarize_document": {
       const { data: row, error } = await own(
@@ -1938,7 +1962,9 @@ async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<stri
     own(
       s
         .from("documents")
-        .select("id,title,file_name,mime_type,storage_path")
+        .select(
+          "id,title,file_name,mime_type,storage_path,category,description,summary,doc_date,created_at",
+        )
         .is("deleted_at", null)
         .eq("is_private", false),
     );
@@ -1951,16 +1977,29 @@ async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<stri
   }
   const search = args.document_search ?? args.document_title;
   if (!search) throw new Error("Provide document_id or document_search");
-  const { data, error } = await base().ilike("title", `%${String(search)}%`).limit(3);
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as any[];
-  if (!rows.length) throw new Error(`No document matching "${search}"`);
-  if (rows.length > 1) {
-    throw new Error(
-      `Ambiguous document "${search}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
-    );
+  const rows = await searchDocumentRows(base, String(search));
+  const ranked = rankDocuments(rows, String(search));
+  if (!ranked.length) throw new Error(`No document matching "${search}"`);
+  if (ranked.length > 1 && !hasClearWinner(ranked, String(search))) {
+    throw new AmbiguousDocumentError(String(search), ranked);
   }
-  return rows[0];
+  return ranked[0];
+}
+
+/**
+ * Widen the lookup beyond a title `ilike` so ranking has real candidates to
+ * order: title, file name, description and cached summary are all searched.
+ */
+async function searchDocumentRows(base: () => any, term: string): Promise<any[]> {
+  const like = `%${term.replace(/[%,]/g, " ").trim()}%`;
+  const { data, error } = await base()
+    .or(
+      `title.ilike.${like},file_name.ilike.${like},description.ilike.${like},summary.ilike.${like}`,
+    )
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as any[];
 }
 
 /** Make sure the row the document is being attached to belongs to this user. */
@@ -2077,7 +2116,8 @@ async function collectCallDocuments(
   own: (q: any) => any,
   args: Record<string, any>,
 ): Promise<CallDocument[]> {
-  const select = "id,title,file_name,description,storage_path,summary";
+  const select =
+    "id,title,file_name,description,storage_path,summary,category,doc_date,created_at";
   const base = () =>
     own(
       s
@@ -2112,19 +2152,15 @@ async function collectCallDocuments(
   }
 
   for (const term of searches) {
-    const { data, error } = await base().ilike("title", `%${term}%`).limit(4);
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as any[];
-    if (!rows.length) throw new Error(`No document matching "${term}"`);
-    if (rows.length > 1) {
-      // Already-selected match wins, otherwise ask the user.
-      const already = rows.find((r) => found.has(r.id));
-      if (already) continue;
-      throw new Error(
-        `Ambiguous document "${term}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
-      );
+    const rows = await searchDocumentRows(base, term);
+    const ranked = rankDocuments(rows, term);
+    if (!ranked.length) throw new Error(`No document matching "${term}"`);
+    if (ranked.length > 1 && !hasClearWinner(ranked, term)) {
+      // An already-selected match wins; otherwise surface the ranked options.
+      if (ranked.some((r) => found.has(r.id))) continue;
+      throw new AmbiguousDocumentError(term, ranked);
     }
-    found.set(rows[0].id, rows[0]);
+    found.set(ranked[0].id, ranked[0]);
   }
 
   const out: CallDocument[] = [];
