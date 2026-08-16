@@ -977,6 +977,12 @@ function describeTool(name: string): string {
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
     schedule_item:
       "Set a date on any item. Required: kind (priorities|tasks|expenses), id, date.",
+    resolve_command:
+      'Interpret a short command phrase the way Jessica reads email subject lines: verbs add/upd/del plus a category ("todo", "task", "expense", "expense-re", "document-bill", "vault", "mm-task", "wf-task", …). Returns the recognized verb, category, task area, the extracted title/fields and which fields are still missing. Use this whenever the user says something like "add todo" or "update task" before asking follow-up questions.',
+    run_command:
+      "Execute a resolved command end to end (create, update or delete in the right category). Pass the same phrase plus details containing the title and any Due:/Amount:/Note:/Category: lines. Returns needs_choice with candidates when an update or delete matches several items — read them back and retry with the chosen title.",
+    find_item:
+      "Find existing items by spoken title inside one category so you can confirm which one to update or delete. Returns up to 5 ranked candidates with ids.",
     add_vault_note: "Create a private note. Body+title strings.",
     update_vault_note: "Update a vault note by id (title, body).",
     delete_vault_note: "Soft-delete a vault note by id.",
