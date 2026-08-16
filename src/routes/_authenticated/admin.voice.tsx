@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { appMeta } from "@/lib/seo";
 import { AGENT_ID, AGENT_PHONE_NUMBER, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
+import { RecordCard, RecordCards, RecordEmpty, RecordField, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/voice")({
   head: () => appMeta("Voice usage"),
@@ -87,25 +88,49 @@ function VoicePage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter by email, tool, or error…"
-          className="max-w-sm"
+          className="w-full sm:max-w-sm"
+          autoCapitalize="none"
+          spellCheck={false}
         />
         <select
           value={tool}
           onChange={(e) => setTool(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          aria-label="Filter by tool"
+          className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm sm:h-9 sm:flex-none"
         >
           <option value="all">All tools</option>
           {tools.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex shrink-0 items-center gap-2 text-sm">
           <Switch checked={onlyErrors} onCheckedChange={setOnlyErrors} />
           Only errors
         </label>
         <Button size="sm" variant="outline" onClick={() => refetch()} className="ml-auto">Refresh</Button>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm">
+      <RecordCards>
+        {isLoading || filtered.length === 0 ? (
+          <RecordEmpty loading={isLoading} empty="No voice tool calls yet." />
+        ) : filtered.map((r) => (
+          <RecordCard
+            key={r.id}
+            onClick={() => setSelected(r)}
+            title={r.actor_email ?? r.user_id?.slice(0, 8) ?? "—"}
+            meta={format(new Date(r.created_at), "MMM d, h:mm:ss a")}
+            badges={
+              <>
+                <Badge variant="outline" className="font-mono text-[10px]">{r.tool}</Badge>
+                <Badge variant={r.ok ? "secondary" : "destructive"}>{r.ok ? "ok" : r.error_code ?? "error"}</Badge>
+              </>
+            }
+          >
+            <RecordField label="Latency">{r.latency_ms ?? "—"} ms</RecordField>
+            <RecordField label="Details">Tap to view</RecordField>
+          </RecordCard>
+        ))}
+      </RecordCards>
+
+      <RecordTable>
           <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">When</th>
@@ -137,8 +162,7 @@ function VoicePage() {
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+      </RecordTable>
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full sm:max-w-lg">
