@@ -24,15 +24,22 @@ function requiredEnv(name: string): string {
   return value;
 }
 
+export type GmailAccount = "primary" | "cron";
+
+const ACCOUNT_ENV: Record<GmailAccount, string> = {
+  primary: "GOOGLE_MAIL_API_KEY",
+  cron: "GOOGLE_MAIL_API_KEY_1",
+};
+
 export async function gmailFetch(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; account?: GmailAccount } = {},
 ): Promise<any> {
   const res = await fetch(`${GATEWAY_URL}${path}`, {
     method: init.method ?? "GET",
     headers: {
       Authorization: `Bearer ${requiredEnv("LOVABLE_API_KEY")}`,
-      "X-Connection-Api-Key": requiredEnv("GOOGLE_MAIL_API_KEY"),
+      "X-Connection-Api-Key": requiredEnv(ACCOUNT_ENV[init.account ?? "primary"]),
       "Content-Type": "application/json",
     },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
@@ -145,9 +152,14 @@ export function buildRawEmail(input: {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export async function messageHeaderValue(id: string, name: string): Promise<string | null> {
+export async function messageHeaderValue(
+  id: string,
+  name: string,
+  account: GmailAccount = "primary",
+): Promise<string | null> {
   const msg = await gmailFetch(
     `/users/me/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=${encodeURIComponent(name)}`,
+    { account },
   );
   const h = headerMap(msg?.payload);
   return h[name.toLowerCase()] ?? null;
