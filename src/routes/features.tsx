@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  CalendarDays, ShoppingBasket, Star, Receipt, Coins, Sparkles, ListChecks, Bell,
+  CalendarDays, ShoppingBasket, Star, Receipt, Sparkles, ListChecks, Bell,
 } from "lucide-react";
 import { MarketingLayout, MarketingPage } from "@/components/marketing/marketing-layout";
 import { pageMeta } from "@/lib/seo";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/features")({
     pageMeta({
       title: "Features — plan.It",
       description:
-        "A full tour of plan.It: today, calendar, grocery, priorities, expenses, One Off's Tracker, AI Assistant, and reminders.",
+        "A full tour of plan.It: today, calendar, grocery, priorities, expenses, AI Assistant, and reminders.",
       path: "/features",
     }),
   component: Features,
@@ -18,11 +18,10 @@ export const Route = createFileRoute("/features")({
 
 const sections = [
   { icon: ListChecks, title: "Today", body: "A single, calm screen with the few things that move the day forward — top priority, what's due, and what's changed in the last 24 hours.", bullets: ["Right-now suggestion engine", "Activity log", "One-tap completion"] },
-  { icon: CalendarDays, title: "Calendar & history", body: "Every task, bill, priority, and one off deadline on a single timeline. Search, filter by section, and pull up any past month.", bullets: ["Month, week, agenda views", "Unlimited history (Pro)", "Range filters everywhere"] },
+  { icon: CalendarDays, title: "Calendar & history", body: "Every task, bill, and priority deadline on a single timeline. Search, filter by section, and pull up any past month.", bullets: ["Month, week, agenda views", "Unlimited history (Pro)", "Range filters everywhere"] },
   { icon: ShoppingBasket, title: "Smart Grocery", body: "Quick-add with natural-language parsing — type \"2 lb chicken\" and it sorts itself. Shopping mode groups by aisle and tallies the bill.", bullets: ["Quantity, unit, aisle, notes", "Running price total", "Recent-item suggestions"] },
   { icon: Star, title: "Priorities", body: "Rank the small handful of things that matter most this week. Drag to re-rank. Carry forward what isn't done.", bullets: ["Drag-reorder", "Due dates & recurrence", "Top-of-mind anywhere"] },
   { icon: Receipt, title: "Expenses", body: "Plain, honest bill tracking. Mark paid, set recurrence, see what's coming, export when tax time arrives.", bullets: ["Recurring expenses", "CSV/PDF export (Pro)", "Paid history"] },
-  { icon: Coins, title: "One Off's Tracker", body: "Track redeem deadlines so nothing slips. Get notified before a deadline passes.", bullets: ["Per-item deadlines", "Active/redeemed status", "Same-day alerts"] },
   { icon: Sparkles, title: "AI Assistant", body: "Brain-dump a paragraph and it sorts into the right list. Ask it to plan tomorrow, prune duplicates, or summarize your week.", bullets: ["Plain-language input", "Built-in models — no setup", "Pro feature"] },
   { icon: Bell, title: "Reminders", body: "Notifications for what needs doing — when it needs doing. Choose channels and thresholds in Settings.", bullets: ["In-app + browser", "Per-section thresholds", "Quiet hours"] },
 ];

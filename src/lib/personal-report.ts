@@ -9,7 +9,6 @@ type Row = Record<string, any>;
 export type ReportBundle = {
   priorities: Row[];
   expenses: Row[];
-  pawn: Row[];
   tasks: Row[];
   grocery: Row[];
   areas: Row[];
@@ -30,7 +29,6 @@ export type ReportSectionKey =
   | "appointments"
   | "calls"
   | "expenses"
-  | "pawn"
   | "grocery"
   | "vault";
 
@@ -40,7 +38,6 @@ export const REPORT_SECTIONS: Array<{ key: ReportSectionKey; label: string; hint
   { key: "appointments", label: "Appointments", hint: "Schedule and Google sync state" },
   { key: "calls", label: "Phone calls", hint: "Contacts, purpose, follow ups" },
   { key: "expenses", label: "Expenses", hint: "Amounts, accounts, reimbursement" },
-  { key: "pawn", label: "One off's", hint: "Deadlines and amounts" },
   { key: "grocery", label: "Grocery list", hint: "Grouped by aisle" },
   { key: "vault", label: "Vault notes", hint: "Titles always; contents optional" },
 ];
@@ -62,7 +59,6 @@ export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
     appointments: true,
     calls: true,
     expenses: true,
-    pawn: true,
     grocery: true,
     vault: true,
   },
@@ -149,7 +145,6 @@ export function buildPersonalReport(
   const priorities = data.priorities.filter(notPrivate);
   const tasks = data.tasks.filter(notPrivate);
   const expenses = data.expenses.filter(notPrivate);
-  const pawn = data.pawn.filter(notPrivate);
   const grocery = data.grocery.filter(notPrivate);
   const appointments = data.appointments.filter(notPrivate);
   const calls = data.calls.filter(notPrivate);
@@ -234,7 +229,6 @@ export function buildPersonalReport(
     ["Expenses due", money(sum(dueExpenses)), `${dueExpenses.length} items`],
     ["Paid this cycle", money(sum(paidExpenses)), `${paidExpenses.length} items`],
     ["Awaiting reimbursement", money(sum(awaiting)), `${awaiting.length} items`],
-    ["Active one-off's", money(sum(pawn.filter((p) => p.status === "active"))), `${pawn.filter((p) => p.status === "active").length} items`],
     ["Upcoming appointments", `${upcomingAppts.length}`, `${appointments.length} total`],
     ["Calls to make", `${openCalls.length}`, `${calls.length} total`],
       ]
@@ -784,36 +778,6 @@ export function buildPersonalReport(
             if (v === "Overdue") h.cell.styles.textColor = DANGER;
             if (v === "Paid") h.cell.styles.textColor = OK;
             if (v === "Archived") h.cell.styles.textColor = MUTED;
-          }
-        },
-      });
-  }
-
-  // --- One-off's ---
-  if (opt.sections.pawn) {
-    const active = pawn.filter((p) => p.status === "active");
-    let sy = startSection(
-      "One off's",
-      `${active.length} active (${money(sum(active))}) · ${pawn.length} total`,
-    );
-    if (!pawn.length) emptyNote(sy, "No one-off items.");
-    else
-      autoTable(doc, {
-        ...tableBase(),
-        startY: sy,
-        head: [["Item", "Amount", "Deadline", "Status"]],
-        body: pawn.map((p) => [
-          dash(p.item),
-          money(p.amount),
-          fmtDate(p.deadline),
-          titleCase(p.status),
-        ]),
-        foot: [["Total", money(sum(pawn)), "", `${pawn.length} items`]],
-        columnStyles: { 1: { cellWidth: 86, halign: "right" }, 2: { cellWidth: 92 }, 3: { cellWidth: 76, halign: "center" } },
-        didParseCell: (h) => {
-          if (h.section === "body" && h.column.index === 2 && String(h.cell.raw) !== "—") {
-            const raw = pawn[h.row.index];
-            if (raw && isOverdue(raw.deadline, raw.status !== "active")) h.cell.styles.textColor = DANGER;
           }
         },
       });

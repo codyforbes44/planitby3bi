@@ -434,19 +434,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
               : "not_reimbursable",
       }));
     }
-    case "list_pawn": {
-      const { data, error } = await own(
-        s
-          .from("pawn_items")
-          .select("*")
-          .is("deleted_at", null)
-          .eq("is_private", false)
-          .eq("status", "active")
-          .order("deadline"),
-      );
-      if (error) throw new Error(error.message);
-      return data;
-    }
     case "list_grocery": {
       const { data, error } = await own(
         s
@@ -463,7 +450,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const from = (args.from as string) ?? new Date().toISOString().slice(0, 10);
       const to =
         (args.to as string) ?? new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-      const [t, e, p, a] = await Promise.all([
+      const [t, e, a] = await Promise.all([
         own(
           s
             .from("tasks")
@@ -484,15 +471,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         ),
         own(
           s
-            .from("pawn_items")
-            .select("id,item,amount,deadline")
-            .is("deleted_at", null)
-            .eq("is_private", false)
-            .gte("deadline", from)
-            .lte("deadline", to),
-        ),
-        own(
-          s
             .from("appointments")
             .select("id,title,location,starts_at,ends_at,all_day,recurrence")
             .eq("is_private", false)
@@ -504,7 +482,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       return {
         tasks: t.data ?? [],
         expenses: e.data ?? [],
-        pawn: p.data ?? [],
         appointments: a.data ?? [],
       };
     }
@@ -585,7 +562,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const includePrivate = !!args.include_private;
       const eqPriv = (q: any) => (includePrivate ? q : q.eq("is_private", false));
       const CAP = 100;
-      const [pri, tsk, exp, paw, gro, app, vau, sub, prof, cal, con] = await Promise.all([
+      const [pri, tsk, exp, gro, app, vau, sub, prof, cal, con] = await Promise.all([
         eqPriv(
           own(
             s
@@ -616,16 +593,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
               )
               .is("archived_at", null)
               .order("due_date", { nullsFirst: false })
-              .limit(CAP),
-          ),
-        ),
-        eqPriv(
-          own(
-            s
-              .from("pawn_items")
-              .select("id,item,amount,deadline,status,is_private")
-              .is("deleted_at", null)
-              .order("deadline")
               .limit(CAP),
           ),
         ),
@@ -688,13 +655,12 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         priorities: pri.data ?? [],
         tasks: tsk.data ?? [],
         expenses: exp.data ?? [],
-        pawn: paw.data ?? [],
         grocery: gro.data ?? [],
         appointments: app.data ?? [],
         vault_notes: vau.data ?? [],
         calls: cal.data ?? [],
-        contacts: con.data ?? [],
-        subscription: (sub.data ?? [])[0] ?? null,
+        contacts: con?.data ?? [],
+        subscription: ((sub?.data ?? []) as any[])[0] ?? null,
       };
     }
     case "list_vault_notes": {
@@ -1440,17 +1406,15 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       return { ok: true, look: look.id, spoken_confirmation: lookReadback(look) };
     }
     case "list_vault_items": {
-      const [pri, exp, paw, tsk, gro] = await Promise.all([
+      const [pri, exp, tsk, gro] = await Promise.all([
         own(s.from("priorities").select("*").eq("is_private", true)),
         own(s.from("expenses").select("*").eq("is_private", true)),
-        own(s.from("pawn_items").select("*").eq("is_private", true)),
         own(s.from("tasks").select("*").eq("is_private", true)),
         own(s.from("grocery_items").select("*").eq("is_private", true)),
       ]);
       return {
         priorities: pri.data,
         expenses: exp.data,
-        pawn: paw.data,
         tasks: tsk.data,
         grocery: gro.data,
       };
@@ -1625,55 +1589,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       return { ok: true };
     }
 
-    // ----- Writes (pawn) -----
-    case "create_pawn_item": {
-      const dupe = await recentDuplicate(s, user_id, "pawn_items", "item", required(args.item));
-      if (dupe) return dupe;
-      const { data, error } = await s
-        .from("pawn_items")
-        .insert({
-          user_id,
-          item: required(args.item),
-          amount: Number(args.amount ?? 0),
-          deadline: args.deadline ?? null,
-          is_private: !!args.is_private,
-        })
-        .select()
-        .single();
-      if (error) throw new Error(error.message);
-      return data;
-    }
-    case "update_pawn_status": {
-      const { error } = await own(
-        s
-          .from("pawn_items")
-          .update({ status: required(args.status) })
-          .eq("id", required(args.id)),
-      );
-      if (error) throw new Error(error.message);
-      return { ok: true };
-    }
-    case "update_pawn_item": {
-      const id = required(args.id);
-      const patch: any = {};
-      for (const k of ["item", "amount", "deadline", "status", "is_private"] as const) {
-        if (args[k] !== undefined) patch[k] = args[k];
-      }
-      const { error } = await own(s.from("pawn_items").update(patch).eq("id", id));
-      if (error) throw new Error(error.message);
-      return { ok: true };
-    }
-    case "delete_pawn_item": {
-      const { error } = await own(
-        s
-          .from("pawn_items")
-          .update({ deleted_at: new Date().toISOString() })
-          .eq("id", required(args.id)),
-      );
-      if (error) throw new Error(error.message);
-      return { ok: true };
-    }
-
     // ----- Writes (grocery) -----
     case "add_grocery_item": {
       const dupe = await recentDuplicate(s, user_id, "grocery_items", "name", required(args.name));
@@ -1733,10 +1648,10 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
 
     // ----- Scheduling -----
     case "schedule_item": {
-      const kind = required(args.kind) as "priorities" | "tasks" | "expenses" | "pawn_items";
+      const kind = required(args.kind) as "priorities" | "tasks" | "expenses";
       const id = required(args.id);
       const date = required(args.date);
-      const column = kind === "pawn_items" ? "deadline" : "due_date";
+      const column = "due_date";
       const { error } = await own((s.from(kind) as any).update({ [column]: date }).eq("id", id));
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -1781,7 +1696,6 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         | "priorities"
         | "tasks"
         | "expenses"
-        | "pawn_items"
         | "grocery_items";
       const { error } = await own(
         (s.from(kind) as any).update({ is_private: !!args.is_private }).eq("id", required(args.id)),
@@ -1941,7 +1855,6 @@ const LINK_KINDS = [
   "tasks",
   "priorities",
   "appointments",
-  "pawn_items",
   "calls",
   "contacts",
   "grocery_items",
