@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { z } from "zod";
+import {
+  AmbiguousDocumentError,
+  hasClearWinner,
+  rankDocuments,
+  formatDocDate,
+  shortSummary,
+} from "@/lib/document-match";
 
 /**
  * ElevenLabs agent tool webhook.
