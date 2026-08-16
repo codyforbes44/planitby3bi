@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConversation, ConversationProvider } from "@elevenlabs/react";
 import { useServerFn } from "@tanstack/react-start";
 import { getElevenLabsToken, unlockVoiceVault, endVoiceSession } from "@/lib/elevenlabs.functions";
+import { getMyProfile, setAssistantLook } from "@/lib/profile.functions";
+import { AssistantAvatar, type AvatarState } from "@/components/assistant-avatar";
+import { ASSISTANT_LOOKS, DEFAULT_LOOK, lookReadback, matchLook, resolveLook, type AssistantLookId } from "@/lib/assistant-looks";
 import { useVault } from "@/stores/vault";
-import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send } from "lucide-react";
+import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send, Hand, Palette, Check, CircleDot, CircleCheck, CircleX } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -22,14 +25,19 @@ export function AiBubble() {
   );
 }
 
+type Activity = { id: string; label: string; status: "running" | "done" | "failed" };
+
 function AiBubbleBody() {
   const [open, setOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [transcript, setTranscript] = useState<{ role: "user" | "agent"; text: string; id: string }[]>([]);
-  const [activity, setActivity] = useState<string[]>([]);
+  const [activity, setActivity] = useState<Activity[]>([]);
   const [muted, setMuted] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [looksOpen, setLooksOpen] = useState(false);
+  const [look, setLook] = useState<AssistantLookId>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
   const [pinPrompt, setPinPrompt] = useState(false);
@@ -41,16 +49,63 @@ function AiBubbleBody() {
   const getToken = useServerFn(getElevenLabsToken);
   const unlockVault = useServerFn(unlockVoiceVault);
   const endSession = useServerFn(endVoiceSession);
+  const fetchProfile = useServerFn(getMyProfile);
+  const saveLook = useServerFn(setAssistantLook);
   const wasConnected = useRef(false);
   const sessionToken = useRef<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const profile = useQuery({
+    queryKey: ["profile", "assistant-look"],
+    queryFn: () => fetchProfile({}),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    const saved = (profile.data as any)?.assistant_look;
+    if (saved) setLook(resolveLook(saved).id);
+  }, [profile.data]);
+
+  const pushActivity = useCallback((label: string, status: Activity["status"] = "running") => {
+    setActivity((a) => [{ id: crypto.randomUUID(), label, status }, ...a].slice(0, 10));
+  }, []);
+
+  const applyLook = useCallback(
+    async (id: AssistantLookId) => {
+      setLook(id);
+      try {
+        await saveLook({ data: { look: id } });
+        qc.invalidateQueries({ queryKey: ["profile"] });
+      } catch {
+        toast.error("Couldn\u2019t save that look");
+      }
+      return lookReadback(resolveLook(id));
+    },
+    [saveLook, qc],
+  );
 
   const conversation = useConversation({
     clientTools: {
       navigate: ({ to }: { to: string }) => {
         const dest = String(to || "/").trim();
         navigate({ to: dest as any }).catch(() => {});
-        setActivity((a) => [`\u2192 navigated to ${dest}`, ...a].slice(0, 8));
+        pushActivity(`navigated to ${dest}`, "done");
         return "navigated";
+      },
+      list_assistant_looks: () => {
+        setLooksOpen(true);
+        return JSON.stringify({
+          current: look,
+          looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+        });
+      },
+      set_assistant_look: async ({ look: requested }: { look: string }) => {
+        const match = matchLook(String(requested ?? ""));
+        if (!match) return `Unknown look. Available: ${ASSISTANT_LOOKS.map((l) => l.name).join(", ")}.`;
+        const readback = await applyLook(match.id);
+        pushActivity(`look \u2192 ${match.name}`, "done");
+        toast.success(readback);
+        return readback;
       },
       open_vault: () => { navigate({ to: "/vault" }); vault.unlock(); return "vault opened"; },
       close_vault: () => { vault.lock(); return "vault closed"; },
@@ -67,7 +122,7 @@ function AiBubbleBody() {
             setPinPrompt(true);
             return "denied: a vault PIN is required — the user has been asked to enter it on screen";
           }
-          setActivity((a) => ["private access unlocked (15 min)", ...a].slice(0, 8));
+          pushActivity("private access unlocked (15 min)", "done");
           return `private access unlocked for ${res.minutes} minutes`;
         } catch {
           return "denied: could not unlock";
@@ -87,17 +142,28 @@ function AiBubbleBody() {
     onMessage: (msg: any) => {
       if (msg?.type === "user_transcript") {
         const t = msg.user_transcription_event?.user_transcript;
-        if (t) setTranscript((m) => [...m, { role: "user", text: t, id: crypto.randomUUID() }]);
+        if (t) {
+          setTranscript((m) => [...m, { role: "user", text: t, id: crypto.randomUUID() }]);
+          setThinking(true);
+        }
         // Signal user activity so the agent yields to barge-in cleanly.
         try { (conversation as any).sendUserActivity?.(); } catch {}
       } else if (msg?.type === "agent_response") {
         const t = msg.agent_response_event?.agent_response;
+        setThinking(false);
         if (t) setTranscript((m) => [...m, { role: "agent", text: t, id: crypto.randomUUID() }]);
       } else if (msg?.type === "client_tool_call") {
-        setActivity((a) => [`tool: ${msg.client_tool_call?.tool_name}`, ...a].slice(0, 8));
+        pushActivity(String(msg.client_tool_call?.tool_name ?? "tool"), "running");
       } else if (msg?.type === "agent_tool_response") {
         const failed = msg?.tool_has_been_called === false || msg?.is_error === true;
-        setActivity((a) => [`${failed ? "failed" : "done"}: ${msg.tool_name ?? "tool"}`, ...a].slice(0, 8));
+        const name = String(msg.tool_name ?? "tool");
+        setActivity((a) => {
+          const idx = a.findIndex((x) => x.label === name && x.status === "running");
+          if (idx === -1) return [{ id: crypto.randomUUID(), label: name, status: failed ? "failed" : "done" }, ...a].slice(0, 10);
+          const next = [...a];
+          next[idx] = { ...next[idx], status: failed ? "failed" : "done" };
+          return next;
+        });
       }
     },
     onError: (err: any) => {
