@@ -51,6 +51,14 @@ Every tool below uses the same endpoint. Field names match exactly.
 - `list_documents` `{ user_id, category?, search? }`
 - `get_document_link` `{ user_id, id }` — 10-minute signed download link
 - `read_document` `{ user_id, id, question? }` — reads the file contents (PDF, image/scan, text/CSV) and answers about it
+- `attach_document` `{ user_id, kind, id, document_id? , document_search? }` — files a document against an expense/task/priority/appointment/pawn item/call/contact/grocery item
+- `detach_document` `{ user_id, kind, id, document_id?, document_search? }`
+- `list_attached_documents` `{ user_id, kind, id }`
+
+Outbound calls accept `document_ids` (or `document_search`) on both
+`confirm_outbound_call` and `schedule_outbound_call`. The confirmation read-back
+names the documents, the outbound agent receives their titles, summaries and
+2-hour signed links, and each document is linked to the logged call.
 
 ### Write tools — items
 - `create_priority` `{ user_id, title, note?, due_date?, is_private? }`
