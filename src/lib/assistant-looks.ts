@@ -47,17 +47,46 @@ export const ASSISTANT_LOOKS: AssistantLook[] = [
 
 export const DEFAULT_LOOK: AssistantLookId = "atlas";
 
+/**
+ * User-uploaded looks. Registered at runtime (after the profile/looks query
+ * resolves) so resolveLook()/matchLook() can see them everywhere, including
+ * inside AssistantAvatar.
+ */
+export type CustomLook = {
+  id: string;
+  name: string;
+  tagline: string;
+  image: string;
+  accent: AssistantLook["accent"];
+  custom: true;
+};
+
+let customLooks: CustomLook[] = [];
+
+export function registerCustomLooks(looks: CustomLook[]) {
+  customLooks = looks;
+}
+
+export function getCustomLooks(): CustomLook[] {
+  return customLooks;
+}
+
+export function allLooks(): AssistantLook[] {
+  return [...ASSISTANT_LOOKS, ...customLooks];
+}
+
 export function resolveLook(id?: string | null): AssistantLook {
-  return ASSISTANT_LOOKS.find((l) => l.id === id) ?? ASSISTANT_LOOKS[0];
+  return allLooks().find((l) => l.id === id) ?? ASSISTANT_LOOKS[0];
 }
 
 /** Fuzzy match spoken input ("switch to Juniper", "the orb") to a look. */
 export function matchLook(input: string): AssistantLook | null {
   const q = input.trim().toLowerCase();
   if (!q) return null;
-  const byId = ASSISTANT_LOOKS.find((l) => l.id === q || l.name.toLowerCase() === q);
+  const pool = allLooks();
+  const byId = pool.find((l) => l.id === q || l.name.toLowerCase() === q);
   if (byId) return byId;
-  const partial = ASSISTANT_LOOKS.find((l) => q.includes(l.id) || q.includes(l.name.toLowerCase()));
+  const partial = pool.find((l) => q.includes(l.id) || q.includes(l.name.toLowerCase()));
   if (partial) return partial;
   if (/orb|abstract|no face/.test(q)) return ASSISTANT_LOOKS.find((l) => l.id === "aurora") ?? null;
   return null;
