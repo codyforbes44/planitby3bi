@@ -45,6 +45,11 @@ const DISPATCHER_TOOLS = [
   "get_document_link",
   "read_document",
   "summarize_document",
+  "list_document_summary_versions",
+  "extract_document_reminders",
+  "list_document_reminders",
+  "confirm_document_reminder",
+  "dismiss_document_reminder",
   "attach_document",
   "detach_document",
   "list_attached_documents",
@@ -217,8 +222,46 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       id: ID,
       force: {
         type: "boolean",
-        description: "Regenerate the stored summary even if one already exists.",
+        description:
+          "Regenerate the stored summary even if one already exists. The old digest is kept as an earlier version.",
       },
+    },
+    required: ["id"],
+  },
+  list_document_summary_versions: {
+    properties: { document_id: ID },
+    required: ["document_id"],
+  },
+  extract_document_reminders: {
+    properties: { document_id: ID },
+    required: ["document_id"],
+  },
+  list_document_reminders: {
+    properties: {
+      document_id: ID,
+      status: {
+        type: "string",
+        enum: ["pending", "confirmed", "dismissed", "all"],
+        description: "Defaults to pending — the ones still awaiting the user's confirmation.",
+      },
+    },
+  },
+  confirm_document_reminder: {
+    properties: {
+      id: ID,
+      due_date: ISO_DATE,
+      use_lead_days: {
+        type: "boolean",
+        description:
+          "Default true: for notice windows the calendar entry lands lead_days before the deadline. False puts it on the deadline itself.",
+      },
+    },
+    required: ["id"],
+  },
+  dismiss_document_reminder: {
+    properties: {
+      id: ID,
+      restore: { type: "boolean", description: "True to un-dismiss a previously dismissed item." },
     },
     required: ["id"],
   },
@@ -866,6 +909,16 @@ function describeTool(name: string): string {
       "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     read_document:
       "Read the actual contents of an uploaded document and answer about it. Required: id (from list_documents). Optional: question (e.g. 'what is the total due and when?'). Works for PDFs, photos/scans, and plain-text/CSV files; for Word/Excel files use get_document_link instead. Use this whenever the user asks what a document says, its amounts, dates, or terms.",
+    list_document_summary_versions:
+      "List every archived digest for a document (version number, text, model, when it was made) so the user can compare an older summary with the current one.",
+    extract_document_reminders:
+      "Pull reminder-worthy items out of a document's stored digest: payment due dates, notice/cancellation windows, renewal dates, appointments, and documents the user must gather. Creates pending suggestions — it does NOT add anything to the calendar.",
+    list_document_reminders:
+      "List the reminders extracted from documents, pending by default. Read them back with their dates and ask which to put on the calendar.",
+    confirm_document_reminder:
+      "Add one extracted reminder to the user's calendar (and Google Calendar when connected) after they say yes. Notice windows are placed lead_days before the deadline unless use_lead_days is false. Always read the title and date back and get an explicit yes first.",
+    dismiss_document_reminder:
+      "Dismiss an extracted reminder the user does not want (restore:true to bring it back).",
     summarize_document:
       "Generate and store a structured summary (headline, amounts, dates, reference numbers, action items) for an uploaded document. Required: id. Optional: force (regenerate). Use when the user asks you to summarize or re-read a document; afterwards follow-up questions are answered instantly from the stored summary.",
     list_vault_items: "List all items flagged private across every list.",
@@ -970,7 +1023,7 @@ OPERATING RULES
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
-5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool says which files matched so you can ask the user which one they meant.
+5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest (refreshing keeps the previous digest — list_document_summary_versions shows the history so you can compare what changed), and get_document_link for a share link. Documents also produce reminders: extract_document_reminders pulls out due dates, notice/cancellation windows, renewal dates and documents the user must gather; list_document_reminders reads the pending ones back; confirm_document_reminder puts one on the calendar (and Google Calendar when connected) only after the user says yes to the title and date; dismiss_document_reminder drops one. Never confirm a reminder without an explicit spoken yes. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool says which files matched so you can ask the user which one they meant.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.

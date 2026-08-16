@@ -307,6 +307,78 @@ export type Database = {
         }
         Relationships: []
       }
+      document_actionables: {
+        Row: {
+          all_day: boolean
+          appointment_id: string | null
+          created_at: string
+          detail: string | null
+          document_id: string
+          due_date: string | null
+          due_time: string | null
+          fingerprint: string
+          id: string
+          kind: string
+          lead_days: number
+          status: string
+          summary_version: number
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          all_day?: boolean
+          appointment_id?: string | null
+          created_at?: string
+          detail?: string | null
+          document_id: string
+          due_date?: string | null
+          due_time?: string | null
+          fingerprint: string
+          id?: string
+          kind?: string
+          lead_days?: number
+          status?: string
+          summary_version?: number
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          all_day?: boolean
+          appointment_id?: string | null
+          created_at?: string
+          detail?: string | null
+          document_id?: string
+          due_date?: string | null
+          due_time?: string | null
+          fingerprint?: string
+          id?: string
+          kind?: string
+          lead_days?: number
+          status?: string
+          summary_version?: number
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_actionables_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_actionables_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       document_links: {
         Row: {
           created_at: string
@@ -342,6 +414,47 @@ export type Database = {
           },
         ]
       }
+      document_summary_versions: {
+        Row: {
+          created_at: string
+          document_id: string
+          id: string
+          summary: string
+          summary_json: Json | null
+          summary_model: string | null
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          id?: string
+          summary: string
+          summary_json?: Json | null
+          summary_model?: string | null
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          id?: string
+          summary?: string
+          summary_json?: Json | null
+          summary_model?: string | null
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_summary_versions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           category: string
@@ -361,6 +474,7 @@ export type Database = {
           summary_error: string | null
           summary_json: Json | null
           summary_model: string | null
+          summary_version: number
           title: string
           updated_at: string
           user_id: string
@@ -383,6 +497,7 @@ export type Database = {
           summary_error?: string | null
           summary_json?: Json | null
           summary_model?: string | null
+          summary_version?: number
           title: string
           updated_at?: string
           user_id: string
@@ -405,6 +520,7 @@ export type Database = {
           summary_error?: string | null
           summary_json?: Json | null
           summary_model?: string | null
+          summary_version?: number
           title?: string
           updated_at?: string
           user_id?: string

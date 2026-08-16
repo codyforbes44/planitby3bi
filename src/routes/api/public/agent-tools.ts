@@ -713,7 +713,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const { data: row, error } = await own(
         s
           .from("documents")
-          .select("id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at")
+          .select("id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at,summary_version")
           .is("deleted_at", null)
           .eq("is_private", false)
           .eq("id", required(args.id)),
@@ -746,6 +746,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         title: row.title,
       });
       const text = summaryToText(summary);
+      const version = (((row as any).summary_version as number) ?? 0) + 1;
       await s
         .from("documents")
         .update({
@@ -753,10 +754,142 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
           summary_json: JSON.parse(JSON.stringify(summary)),
           summary_model: SUMMARY_MODEL,
           summary_error: null,
+          summary_version: version,
           summarized_at: new Date().toISOString(),
         })
         .eq("id", row.id);
-      return { id: row.id, title: row.title, from_cache: false, summary: text, details: summary };
+      // Keep every digest so older versions stay comparable.
+      await s.from("document_summary_versions").insert({
+        user_id,
+        document_id: row.id,
+        version,
+        summary: text,
+        summary_json: JSON.parse(JSON.stringify(summary)),
+        summary_model: SUMMARY_MODEL,
+      });
+      const reminders = await storeActionables(s, user_id, row.id, row.title, summary, version);
+      return {
+        id: row.id,
+        title: row.title,
+        from_cache: false,
+        version,
+        summary: text,
+        details: summary,
+        reminders_found: reminders,
+      };
+    }
+    case "list_document_reminders": {
+      let q = s
+        .from("document_actionables")
+        .select("id,document_id,kind,title,detail,due_date,due_time,lead_days,status,appointment_id")
+        .order("due_date", { ascending: true, nullsFirst: false });
+      if (args.document_id) q = q.eq("document_id", String(args.document_id));
+      const status = args.status ? String(args.status) : "pending";
+      if (status !== "all") q = q.eq("status", status);
+      const { data, error } = await own(q);
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "extract_document_reminders": {
+      const { data: row, error } = await own(
+        s
+          .from("documents")
+          .select("id,title,summary_json,summary_version")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("id", required(args.document_id ?? args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("document not found");
+      if (!(row as any).summary_json) {
+        throw new Error("This document has no digest yet — call summarize_document first.");
+      }
+      const count = await storeActionables(
+        s, user_id, row.id, row.title, (row as any).summary_json,
+        ((row as any).summary_version as number) ?? 1,
+      );
+      return { id: row.id, title: row.title, reminders_found: count };
+    }
+    case "confirm_document_reminder": {
+      const { data: a, error } = await own(
+        s
+          .from("document_actionables")
+          .select("*, documents(title)")
+          .eq("id", required(args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!a) throw new Error("reminder not found");
+      const date = args.due_date ? String(args.due_date) : (a as any).due_date;
+      if (!date) throw new Error("This reminder has no date — ask the user which date to use.");
+      const base = new Date(`${date}T00:00:00Z`);
+      const lead = Number((a as any).lead_days ?? 0);
+      if (lead > 0 && args.use_lead_days !== false) base.setUTCDate(base.getUTCDate() - lead);
+      const day = base.toISOString().slice(0, 10);
+      const time = (a as any).due_time as string | null;
+      const startsAt = time
+        ? new Date(`${day}T${String(time).padStart(5, "0")}:00Z`).toISOString()
+        : `${day}T09:00:00.000Z`;
+      const { data: appt, error: iErr } = await s
+        .from("appointments")
+        .insert({
+          user_id,
+          title: (a as any).title,
+          notes: [(a as any).detail, `From document: ${(a as any).documents?.title ?? "document"}`]
+            .filter(Boolean)
+            .join("\n"),
+          starts_at: startsAt,
+          all_day: !time,
+          recurrence: "none",
+          is_private: false,
+        })
+        .select("id")
+        .single();
+      if (iErr) throw new Error(iErr.message);
+      let googleSynced = false;
+      try {
+        const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.server");
+        googleSynced = !!(await syncAppointmentToGoogle(user_id, appt.id));
+      } catch {
+        /* calendar sync is best-effort */
+      }
+      await s
+        .from("document_actionables")
+        .update({ status: "confirmed", appointment_id: appt.id, due_date: date })
+        .eq("id", (a as any).id);
+      await s.from("document_links").insert({
+        user_id,
+        document_id: (a as any).document_id,
+        entity_type: "appointments",
+        entity_id: appt.id,
+      });
+      return {
+        ok: true,
+        appointment_id: appt.id,
+        title: (a as any).title,
+        starts_at: startsAt,
+        google_synced: googleSynced,
+      };
+    }
+    case "dismiss_document_reminder": {
+      const { error } = await own(
+        s
+          .from("document_actionables")
+          .update({ status: args.restore === true ? "pending" : "dismissed" })
+          .eq("id", required(args.id)),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+    case "list_document_summary_versions": {
+      const { data, error } = await own(
+        s
+          .from("document_summary_versions")
+          .select("version,summary,summary_model,created_at")
+          .eq("document_id", required(args.document_id ?? args.id))
+          .order("version", { ascending: false }),
+      );
+      if (error) throw new Error(error.message);
+      return data;
     }
     case "get_document_link": {
       const { data: row, error } = await own(
@@ -1844,6 +1977,51 @@ type CallDocument = {
  * `document_ids` / `document_id` / `document_search`, each with a 2-hour signed
  * link so the callee-facing agent can reference or send the file.
  */
+/**
+ * Extract reminder-worthy items from a digest and store them as pending
+ * suggestions. De-duped by fingerprint so repeat runs never pile up copies.
+ */
+async function storeActionables(
+  s: Admin,
+  userId: string,
+  documentId: string,
+  title: string,
+  summary: any,
+  version: number,
+): Promise<number> {
+  try {
+    const { extractActionables, actionableFingerprint } = await import(
+      "@/lib/document-summary.server"
+    );
+    const items = await extractActionables({
+      title,
+      summary,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if (!items.length) return 0;
+    await s.from("document_actionables").upsert(
+      items.map((a) => ({
+        user_id: userId,
+        document_id: documentId,
+        summary_version: version,
+        kind: a.kind,
+        title: a.title,
+        detail: a.detail ?? null,
+        due_date: a.due_date ?? null,
+        due_time: a.due_time ?? null,
+        all_day: !a.due_time,
+        lead_days: a.lead_days ?? 0,
+        fingerprint: actionableFingerprint(a),
+      })),
+      { onConflict: "document_id,fingerprint", ignoreDuplicates: true },
+    );
+    return items.length;
+  } catch (e) {
+    console.error("actionable extraction failed (non-fatal)", e);
+    return 0;
+  }
+}
+
 /** Normalize a tool arg that may arrive as an array, a JSON array string, or a comma/"and"-separated phrase. */
 function toStringList(value: unknown): string[] {
   if (value === undefined || value === null) return [];

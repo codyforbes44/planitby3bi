@@ -219,3 +219,129 @@ export async function answerFromSummary(input: {
   const answer = out?.choices?.[0]?.message?.content;
   return typeof answer === "string" ? answer.trim() : "NOT_IN_SUMMARY";
 }
+
+// ---------------------------------------------------------------------------
+// Actionable extraction
+// ---------------------------------------------------------------------------
+
+/** One reminder-worthy item pulled out of a document digest. */
+export type DocumentActionable = {
+  kind: "due_date" | "notice_date" | "required_document" | "appointment" | "action";
+  title: string;
+  detail?: string | null;
+  /** Absolute calendar date, YYYY-MM-DD. Omitted when the document gives none. */
+  due_date?: string | null;
+  /** Local 24h time, HH:MM, when the document names one. */
+  due_time?: string | null;
+  /** Remind this many days before due_date (e.g. 30 for a 30-day notice). */
+  lead_days?: number | null;
+};
+
+const ACTIONABLE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    reminders: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          kind: {
+            type: "string",
+            enum: ["due_date", "notice_date", "required_document", "appointment", "action"],
+          },
+          title: { type: "string", description: "Short imperative reminder, under 80 chars." },
+          detail: { type: "string" },
+          due_date: { type: "string", description: "YYYY-MM-DD absolute date" },
+          due_time: { type: "string", description: "HH:MM 24-hour local time" },
+          lead_days: { type: "number", description: "Days before due_date to be reminded" },
+        },
+        required: ["kind", "title"],
+      },
+    },
+  },
+  required: ["reminders"],
+};
+
+/**
+ * Turn a cached digest into a list of confirmable reminders.
+ *
+ * Only things the document actually states are returned — payment due dates,
+ * notice/cancellation windows, renewal and effective dates, appointments, and
+ * documents the user must produce. Relative wording ("within 60 days") is
+ * resolved against `today` so every reminder carries a real calendar date.
+ */
+export async function extractActionables(input: {
+  title: string;
+  summary: DocumentSummary;
+  today: string;
+  timezone?: string | null;
+}): Promise<DocumentActionable[]> {
+  const out = await gateway({
+    model: SUMMARY_MODEL,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You convert document digests into confirmable reminders. Include every item the document supports: " +
+          "payment due dates, notice/cancellation deadlines, renewal or effective dates, scheduled appointments, " +
+          "documents the reader must gather or submit, and any next step or follow-up the document asks for " +
+          "(signing, returning, replying, formalizing an agreement). Resolve relative windows " +
+          "(\"within 60 days\", \"30 days notice\") into absolute dates using TODAY, and use lead_days for advance " +
+          "warning on notice windows. Do NOT invent a date: leave due_date out when the document names none — " +
+          "an undated next step is still a valid reminder, the user will pick the date. " +
+          "Return an empty list only when the document truly asks nothing of the reader.",
+      },
+      {
+        role: "user",
+        content:
+          `TODAY: ${input.today}${input.timezone ? ` (timezone ${input.timezone})` : ""}\n` +
+          `Document: ${input.title}\n\nDigest:\n${summaryToText(input.summary)}`,
+      },
+    ],
+    response_format: {
+      type: "json_schema",
+      json_schema: { name: "document_actionables", strict: false, schema: ACTIONABLE_SCHEMA },
+    },
+  });
+
+  const raw = out?.choices?.[0]?.message?.content;
+  if (!raw) return [];
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  let parsed: any;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) return [];
+    try {
+      parsed = JSON.parse(m[0]);
+    } catch {
+      return [];
+    }
+  }
+  const rows: any[] = Array.isArray(parsed?.reminders) ? parsed.reminders : [];
+  return rows
+    .filter((r) => typeof r?.title === "string" && r.title.trim())
+    .map((r) => ({
+      kind: (
+        ["due_date", "notice_date", "required_document", "appointment", "action"].includes(r.kind)
+          ? r.kind
+          : "action"
+      ) as DocumentActionable["kind"],
+      title: String(r.title).trim().slice(0, 160),
+      detail: r.detail ? String(r.detail).slice(0, 600) : null,
+      due_date: /^\d{4}-\d{2}-\d{2}$/.test(String(r.due_date ?? "")) ? String(r.due_date) : null,
+      due_time: /^\d{1,2}:\d{2}$/.test(String(r.due_time ?? "")) ? String(r.due_time) : null,
+      lead_days: Number.isFinite(Number(r.lead_days))
+        ? Math.max(0, Math.min(365, Math.round(Number(r.lead_days))))
+        : 0,
+    }))
+    .slice(0, 20);
+}
+
+/** Stable identity for a reminder so re-summarizing doesn't duplicate rows. */
+export function actionableFingerprint(a: DocumentActionable): string {
+  return `${a.kind}|${a.title.toLowerCase().replace(/\s+/g, " ").trim()}|${a.due_date ?? ""}`.slice(0, 300);
+}

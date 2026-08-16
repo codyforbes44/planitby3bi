@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { DocumentReminders } from "@/components/document-reminders";
+import { SummaryVersionsDialog } from "@/components/summary-versions-dialog";
 import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,6 +38,14 @@ function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function localTimezone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
 }
 
 function DocumentsPage() {
@@ -96,13 +106,14 @@ function DocumentsPage() {
       qc.invalidateQueries({ queryKey: ["documents"] });
       if (created?.id) {
         toast.info("Reading the document…", { id: `sum-${created.id}` });
-        summarize({ data: { id: created.id, force: false } })
+        summarize({ data: { id: created.id, force: false, timezone: localTimezone() } })
           .then((r) => {
             toast[r.ok ? "success" : "message"](
               r.ok ? "Summary ready" : "Summary unavailable for this file type",
               { id: `sum-${created.id}` },
             );
             qc.invalidateQueries({ queryKey: ["documents"] });
+            qc.invalidateQueries({ queryKey: ["document-actionables", created.id] });
           })
           .catch(() => toast.error("Could not summarize document", { id: `sum-${created.id}` }));
       }
@@ -128,10 +139,16 @@ function DocumentsPage() {
   });
 
   const resummarize = useMutation({
-    mutationFn: (id: string) => summarize({ data: { id, force: true } }),
-    onSuccess: (r) => {
-      toast[r.ok ? "success" : "message"](r.ok ? "Summary refreshed" : (r as any).error ?? "Could not summarize");
+    mutationFn: (id: string) => summarize({ data: { id, force: true, timezone: localTimezone() } }),
+    onSuccess: (r, id) => {
+      toast[r.ok ? "success" : "message"](
+        r.ok
+          ? `Summary refreshed — saved as v${(r as any).version} (older versions kept)`
+          : (r as any).error ?? "Could not summarize",
+      );
       qc.invalidateQueries({ queryKey: ["documents"] });
+      qc.invalidateQueries({ queryKey: ["summary-versions", id] });
+      qc.invalidateQueries({ queryKey: ["document-actionables", id] });
     },
     onError: () => toast.error("Could not summarize document"),
   });
@@ -240,6 +257,9 @@ function DocumentsPage() {
                     <div className="mt-2 rounded-md border border-border/50 bg-muted/30 p-2.5">
                       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-primary">
                         <Sparkles className="h-3 w-3" /> Summary
+                        {(d.summary_version ?? 0) > 0 && (
+                          <span className="text-muted-foreground">v{d.summary_version}</span>
+                        )}
                       </div>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.summary}</p>
                     </div>
@@ -251,6 +271,7 @@ function DocumentsPage() {
                   {d.description && (
                     <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.description}</p>
                   )}
+                  {d.summary && <DocumentReminders documentId={d.id} />}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {d.file_name}
                     {d.file_size ? ` · ${formatSize(Number(d.file_size))}` : ""}
@@ -258,6 +279,13 @@ function DocumentsPage() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {(d.summary_version ?? 0) > 0 && (
+                    <SummaryVersionsDialog
+                      documentId={d.id}
+                      title={d.title}
+                      currentVersion={d.summary_version ?? 1}
+                    />
+                  )}
                   <Button
                     variant="ghost" size="sm" aria-label="Regenerate summary"
                     disabled={resummarize.isPending && resummarize.variables === d.id}
