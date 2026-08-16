@@ -533,7 +533,7 @@ function AiBubbleBody() {
                 aria-label="Agent contact profiles"
                 className="mb-3 flex gap-2 overflow-x-auto pb-1"
               >
-                {AGENT_CONTACTS.map((c) => {
+                {contactProfiles.map((c) => {
                   const active = c.id === activeContact.id;
                   return (
                     <button
@@ -557,6 +557,15 @@ function AiBubbleBody() {
                   );
                 })}
               </div>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  navigate({ to: "/agent-profiles" });
+                }}
+                className="mb-3 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                Manage profiles
+              </button>
               <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-card p-3 shadow-sm sm:p-4">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <Contact className="h-6 w-6" />
