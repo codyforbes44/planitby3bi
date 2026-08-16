@@ -143,15 +143,3 @@ export async function postMessage(input: {
   });
   return { ts: String(data.ts ?? ""), channel };
 }
-
-/** Download a Slack-hosted file through the gateway (needs files:read). */
-export async function downloadFile(urlPrivate: string): Promise<Uint8Array> {
-  const res = await fetch(urlPrivate, {
-    headers: {
-      Authorization: `Bearer ${requiredEnv("LOVABLE_API_KEY")}`,
-      "X-Connection-Api-Key": requiredEnv("SLACK_API_KEY"),
-    },
-  });
-  if (!res.ok) throw new Error(`Slack file download failed [${res.status}]`);
-  return new Uint8Array(await res.arrayBuffer());
-}
