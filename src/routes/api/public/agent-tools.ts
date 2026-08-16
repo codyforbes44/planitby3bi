@@ -1764,7 +1764,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const table = TABLE_FOR[category];
       if (!table) throw new Error(`Unknown category: ${category}`);
       const titleCol = TITLE_COLUMN[category];
-      let q = own(s.from(table).select(`id,${titleCol}`).limit(200));
+      let q = own((s.from(table) as any).select(`id,${titleCol}`).limit(200));
       if (
         ["tasks", "priorities", "appointments", "contacts", "vault_notes", "documents"].includes(
           table,
