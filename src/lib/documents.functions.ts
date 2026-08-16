@@ -61,7 +61,7 @@ export const summarizeDocument = createServerFn({ method: "POST" })
         .from("documents")
         .update({
           summary: text,
-          summary_json: summary as unknown as Record<string, unknown>,
+          summary_json: JSON.parse(JSON.stringify(summary)),
           summary_model: SUMMARY_MODEL,
           summary_error: null,
           summarized_at: new Date().toISOString(),
