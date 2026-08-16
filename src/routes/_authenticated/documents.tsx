@@ -360,7 +360,7 @@ function DocumentsPage() {
                     />
                   )}
                   <Button
-                    variant="ghost" size="sm" aria-label="Regenerate summary"
+                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Regenerate summary"
                     disabled={resummarize.isPending && resummarize.variables === d.id}
                     onClick={() => resummarize.mutate(d.id)}
                   >
@@ -370,17 +370,17 @@ function DocumentsPage() {
                       <RefreshCw className="h-4 w-4 text-muted-foreground" />
                     )}
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => open.mutate(d.id)} aria-label="Open document">
+                  <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => open.mutate(d.id)} aria-label="Open document">
                     <ExternalLink className="h-4 w-4" />
                   </Button>
                   <Button
-                    variant="ghost" size="sm" aria-label="Toggle private"
+                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Toggle private"
                     onClick={() => togglePrivate.mutate({ id: d.id, is_private: !d.is_private })}
                   >
                     <Lock className={d.is_private ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"} />
                   </Button>
                   <Button
-                    variant="ghost" size="sm" aria-label="Delete document"
+                    variant="ghost" size="sm" className="h-10 w-10 p-0" aria-label="Delete document"
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => remove.mutate(d.id)}
                   >
