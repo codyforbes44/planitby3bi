@@ -41,6 +41,42 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_assignments: {
+        Row: {
+          active: boolean
+          agent_id: string
+          assigned_by: string | null
+          created_at: string
+          label: string | null
+          notes: string | null
+          phone_number_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          agent_id: string
+          assigned_by?: string | null
+          created_at?: string
+          label?: string | null
+          notes?: string | null
+          phone_number_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          agent_id?: string
+          assigned_by?: string | null
+          created_at?: string
+          label?: string | null
+          notes?: string | null
+          phone_number_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           all_day: boolean
@@ -1199,10 +1235,30 @@ export type Database = {
     }
     Functions: {
       accept_family_invitation: { Args: { _token: string }; Returns: string }
+      admin_clear_agent_assignment: {
+        Args: { _user: string }
+        Returns: undefined
+      }
       admin_end_trial: { Args: { _user: string }; Returns: undefined }
       admin_grant_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
         Returns: undefined
+      }
+      admin_list_agent_assignments: {
+        Args: { _limit?: number; _search?: string }
+        Returns: {
+          active: boolean
+          agent_id: string
+          assigned_by_email: string
+          email: string
+          label: string
+          notes: string
+          phone_number_id: string
+          plan: string
+          status: string
+          updated_at: string
+          user_id: string
+        }[]
       }
       admin_list_audit: {
         Args: { _limit?: number }
@@ -1296,6 +1352,17 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
         Returns: undefined
       }
+      admin_set_agent_assignment: {
+        Args: {
+          _active?: boolean
+          _agent_id: string
+          _label?: string
+          _notes?: string
+          _phone_number_id?: string
+          _user: string
+        }
+        Returns: undefined
+      }
       advance_recurrence: { Args: { _d: string; _r: string }; Returns: string }
       current_entitlements: {
         Args: never
@@ -1356,6 +1423,14 @@ export type Database = {
         }
       }
       leave_family: { Args: never; Returns: undefined }
+      resolve_agent_for_user: {
+        Args: { _user: string }
+        Returns: {
+          agent_id: string
+          label: string
+          phone_number_id: string
+        }[]
+      }
       resolve_voice_session: {
         Args: { _token_hash: string }
         Returns: {
