@@ -595,11 +595,19 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
       document_ids: {
         type: "array",
         items: { type: "string" },
-        description: "Document ids (from list_documents) to attach to this call.",
+        description:
+          "One or more document ids (from list_documents) to bring along on this call. Can be combined with document_searches.",
+      },
+      document_searches: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "One or more document titles to match when the user names files aloud (e.g. [\"water bill\", \"ownership proposal\"]).",
       },
       document_search: {
         type: "string",
-        description: "Attach a single document matched by title instead of by id.",
+        description:
+          "Single document matched by title. A phrase like 'the water bill and the proposal' is split into separate matches.",
       },
     },
   },
@@ -638,11 +646,18 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
         type: "array",
         items: { type: "string" },
         description:
-          "Document ids (from list_documents) to attach to the call. Use the same list confirmed in confirm_outbound_call.",
+          "Document ids (from list_documents) to bring on the call. Pass the SAME full list that was confirmed in confirm_outbound_call.",
+      },
+      document_searches: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Document titles to match, when ids aren't known. Must match what was confirmed.",
       },
       document_search: {
         type: "string",
-        description: "Attach a single document matched by title instead of by id.",
+        description:
+          "Single document matched by title; a phrase joining several titles is split into separate matches.",
       },
     },
   },
@@ -899,7 +914,7 @@ function describeTool(name: string): string {
     update_contact: "Update a saved contact by id (name, phone, label, notes, favorite).",
     delete_contact: "Remove a saved contact by id.",
     confirm_outbound_call:
-      "STEP 1 of placing a real call. Resolves the destination number (explicit phone, saved contact, call-list entry, or call_me) and returns spoken_confirmation, to_number_spoken, scheduled_at_spoken and a confirmation_token. Read spoken_confirmation to the user verbatim and wait for a clear yes.",
+      "STEP 1 of placing a real call. Resolves the destination number (explicit phone, saved contact, call-list entry, or call_me) and returns spoken_confirmation, to_number_spoken, scheduled_at_spoken, document_titles and a confirmation_token. Attach as many documents as the user names via document_ids and/or document_searches — spoken_confirmation names every one of them. Read spoken_confirmation to the user verbatim and wait for a clear yes.",
     list_calls:
       "List phone calls the user needs to make (contact, number, purpose, scheduled time, status).",
     create_call:
@@ -909,7 +924,7 @@ function describeTool(name: string): string {
     complete_call: "Mark a call completed by id, optionally with a disposition note.",
     delete_call: "Remove a call from the call list by id.",
     schedule_outbound_call:
-      "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at and batch_id.",
+      "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at, batch_id and document_titles. Repeat the exact same document_ids/document_searches that were confirmed so every file rides along and gets filed against the logged call.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
     schedule_item:
       "Set a date on any item. Required: kind (priorities|tasks|expenses|pawn_items), id, date.",
@@ -955,7 +970,7 @@ OPERATING RULES
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, create_pawn_item for pawn entries, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
 5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
-5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send a document along on a phone call, pass document_ids (or document_search) to BOTH confirm_outbound_call and schedule_outbound_call — the confirmation read-back names the documents, and the outbound agent receives their titles, summaries and links.
+5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest, and get_document_link for a share link. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool says which files matched so you can ask the user which one they meant.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 7. Privacy: vault notes, private items, and include_private:true require an unlocked session. If a tool returns code "vault_locked", tell the user to unlock the vault on screen, then call the unlock_private_access client tool before retrying. Use read_vault_note only when the user asks for a note's contents. Never read private titles aloud unprompted.
 8. Admin tools (admin_*) are reserved for users with access_level == "admin". If access_level != "admin", refuse admin requests politely and explain that admin privileges are required. The server independently enforces this via has_role, so unauthorized calls will fail — do not attempt them.
