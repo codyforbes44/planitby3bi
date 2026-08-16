@@ -1041,6 +1041,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
 
       const phone = target.phone;
       const contact = target.contact;
+      const callDocs = await collectCallDocuments(s, own, args);
       const result = await placeOutboundCall({
         toNumber: phone,
         whenIso: (args.scheduled_at as string | undefined) ?? null,
@@ -1048,6 +1049,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         contactName: contact,
         userId: user_id,
         firstMessage: (args.first_message as string | undefined) ?? null,
+        documents: callDocs,
       });
 
       // Track it on the call list so it shows up in the UI and future reads.
@@ -1075,7 +1077,25 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         .select()
         .single();
 
-      return { ...result, placed: true, confirmed: true, call: logged };
+      if (logged?.id && callDocs.length) {
+        await s.from("document_links").upsert(
+          callDocs.map((d) => ({
+            user_id,
+            document_id: d.id,
+            entity_type: "calls",
+            entity_id: logged.id,
+          })),
+          { onConflict: "document_id,entity_type,entity_id" },
+        );
+      }
+
+      return {
+        ...result,
+        placed: true,
+        confirmed: true,
+        call: logged,
+        documents: callDocs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
+      };
     }
     case "cancel_outbound_call": {
       const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
