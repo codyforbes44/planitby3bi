@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format, isToday, parseISO } from "date-fns";
 import {
-  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2,
+  Mail, RefreshCw, Star, Archive, Trash2, MailOpen, ArrowLeft, Send, Loader2, Zap, CheckCircle2, AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -18,6 +18,7 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import {
   getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
 } from "@/lib/gmail.functions";
+import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
 
 const LABELS = [
   { id: "INBOX", label: "Inbox" },
