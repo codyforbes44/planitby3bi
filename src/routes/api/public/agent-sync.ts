@@ -685,6 +685,42 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["kind", "id", "date"],
   },
+  resolve_command: {
+    properties: {
+      phrase: {
+        type: "string",
+        description:
+          'What the user said, e.g. "add todo", "upd wf-task", "add expense-re", "add document-bill".',
+      },
+      details: {
+        type: "string",
+        description:
+          "Everything else they said: the title plus optional lines like Due: 2026-09-01, Amount: 42.50, Note: ...",
+      },
+    },
+    required: ["phrase"],
+  },
+  run_command: {
+    properties: {
+      phrase: { type: "string", description: 'The command phrase, e.g. "add mm-task".' },
+      details: {
+        type: "string",
+        description: "Title and optional Due/Amount/Note/Category lines.",
+      },
+    },
+    required: ["phrase", "details"],
+  },
+  find_item: {
+    properties: {
+      category: {
+        type: "string",
+        enum: ["todo", "task", "priority", "expense", "grocery", "appointment", "contact", "vault"],
+      },
+      search: { type: "string", description: "Spoken title fragment to match." },
+      area: { type: "string", description: "Optional task area slug to narrow the search." },
+    },
+    required: ["category", "search"],
+  },
   set_item_private: {
     properties: {
       kind: {
