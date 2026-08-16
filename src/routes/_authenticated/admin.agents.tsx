@@ -1,0 +1,327 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
+  type AgentAssignmentRow,
+} from "@/lib/admin.functions";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter,
+} from "@/components/ui/sheet";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { appMeta } from "@/lib/seo";
+import { AGENT_ID, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
+import { Bot, RefreshCw, Trash2 } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/admin/agents")({
+  head: () => appMeta("Voice agents"),
+  component: AgentsPage,
+});
+
+type Draft = {
+  agentId: string;
+  phoneNumberId: string;
+  label: string;
+  notes: string;
+  active: boolean;
+};
+
+function AgentsPage() {
+  const list = useServerFn(listAgentAssignments);
+  const save = useServerFn(setAgentAssignment);
+  const clear = useServerFn(clearAgentAssignment);
+  const sync = useServerFn(syncAssignedAgents);
+
+  const [search, setSearch] = useState("");
+  const [onlyAssigned, setOnlyAssigned] = useState(false);
+  const [editing, setEditing] = useState<AgentAssignmentRow | null>(null);
+  const [draft, setDraft] = useState<Draft>({ agentId: "", phoneNumberId: "", label: "", notes: "", active: true });
+
+  const { data: rows = [], isLoading, refetch } = useQuery({
+    queryKey: ["agent-assignments"],
+    queryFn: () => list({ data: { limit: 500 } }),
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (onlyAssigned && !r.agent_id) return false;
+      if (!q) return true;
+      return `${r.email} ${r.agent_id ?? ""} ${r.label ?? ""} ${r.plan ?? ""}`.toLowerCase().includes(q);
+    });
+  }, [rows, search, onlyAssigned]);
+
+  const assignedCount = rows.filter((r) => r.agent_id && r.active).length;
+  const distinctAgents = new Set(rows.filter((r) => r.agent_id && r.active).map((r) => r.agent_id!)).size;
+
+  const saveMut = useMutation({
+    mutationFn: (input: { userId: string } & Draft) =>
+      save({
+        data: {
+          userId: input.userId,
+          agentId: input.agentId.trim(),
+          phoneNumberId: input.phoneNumberId.trim() || null,
+          label: input.label.trim() || null,
+          notes: input.notes.trim() || null,
+          active: input.active,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Agent assigned");
+      setEditing(null);
+      refetch();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not save assignment"),
+  });
+
+  const clearMut = useMutation({
+    mutationFn: (userId: string) => clear({ data: { userId } }),
+    onSuccess: () => { toast.success("Assignment removed"); setEditing(null); refetch(); },
+    onError: (e: any) => toast.error(e?.message ?? "Could not remove assignment"),
+  });
+
+  const syncMut = useMutation({
+    mutationFn: () => sync({ data: undefined as never }),
+    onSuccess: (r: any) => {
+      const okCount = (r?.agents ?? []).filter((a: any) => a.ok).length;
+      toast.success(`Synced ${r?.tools ?? 0} tools to ${okCount} agent${okCount === 1 ? "" : "s"}`);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Sync failed"),
+  });
+
+  function openEditor(row: AgentAssignmentRow) {
+    setEditing(row);
+    setDraft({
+      agentId: row.agent_id ?? "",
+      phoneNumberId: row.phone_number_id ?? "",
+      label: row.label ?? "",
+      notes: row.notes ?? "",
+      active: row.agent_id ? row.active : true,
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border bg-card p-3 text-sm">
+        <div className="flex items-center gap-2 font-medium">
+          <Bot className="h-4 w-4" /> Agent assignment
+        </div>
+        <p className="mt-1 text-muted-foreground">
+          Give a subscribed user their own ElevenLabs agent to spread voice load. Users without an
+          assignment use the default platform agent.
+        </p>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Default agent</dt>
+            <dd className="truncate font-mono text-xs">{AGENT_ID}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Default phone number ID</dt>
+            <dd className="truncate font-mono text-xs">{AGENT_PHONE_NUMBER_ID}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Assigned</dt>
+            <dd>{assignedCount} user{assignedCount === 1 ? "" : "s"} · {distinctAgents} custom agent{distinctAgents === 1 ? "" : "s"}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filter by email, agent, or label…"
+          className="w-full sm:max-w-sm"
+        />
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={onlyAssigned} onCheckedChange={setOnlyAssigned} />
+          Only assigned
+        </label>
+        <div className="ml-auto flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => refetch()}>Refresh</Button>
+          <Button size="sm" onClick={() => syncMut.mutate()} disabled={syncMut.isPending}>
+            <RefreshCw className={syncMut.isPending ? "mr-1.5 h-4 w-4 animate-spin" : "mr-1.5 h-4 w-4"} />
+            Sync all agents
+          </Button>
+        </div>
+      </div>
+
+      {/* Mobile cards */}
+      <div className="space-y-2 sm:hidden">
+        {isLoading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : filtered.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No users match.</p>
+        ) : filtered.map((r) => (
+          <button
+            key={r.user_id}
+            onClick={() => openEditor(r)}
+            className="w-full rounded-xl border border-border bg-card/60 p-3 text-left"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="break-all text-sm font-medium">{r.email}</span>
+              <Badge variant={r.agent_id ? (r.active ? "default" : "secondary") : "outline"}>
+                {r.agent_id ? (r.active ? "assigned" : "paused") : "default"}
+              </Badge>
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {r.plan ?? "free"} · {r.status ?? "—"}
+            </div>
+            {r.agent_id && (
+              <div className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
+                {r.label ? `${r.label} — ` : ""}{r.agent_id}
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 text-left">User</th>
+              <th className="px-3 py-2 text-left">Plan</th>
+              <th className="px-3 py-2 text-left">Agent</th>
+              <th className="px-3 py-2 text-left">Phone number ID</th>
+              <th className="px-3 py-2 text-left">State</th>
+              <th className="px-3 py-2 text-right">Manage</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {isLoading ? (
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Loading…</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">No users match.</td></tr>
+            ) : filtered.map((r) => (
+              <tr key={r.user_id} className="hover:bg-muted/30">
+                <td className="px-3 py-2">{r.email}</td>
+                <td className="px-3 py-2 text-muted-foreground">{r.plan ?? "free"} · {r.status ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs">
+                  {r.agent_id ? (
+                    <span title={r.agent_id}>
+                      {r.label ? <span className="font-sans">{r.label} · </span> : null}
+                      {r.agent_id.slice(0, 18)}…
+                    </span>
+                  ) : <span className="text-muted-foreground">default</span>}
+                </td>
+                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                  {r.phone_number_id ? `${r.phone_number_id.slice(0, 16)}…` : "default"}
+                </td>
+                <td className="px-3 py-2">
+                  {r.agent_id
+                    ? <Badge variant={r.active ? "default" : "secondary"}>{r.active ? "active" : "paused"}</Badge>
+                    : <span className="text-muted-foreground">—</span>}
+                  {r.updated_at && (
+                    <div className="text-[11px] text-muted-foreground">
+                      {format(new Date(r.updated_at), "MMM d, yyyy")}
+                      {r.assigned_by_email ? ` · ${r.assigned_by_email}` : ""}
+                    </div>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Button size="sm" variant="ghost" onClick={() => openEditor(r)}>
+                    {r.agent_id ? "Edit" : "Assign"}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <SheetContent className="w-full sm:max-w-lg">
+          {editing && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="break-all text-base">{editing.email}</SheetTitle>
+                <SheetDescription>
+                  Assign a dedicated ElevenLabs agent for this user's voice sessions and outbound calls.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4">
+                <Field label="Agent ID" hint="From the ElevenLabs dashboard, e.g. agent_…">
+                  <Input
+                    value={draft.agentId}
+                    onChange={(e) => setDraft({ ...draft, agentId: e.target.value })}
+                    placeholder="agent_…"
+                    className="font-mono text-xs"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field label="Phone number ID" hint="Optional — falls back to the shared plan.It number.">
+                  <Input
+                    value={draft.phoneNumberId}
+                    onChange={(e) => setDraft({ ...draft, phoneNumberId: e.target.value })}
+                    placeholder="phnum_…"
+                    className="font-mono text-xs"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field label="Label" hint="Shown in the admin list, e.g. “Pod A”.">
+                  <Input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
+                </Field>
+                <Field label="Notes">
+                  <Textarea
+                    value={draft.notes}
+                    onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                    rows={3}
+                  />
+                </Field>
+                <label className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+                  <span>
+                    Active
+                    <span className="block text-xs text-muted-foreground">
+                      Paused assignments fall back to the default agent.
+                    </span>
+                  </span>
+                  <Switch checked={draft.active} onCheckedChange={(v) => setDraft({ ...draft, active: v })} />
+                </label>
+              </div>
+              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+                <Button
+                  className="w-full sm:w-auto"
+                  disabled={draft.agentId.trim().length < 6 || saveMut.isPending}
+                  onClick={() => saveMut.mutate({ userId: editing.user_id, ...draft })}
+                >
+                  Save assignment
+                </Button>
+                {editing.agent_id && (
+                  <Button
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    disabled={clearMut.isPending}
+                    onClick={() => clearMut.mutate(editing.user_id)}
+                  >
+                    <Trash2 className="mr-1.5 h-4 w-4" /> Remove
+                  </Button>
+                )}
+              </SheetFooter>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
+      {children}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
