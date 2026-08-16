@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DOC_BUCKET, DOC_CATEGORIES, createDocument, deleteDocument,
-  getDocumentLink, listDocuments, updateDocument,
+  getDocumentLink, listDocuments, updateDocument, summarizeDocument,
 } from "@/lib/documents.functions";
 import { appMeta } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock } from "lucide-react";
+import { FileText, Loader2, Trash2, Upload, ExternalLink, Lock, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/documents")({
@@ -45,6 +45,7 @@ function DocumentsPage() {
   const update = useServerFn(updateDocument);
   const del = useServerFn(deleteDocument);
   const link = useServerFn(getDocumentLink);
+  const summarize = useServerFn(summarizeDocument);
 
   const docsQ = useQuery({ queryKey: ["documents"], queryFn: () => list({}) });
 
@@ -77,7 +78,7 @@ function DocumentsPage() {
         cacheControl: "3600", upsert: false, contentType: file.type || undefined,
       });
       if (error) throw new Error(error.message);
-      await create({
+      const created = await create({
         data: {
           title: (title.trim() || file.name).slice(0, 200),
           description: description.trim() || undefined,
@@ -93,6 +94,18 @@ function DocumentsPage() {
       toast.success("Document uploaded");
       reset();
       qc.invalidateQueries({ queryKey: ["documents"] });
+      if (created?.id) {
+        toast.info("Reading the document…", { id: `sum-${created.id}` });
+        summarize({ data: { id: created.id, force: false } })
+          .then((r) => {
+            toast[r.ok ? "success" : "message"](
+              r.ok ? "Summary ready" : "Summary unavailable for this file type",
+              { id: `sum-${created.id}` },
+            );
+            qc.invalidateQueries({ queryKey: ["documents"] });
+          })
+          .catch(() => toast.error("Could not summarize document", { id: `sum-${created.id}` }));
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -112,6 +125,15 @@ function DocumentsPage() {
       toast.success("Document deleted");
       qc.invalidateQueries({ queryKey: ["documents"] });
     },
+  });
+
+  const resummarize = useMutation({
+    mutationFn: (id: string) => summarize({ data: { id, force: true } }),
+    onSuccess: (r) => {
+      toast[r.ok ? "success" : "message"](r.ok ? "Summary refreshed" : (r as any).error ?? "Could not summarize");
+      qc.invalidateQueries({ queryKey: ["documents"] });
+    },
+    onError: () => toast.error("Could not summarize document"),
   });
 
   const togglePrivate = useMutation({
@@ -214,6 +236,18 @@ function DocumentsPage() {
                     </span>
                     {d.is_private && <Lock className="h-3.5 w-3.5 text-primary" aria-label="Private" />}
                   </div>
+                  {d.summary ? (
+                    <div className="mt-2 rounded-md border border-border/50 bg-muted/30 p-2.5">
+                      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-primary">
+                        <Sparkles className="h-3 w-3" /> Summary
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.summary}</p>
+                    </div>
+                  ) : d.summary_error ? (
+                    <p className="mt-2 text-xs italic text-muted-foreground">
+                      No summary yet — {d.summary_error}
+                    </p>
+                  ) : null}
                   {d.description && (
                     <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{d.description}</p>
                   )}
@@ -224,6 +258,17 @@ function DocumentsPage() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost" size="sm" aria-label="Regenerate summary"
+                    disabled={resummarize.isPending && resummarize.variables === d.id}
+                    onClick={() => resummarize.mutate(d.id)}
+                  >
+                    {resummarize.isPending && resummarize.variables === d.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => open.mutate(d.id)} aria-label="Open document">
                     <ExternalLink className="h-4 w-4" />
                   </Button>
