@@ -735,23 +735,93 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const { data: row, error } = await own(
         s
           .from("documents")
-          .select("id,title,file_name,mime_type,storage_path")
+          .select("id,title,file_name,mime_type,storage_path,summary,summary_json,summarized_at")
           .is("deleted_at", null)
           .eq("is_private", false)
           .eq("id", required(args.id)),
       ).maybeSingle();
       if (error) throw new Error(error.message);
       if (!row) throw new Error("document not found");
+
+      const question =
+        typeof args.question === "string" && args.question.trim()
+          ? args.question.trim()
+          : null;
+      const {
+        generateDocumentSummary,
+        summaryToText,
+        answerFromSummary,
+        SUMMARY_MODEL,
+      } = await import("@/lib/document-summary.server");
+
+      // Fast path: answer from the cached structured digest.
+      const cached = (row as any).summary_json as any;
+      if (cached?.summary && args.fresh !== true) {
+        if (!question) {
+          return {
+            id: row.id,
+            title: row.title,
+            file_name: row.file_name,
+            from_cache: true,
+            summary: (row as any).summary,
+            details: cached,
+          };
+        }
+        const quick = await answerFromSummary({
+          question,
+          title: row.title,
+          summary: cached,
+        });
+        if (quick && !/NOT_IN_SUMMARY/i.test(quick)) {
+          return {
+            id: row.id,
+            title: row.title,
+            file_name: row.file_name,
+            question,
+            answer: quick,
+            from_cache: true,
+          };
+        }
+      }
+
       const { data: blob, error: dErr } = await s.storage
         .from("documents")
         .download(row.storage_path);
       if (dErr || !blob) throw new Error(dErr?.message ?? "could not download document");
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const mime = row.mime_type ?? "application/octet-stream";
-      const question =
-        typeof args.question === "string" && args.question.trim()
-          ? args.question.trim()
-          : "Summarize this document. Include any amounts, dates, deadlines, account or reference numbers, and required actions.";
+
+      // No usable digest yet (or the question needs the raw file): build and
+      // cache the structured summary, then answer from it.
+      const fresh = await generateDocumentSummary({
+        bytes,
+        mime,
+        fileName: row.file_name,
+        title: row.title,
+      });
+      const freshText = summaryToText(fresh);
+      await s
+        .from("documents")
+        .update({
+          summary: freshText,
+          summary_json: JSON.parse(JSON.stringify(fresh)),
+          summary_model: SUMMARY_MODEL,
+          summary_error: null,
+          summarized_at: new Date().toISOString(),
+        })
+        .eq("id", row.id);
+
+      if (!question) {
+        return {
+          id: row.id,
+          title: row.title,
+          file_name: row.file_name,
+          mime_type: mime,
+          from_cache: false,
+          summary: freshText,
+          details: fresh,
+        };
+      }
       const answer = await readFileWithAi({
         bytes,
         mime,
@@ -765,6 +835,8 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         mime_type: mime,
         question,
         answer,
+        summary: freshText,
+        from_cache: false,
       };
     }
     // ----- Document attachments (link a file to any item, or to a call) -----
