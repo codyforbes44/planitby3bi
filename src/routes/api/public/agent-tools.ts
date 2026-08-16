@@ -657,6 +657,42 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         expires_in_seconds: 600,
       };
     }
+    case "read_document": {
+      const { data: row, error } = await own(
+        s
+          .from("documents")
+          .select("id,title,file_name,mime_type,storage_path")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("id", required(args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("document not found");
+      const { data: blob, error: dErr } = await s.storage
+        .from("documents")
+        .download(row.storage_path);
+      if (dErr || !blob) throw new Error(dErr?.message ?? "could not download document");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const mime = row.mime_type ?? "application/octet-stream";
+      const question =
+        typeof args.question === "string" && args.question.trim()
+          ? args.question.trim()
+          : "Summarize this document. Include any amounts, dates, deadlines, account or reference numbers, and required actions.";
+      const answer = await readFileWithAi({
+        bytes,
+        mime,
+        fileName: row.file_name,
+        question,
+      });
+      return {
+        id: row.id,
+        title: row.title,
+        file_name: row.file_name,
+        mime_type: mime,
+        question,
+        answer,
+      };
+    }
     case "read_vault_note": {
       // (see read_document above for file content extraction)
       const { data, error } = await own(
