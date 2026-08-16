@@ -284,11 +284,14 @@ export async function extractActionables(input: {
       {
         role: "system",
         content:
-          "You convert document digests into calendar reminders. Return only items the document explicitly supports: " +
+          "You convert document digests into confirmable reminders. Include every item the document supports: " +
           "payment due dates, notice/cancellation deadlines, renewal or effective dates, scheduled appointments, " +
-          "and documents the reader must gather or submit. Resolve relative windows (\"within 60 days\", \"30 days notice\") " +
-          "into absolute dates using TODAY. Use lead_days for advance warning on notice windows. " +
-          "Never invent a date: omit due_date when the document gives none. Return an empty list when nothing is actionable.",
+          "documents the reader must gather or submit, and any next step or follow-up the document asks for " +
+          "(signing, returning, replying, formalizing an agreement). Resolve relative windows " +
+          "(\"within 60 days\", \"30 days notice\") into absolute dates using TODAY, and use lead_days for advance " +
+          "warning on notice windows. Do NOT invent a date: leave due_date out when the document names none — " +
+          "an undated next step is still a valid reminder, the user will pick the date. " +
+          "Return an empty list only when the document truly asks nothing of the reader.",
       },
       {
         role: "user",
