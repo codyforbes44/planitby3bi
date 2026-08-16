@@ -159,6 +159,14 @@ export const Route = createFileRoute("/api/public/agent-tools")({
           // Ambiguous document references are answerable: hand the agent the
           // ranked candidate list (title, date, short summary) so it can ask
           // the user to pick instead of guessing or dead-ending.
+          const carriesPayload =
+            e && typeof e === "object" && "payload" in (e as any) && (e as any).payload?.code;
+          if (carriesPayload && !(e instanceof AmbiguousDocumentError)) {
+            return json(
+              { ok: false, error: message, hint, ...(e as any).payload },
+              200,
+            );
+          }
           if (e instanceof AmbiguousDocumentError) {
             return json(
               { ok: false, code: "needs_choice", error: message, hint, ...e.payload },
