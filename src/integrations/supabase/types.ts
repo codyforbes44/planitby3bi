@@ -529,6 +529,7 @@ export type Database = {
       }
       documents: {
         Row: {
+          area_slug: string | null
           bucket_id: string | null
           category: string
           created_at: string
@@ -553,6 +554,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          area_slug?: string | null
           bucket_id?: string | null
           category?: string
           created_at?: string
@@ -577,6 +579,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          area_slug?: string | null
           bucket_id?: string | null
           category?: string
           created_at?: string
