@@ -1625,6 +1625,76 @@ async function runAdmin(s: Admin, tool: string, actor: string, args: Record<stri
 }
 
 function required<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null || v === "") throw new Error("missing required argument");
+  return v;
+}
+
+const LINK_KINDS = [
+  "expenses",
+  "tasks",
+  "priorities",
+  "appointments",
+  "pawn_items",
+  "calls",
+  "contacts",
+  "grocery_items",
+] as const;
+type LinkKind = (typeof LINK_KINDS)[number];
+
+function requireLinkKind(v: unknown): LinkKind {
+  const k = String(required(v as any));
+  if (!(LINK_KINDS as readonly string[]).includes(k)) {
+    throw new Error(`Unsupported kind "${k}". Use one of: ${LINK_KINDS.join(", ")}`);
+  }
+  return k as LinkKind;
+}
+
+/** Find a document by id, or fuzzy-match by title when the user names it aloud. */
+async function resolveDocument(s: Admin, own: (q: any) => any, args: Record<string, any>) {
+  const base = () =>
+    own(
+      s
+        .from("documents")
+        .select("id,title,file_name,mime_type,storage_path")
+        .is("deleted_at", null)
+        .eq("is_private", false),
+    );
+  const id = args.document_id ?? args.doc_id;
+  if (id) {
+    const { data, error } = await base().eq("id", String(id)).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("document not found");
+    return data as any;
+  }
+  const search = args.document_search ?? args.document_title;
+  if (!search) throw new Error("Provide document_id or document_search");
+  const { data, error } = await base().ilike("title", `%${String(search)}%`).limit(3);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as any[];
+  if (!rows.length) throw new Error(`No document matching "${search}"`);
+  if (rows.length > 1) {
+    throw new Error(
+      `Ambiguous document "${search}" — matches ${rows.map((r) => r.title).join(", ")}. Ask which one.`,
+    );
+  }
+  return rows[0];
+}
+
+/** Make sure the row the document is being attached to belongs to this user. */
+async function assertOwnsEntity(
+  s: Admin,
+  own: (q: any) => any,
+  kind: LinkKind,
+  entityId: string,
+) {
+  const { data, error } = await own(
+    (s.from(kind) as any).select("id").eq("id", entityId),
+  ).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error(`${kind.replace(/_/g, " ")} not found`);
+}
+
+function legacyRequired<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("Missing required argument");
   return v;
 }
