@@ -42,18 +42,47 @@ export const getSlackStatus = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await ensureAdmin(context.supabase, context.userId);
     const configured = !!process.env["SLACK_BOT_TOKEN"] && !!process.env["SLACK_SIGNING_SECRET"];
+    const { data: eventRows } = await context.supabase
+      .from("slack_intake_log")
+      .select("created_at")
+      .not("event_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const lastEventAt = (eventRows?.[0]?.created_at as string | undefined) ?? null;
+    const { data: links } = await context.supabase
+      .from("slack_user_links")
+      .select("slack_user_id,slack_email,note");
+    const requestUrl = "https://planit-me.lovable.app/api/public/slack-events";
     if (!configured) {
-      return { configured: false, channel: null as string | null, bot: null as string | null };
+      return {
+        configured: false,
+        channel: null as string | null,
+        bot: null as string | null,
+        scopes: [] as string[],
+        channels: [] as { id: string; name: string; is_member: boolean }[],
+        lastEventAt,
+        links: links ?? [],
+        requestUrl,
+      };
     }
     try {
-      const { slackFetch, planitChannelId } = await import("@/lib/slack.server");
-      const auth = await slackFetch("auth.test");
+      const { botDiagnostics, planitChannelId } = await import("@/lib/slack.server");
+      const diag = await botDiagnostics();
       const channel = await planitChannelId();
       return {
         configured: true,
-        bot: String(auth?.user ?? "bot"),
-        team: String(auth?.team ?? ""),
+        bot: diag.bot,
+        team: diag.team,
+        scopes: diag.scopes,
+        channels: diag.channels.map((c) => ({
+          id: c.id,
+          name: c.name,
+          is_member: c.is_member,
+        })),
         channel,
+        lastEventAt,
+        links: links ?? [],
+        requestUrl,
       };
     } catch (e) {
       return {
@@ -61,8 +90,35 @@ export const getSlackStatus = createServerFn({ method: "POST" })
         error: e instanceof Error ? e.message : String(e),
         bot: null,
         channel: null,
+        scopes: [] as string[],
+        channels: [] as { id: string; name: string; is_member: boolean }[],
+        lastEventAt,
+        links: links ?? [],
+        requestUrl,
       };
     }
+  });
+
+/** DM Jessica's own test message to the requesting admin's linked Slack user. */
+export const sendSlackTestDm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { data: link } = await context.supabase
+      .from("slack_user_links")
+      .select("slack_user_id,slack_email")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const { openDm, postMessage, lookupByEmail } = await import("@/lib/slack.server");
+    let slackUser = (link?.slack_user_id as string | undefined) ?? null;
+    if (!slackUser && link?.slack_email) slackUser = await lookupByEmail(String(link.slack_email));
+    if (!slackUser) throw new Error("No Slack user is linked to your account yet.");
+    const channel = await openDm(slackUser);
+    const sent = await postMessage({
+      channel,
+      text: "Test from plan.It — I'm listening. Try `add todo: test from slack`.",
+    });
+    return { ok: true, channel, ts: sent.ts };
   });
 
 /** Post a test message into #plan-it so wiring can be verified from the app. */

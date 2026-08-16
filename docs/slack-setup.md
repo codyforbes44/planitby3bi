@@ -67,6 +67,29 @@ Optional: `SLACK_PLANIT_CHANNEL_ID` pins the channel by id instead of resolving
 
 ## 3. Verify
 
+### Event Subscriptions checklist (the usual reason she stays silent)
+
+1. api.slack.com/apps → your app → **Event Subscriptions** → toggle **On**.
+2. Request URL: `https://planit-me.lovable.app/api/public/slack-events` — it must
+   show **Verified**.
+3. Subscribe to bot events: `message.im`, `message.channels`, `message.groups`,
+   `app_mention`.
+4. Reinstall the app if Slack prompts, then `/invite @Jessica` in **#plan-it**.
+
+If Slack has never delivered an event, the Slack tab shows
+"Events received: never" — fix the request URL before anything else.
+
+### Identity linking
+
+Jessica only writes data for a Slack sender that maps to a plan.It account.
+Resolution order: linked Slack user id → linked Slack email → the Slack
+profile email matching a profile email. Links live in `slack_user_links`
+(Cody's Slack account `U07FAE9QXFF` / `c@3bi.io` is linked to
+`codyforbes@gmail.com`). Unlinked senders still get a reply explaining how to
+link, they just can't change data.
+
+### Smoke test
+
 Open the app header → mail icon → **Slack** tab. It shows the connected bot and
 whether `#plan-it` was found, and can post a test message. Then in Slack:
 
@@ -95,10 +118,11 @@ that was created.
 
 ## Scope
 
-Jessica acts on messages in **#plan-it** and on **direct messages** to her. In
-#plan-it she stays silent unless the message is a recognised command or
-mentions her. The Slack user's email must match a registered plan.It profile
-email; unknown senders are logged and refused.
+Jessica acts on **direct messages**, **@mentions**, **#plan-it**, and any other
+channel she has been invited to. Every DM and every mention always gets a reply
+— the result, the command cheat-sheet, or the reason she can't act. Plain
+channel chatter that is neither a command nor a mention stays unanswered on
+purpose, but is still recorded in the activity log.
 
 ## Huddles
 

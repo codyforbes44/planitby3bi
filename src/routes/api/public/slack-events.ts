@@ -65,11 +65,28 @@ export const Route = createFileRoute("/api/public/slack-events")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { handleSlackEvent } = await import("@/lib/slack-intake.server");
           const eventId = String(payload.event_id ?? `${payload.event.channel}-${payload.event.ts}`);
+          console.log(
+            `slack event received: ${payload.event.type} channel=${payload.event.channel} user=${payload.event.user} id=${eventId}`,
+          );
           const outcome = await handleSlackEvent(supabaseAdmin, payload.event, eventId);
           return json({ ok: true, handled: !!outcome, status: outcome?.status ?? "ignored" });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           console.error("slack event failed", message);
+          // Last-resort reply so a DM or mention is never met with silence.
+          try {
+            const ch = String(payload?.event?.channel ?? "");
+            if (ch) {
+              const { postMessage } = await import("@/lib/slack.server");
+              await postMessage({
+                channel: ch,
+                text: `Something went wrong on my side and I couldn't process that: ${message}`,
+                thread_ts: payload?.event?.thread_ts ?? payload?.event?.ts ?? null,
+              });
+            }
+          } catch (replyErr) {
+            console.error("slack fallback reply failed", replyErr);
+          }
           // 200 keeps Slack from retrying a permanently failing command.
           return json({ ok: false, error: message });
         }

@@ -19,7 +19,12 @@ import {
   getGmailMessage, listGmailMessages, modifyGmailMessage, sendGmailReply,
 } from "@/lib/gmail.functions";
 import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
-import { getSlackStatus, listSlackIntakeLog, sendSlackTest } from "@/lib/slack-intake.functions";
+import {
+  getSlackStatus,
+  listSlackIntakeLog,
+  sendSlackTest,
+  sendSlackTestDm,
+} from "@/lib/slack-intake.functions";
 
 const LABELS = [
   { id: "INBOX", label: "Inbox" },
@@ -445,6 +450,7 @@ function SlackPanel() {
   const status = useServerFn(getSlackStatus);
   const fetchLog = useServerFn(listSlackIntakeLog);
   const test = useServerFn(sendSlackTest);
+  const testDm = useServerFn(sendSlackTestDm);
   const queryClient = useQueryClient();
 
   const info = useQuery({ queryKey: ["slack", "status"], queryFn: () => status({}), staleTime: 60_000 });
@@ -464,9 +470,26 @@ function SlackPanel() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const dm = useMutation({
+    mutationFn: () => testDm({}),
+    onSuccess: () => toast.success("Jessica sent you a DM"),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const s = info.data as
-    | { configured: boolean; bot?: string | null; channel?: string | null; error?: string }
+    | {
+        configured: boolean;
+        bot?: string | null;
+        channel?: string | null;
+        error?: string;
+        scopes?: string[];
+        channels?: { id: string; name: string; is_member: boolean }[];
+        lastEventAt?: string | null;
+        links?: { slack_user_id: string | null; slack_email: string | null; note?: string | null }[];
+        requestUrl?: string;
+      }
     | undefined;
+  const memberChannels = (s?.channels ?? []).filter((c) => c.is_member);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -501,6 +524,50 @@ function SlackPanel() {
               )}
               Post test message
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-1.5 h-9 w-full text-xs"
+              disabled={dm.isPending}
+              onClick={() => dm.mutate()}
+            >
+              {dm.isPending ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Send me a test DM
+            </Button>
+            <dl className="mt-2 space-y-1 text-[11px] leading-snug text-muted-foreground">
+              <div>
+                <span className="font-medium text-foreground">Channels: </span>
+                {memberChannels.length
+                  ? memberChannels.map((c) => `#${c.name}`).join(", ")
+                  : "none — run /invite @Jessica in #plan-it"}
+              </div>
+              <div>
+                <span className="font-medium text-foreground">Events received: </span>
+                {s.lastEventAt
+                  ? `last ${when(s.lastEventAt)}`
+                  : "never — set the Event Subscriptions request URL in Slack"}
+              </div>
+              <div className="break-all">
+                <span className="font-medium text-foreground">Request URL: </span>
+                {s.requestUrl}
+              </div>
+              <div>
+                <span className="font-medium text-foreground">Linked Slack users: </span>
+                {s.links?.length
+                  ? s.links
+                      .map((l) => l.slack_email || l.slack_user_id || "?")
+                      .join(", ")
+                  : "none — Slack senders must be linked to a plan.It account"}
+              </div>
+              <div>
+                <span className="font-medium text-foreground">Scopes: </span>
+                {s.scopes?.length ? s.scopes.join(", ") : "unknown"}
+              </div>
+            </dl>
           </>
         )}
         <p className="mt-2 text-[11px] leading-snug text-muted-foreground">

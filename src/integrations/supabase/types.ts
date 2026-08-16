@@ -1102,6 +1102,39 @@ export type Database = {
         }
         Relationships: []
       }
+      slack_user_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          slack_email: string | null
+          slack_user_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          slack_email?: string | null
+          slack_user_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          slack_email?: string | null
+          slack_user_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
