@@ -65,7 +65,8 @@ function AiBubbleBody() {
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [looksOpen, setLooksOpen] = useState(false);
-  const [look, setLook] = useState<AssistantLookId>(DEFAULT_LOOK);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
   const [pinPrompt, setPinPrompt] = useState(false);
@@ -79,6 +80,7 @@ function AiBubbleBody() {
   const endSession = useServerFn(endVoiceSession);
   const fetchProfile = useServerFn(getMyProfile);
   const saveLook = useServerFn(setAssistantLook);
+  const fetchLooks = useServerFn(listCustomLooks);
   const wasConnected = useRef(false);
   const sessionToken = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -88,6 +90,32 @@ function AiBubbleBody() {
     queryFn: () => fetchProfile({}),
     staleTime: 60_000,
   });
+
+  const looksQuery = useQuery({
+    queryKey: ["assistant-looks"],
+    queryFn: () => fetchLooks({}),
+    staleTime: 60_000,
+  });
+
+  const customLooks = useMemo<CustomLook[]>(
+    () =>
+      ((looksQuery.data as any[]) ?? [])
+        .filter((r) => r.image_url)
+        .map((r) => ({
+          id: r.id as string,
+          name: r.name as string,
+          tagline: (r.tagline as string) ?? "Custom look",
+          image: r.image_url as string,
+          accent: (["primary", "accent", "secondary"].includes(r.accent)
+            ? r.accent
+            : "primary") as CustomLook["accent"],
+          custom: true,
+        })),
+    [looksQuery.data],
+  );
+
+  // Make custom looks resolvable everywhere (avatar, voice matching).
+  registerCustomLooks(customLooks);
 
   useEffect(() => {
     const saved = (profile.data as any)?.assistant_look;
@@ -99,7 +127,7 @@ function AiBubbleBody() {
   }, []);
 
   const applyLook = useCallback(
-    async (id: AssistantLookId) => {
+    async (id: string) => {
       setLook(id);
       try {
         await saveLook({ data: { look: id } });
