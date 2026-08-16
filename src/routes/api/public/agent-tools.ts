@@ -500,36 +500,88 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return { ok: true, id };
     }
+    // ----- Contacts (saved, labelled numbers) -----
+    case "list_contacts": {
+      let q = own(
+        s.from("contacts").select("*").is("deleted_at", null).eq("is_private", false).order("name"),
+      );
+      if (args.search) q = q.or(`name.ilike.%${args.search}%,label.ilike.%${args.search}%,phone.ilike.%${args.search}%`);
+      if (args.favorites_only === true) q = q.eq("favorite", true);
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "create_contact": {
+      const name = String(required(args.name));
+      const dupe = await recentDuplicate(s, user_id, "contacts", "name", name);
+      if (dupe) return dupe;
+      const { data, error } = await s.from("contacts").insert({
+        user_id,
+        name,
+        phone: String(required(args.phone)),
+        label: (args.label as string | undefined) ?? null,
+        notes: (args.notes as string | undefined) ?? null,
+        favorite: args.favorite === true,
+        is_private: args.is_private === true,
+      }).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "update_contact": {
+      const id = required(args.id);
+      const patch: Record<string, unknown> = {};
+      for (const k of ["name","phone","label","notes","favorite","is_private"] as const) {
+        if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
+      }
+      const { data, error } = await own(s.from("contacts").update(patch as any).eq("id", id)).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    case "delete_contact": {
+      const id = required(args.id);
+      const { error } = await own(
+        s.from("contacts").update({ deleted_at: new Date().toISOString() }).eq("id", id),
+      );
+      if (error) throw new Error(error.message);
+      return { ok: true, id };
+    }
+
+    case "confirm_outbound_call": {
+      const target = await resolveOutboundTarget(s, own, user_id, args);
+      const readback = await buildReadback(s, user_id, target);
+      return {
+        needs_confirmation: true,
+        ...readback,
+        confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+        instruction:
+          "Read spoken_confirmation to the user verbatim and wait for a clear yes. " +
+          "Then call schedule_outbound_call with the same phone/scheduled_at plus this confirmation_token.",
+      };
+    }
     case "schedule_outbound_call": {
       const { placeOutboundCall } = await import("@/lib/outbound-calls.server");
-      // Resolve the number: explicit arg, an existing call-list row, or profile.
-      let phone = args.phone ? String(args.phone) : null;
-      let contact = args.contact_name ? String(args.contact_name) : null;
-      if (!phone && args.call_id) {
-        const { data: row } = await own(s.from("calls").select("contact_name,phone,purpose").eq("id", args.call_id)).maybeSingle();
-        if (!row) throw new Error("call not found");
-        phone = row.phone;
-        contact = contact ?? row.contact_name;
-        if (!args.purpose) args.purpose = row.purpose;
-      }
-      if (!phone && contact) {
-        const { data: match } = await own(
-          s.from("calls").select("contact_name,phone,purpose").ilike("contact_name", `%${contact}%`).not("phone", "is", null).limit(1),
-        );
-        const row = (match ?? [])[0];
-        if (row) { phone = row.phone; if (!args.purpose) args.purpose = row.purpose; }
-      }
-      if (!phone && args.call_me === true) {
-        const { data: prof } = await s.from("profiles").select("phone,preferred_name,full_name").eq("user_id", user_id).maybeSingle();
-        phone = prof?.phone ?? null;
-        contact = contact ?? prof?.preferred_name ?? prof?.full_name ?? null;
-      }
-      if (!phone) throw new Error("Missing required argument: phone (or a contact/call_id with a saved number)");
+      const target = await resolveOutboundTarget(s, own, user_id, args);
+      const readback = await buildReadback(s, user_id, target);
 
+      const token = args.confirmation_token ? String(args.confirmation_token) : null;
+      if (!token || !(await verifyCallConfirmation(token, user_id, readback.to_number, readback.scheduled_at))) {
+        return {
+          needs_confirmation: true,
+          placed: false,
+          ...readback,
+          confirmation_token: await mintCallConfirmation(user_id, readback.to_number, readback.scheduled_at),
+          instruction:
+            "No valid confirmation. Read spoken_confirmation to the user verbatim, get an explicit yes, " +
+            "then call schedule_outbound_call again with this confirmation_token and the same number/time.",
+        };
+      }
+
+      const phone = target.phone;
+      const contact = target.contact;
       const result = await placeOutboundCall({
         toNumber: phone,
         whenIso: (args.scheduled_at as string | undefined) ?? null,
-        purpose: (args.purpose as string | undefined) ?? null,
+        purpose: target.purpose ?? null,
         contactName: contact,
         userId: user_id,
         firstMessage: (args.first_message as string | undefined) ?? null,
@@ -540,15 +592,22 @@ async function dispatch(
         user_id,
         contact_name: contact ?? result.to_number,
         phone: result.to_number,
-        purpose: (args.purpose as string | undefined) ?? "Automated outbound agent call",
+        purpose: target.purpose ?? "Automated outbound agent call",
         scheduled_at: result.scheduled_at,
         status: result.mode === "scheduled" ? "pending" : "completed",
+        is_agent_call: true,
+        outbound_mode: result.mode,
+        batch_id: result.batch_id ?? null,
+        conversation_id: result.conversation_id ?? null,
+        placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
+        contact_id: target.contact_id,
+        notes: `Confirmed by voice: ${readback.spoken_confirmation}`,
         disposition: result.mode === "scheduled"
           ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
           : "Outbound agent call placed",
       }).select().single();
 
-      return { ...result, call: logged };
+      return { ...result, placed: true, confirmed: true, call: logged };
     }
     case "cancel_outbound_call": {
       const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
