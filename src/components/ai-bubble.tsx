@@ -5,9 +5,15 @@ import { useConversation, ConversationProvider } from "@elevenlabs/react";
 import { useServerFn } from "@tanstack/react-start";
 import { getElevenLabsToken, unlockVoiceVault, endVoiceSession } from "@/lib/elevenlabs.functions";
 import { useVault } from "@/stores/vault";
-import { Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send } from "lucide-react";
+import {
+  Mic, X, PhoneOff, Loader2, AudioLines, Volume2, VolumeX, Send,
+  ThumbsUp, ThumbsDown, Users, MessageSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AvatarStage } from "@/components/avatar/avatar-stage";
+import { LooksPicker } from "@/components/avatar/looks-picker";
+import { getLook, readStoredLookId, storeLookId } from "@/components/avatar/looks";
 
 /**
  * Global floating AI bubble. Wraps the ElevenLabs voice agent and
@@ -34,8 +40,14 @@ function AiBubbleBody() {
   // session private-read access.
   const [pinPrompt, setPinPrompt] = useState(false);
   const [pin, setPin] = useState("");
+  const [lookId, setLookId] = useState<string>(() => readStoredLookId());
+  const [showLooks, setShowLooks] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [feedback, setFeedback] = useState<null | boolean>(null);
+  const look = getLook(lookId);
 
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const qc = useQueryClient();
   const vault = useVault();
   const getToken = useServerFn(getElevenLabsToken);
@@ -107,6 +119,22 @@ function AiBubbleBody() {
 
   const status = conversation.status as "connected" | "disconnected" | string;
   const isSpeaking = conversation.isSpeaking;
+  const getOutputFrequency = useCallback(
+    () => (conversation as any).getOutputByteFrequencyData?.() as Uint8Array | undefined,
+    [conversation],
+  );
+
+  // Keep the agent aware of where the user is in the app without speaking.
+  useEffect(() => {
+    if (status !== "connected") return;
+    try {
+      (conversation as any).sendContextualUpdate?.(
+        `The user is now viewing the ${pathname} page in plan.It.`,
+      );
+    } catch {
+      /* non-fatal */
+    }
+  }, [pathname, status, conversation]);
 
   const start = useCallback(async (opts?: { text?: boolean }) => {
     setConnecting(true);
@@ -124,9 +152,9 @@ function AiBubbleBody() {
       }
       const { token, userId, isAdmin, email, sessionToken: st, conversationId } = await getToken({});
       sessionToken.current = st;
-      await conversation.startSession({
+      const base = {
         conversationToken: token,
-        connectionType: "webrtc",
+        connectionType: "webrtc" as const,
         // The session token is what authorizes every tool call server-side;
         // user_id is informational only.
         dynamicVariables: {
@@ -138,14 +166,29 @@ function AiBubbleBody() {
           // Threaded into every tool webhook payload so admin/voice logs
           // can correlate tool calls back to one conversation.
           conversation_id: conversationId,
+          assistant_name: look.name,
+          assistant_role: look.role,
         },
-      } as any);
+      };
+      // Voice/persona overrides only apply when enabled on the agent; retry
+      // without them so a locked-down agent still connects.
+      try {
+        await conversation.startSession({
+          ...base,
+          overrides: {
+            tts: { voiceId: look.voiceId },
+            agent: { prompt: { prompt: look.persona } },
+          },
+        } as any);
+      } catch {
+        await conversation.startSession(base as any);
+      }
     } catch (e: any) {
       toast.error("Couldn\u2019t start voice", { description: e?.message ?? String(e) });
     } finally {
       setConnecting(false);
     }
-  }, [conversation, getToken]);
+  }, [conversation, getToken, look]);
 
   const stop = useCallback(async () => {
     await conversation.endSession();
@@ -153,6 +196,7 @@ function AiBubbleBody() {
     sessionToken.current = null;
     if (st) { try { await endSession({ data: { sessionToken: st } }); } catch {} }
     setTranscript([]);
+    setFeedback(null);
   }, [conversation, endSession]);
 
   // Never leave a live microphone behind when the panel unmounts or the tab
