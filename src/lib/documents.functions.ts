@@ -350,8 +350,7 @@ export const updateActionable = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { id, ...patch } = data;
-    const payload: Record<string, unknown> = { ...patch };
-    if ("due_time" in patch) payload.all_day = !patch.due_time;
+    const payload = { ...patch, ...("due_time" in patch ? { all_day: !patch.due_time } : {}) };
     const { error } = await context.supabase
       .from("document_actionables")
       .update(payload)
