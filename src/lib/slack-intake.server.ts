@@ -79,6 +79,8 @@ export async function processSlackChannel(
   for (const msg of messages as SlackMessage[]) {
     if (oldest && msg.ts === oldest) continue;
     if (msg.bot_id || !msg.user) continue; // never react to Jessica's own posts
+    // Ignore Slack system chatter (joins, leaves, topic changes, pins…).
+    if (msg.subtype && msg.subtype !== "huddle_thread" && msg.subtype !== "thread_broadcast") continue;
     const { data: seen } = await s
       .from("slack_intake_log")
       .select("id")
