@@ -629,6 +629,24 @@ async function dispatch(
       if (error) throw new Error(error.message);
       return data;
     }
+    case "list_assistant_looks": {
+      const { ASSISTANT_LOOKS } = await import("@/lib/assistant-looks");
+      const { data } = await s.from("profiles").select("assistant_look").eq("user_id", user_id).maybeSingle();
+      return {
+        current: data?.assistant_look ?? "atlas",
+        looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+      };
+    }
+    case "set_assistant_look": {
+      const { matchLook, lookReadback } = await import("@/lib/assistant-looks");
+      const raw = String(required(args.look));
+      const look = matchLook(raw);
+      if (!look) return { ok: false, error: `Unknown look "${raw}". Available: Atlas, Juniper, Orion, Aurora.` };
+      const { error } = await s.from("profiles")
+        .upsert({ user_id, assistant_look: look.id }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
+      return { ok: true, look: look.id, spoken_confirmation: lookReadback(look) };
+    }
     case "list_vault_items": {
       const [pri, exp, paw, tsk, gro] = await Promise.all([
         own(s.from("priorities").select("*").eq("is_private", true)),

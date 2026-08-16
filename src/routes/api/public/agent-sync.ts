@@ -36,6 +36,8 @@ const DISPATCHER_TOOLS = [
   "list_documents","get_document_link",
   // profile
   "get_profile","update_profile",
+  // assistant appearance ("Looks")
+  "list_assistant_looks","set_assistant_look",
   // appointments
   "create_appointment","update_appointment","complete_appointment","delete_appointment",
   // priorities
@@ -92,6 +94,10 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     address: { type: "string" }, birthday: ISO_DATE,
     timezone: { type: "string" }, pronouns: { type: "string" }, notes: { type: "string" },
   } },
+  list_assistant_looks: { properties: {} },
+  set_assistant_look: { properties: {
+    look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
+  }, required: ["look"] },
   // appointments
   create_appointment: { properties: {
     title: { type: "string" }, starts_at: ISO_TS, ends_at: ISO_TS,
@@ -318,6 +324,8 @@ function describeTool(name: string): string {
     get_document_link: "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
     list_vault_items: "List all items flagged private across every list.",
     get_profile: "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",
+    list_assistant_looks: "List the available assistant avatar 'Looks' (Atlas, Juniper, Orion, Aurora) and which one is currently selected.",
+    set_assistant_look: "Change the assistant's avatar 'Look' by name or id. Returns spoken_confirmation — read that sentence back to the user verbatim so they hear the change confirmed.",
     update_profile: "Update one or more profile fields. Args may include any of: full_name, preferred_name, email, phone, address, birthday (YYYY-MM-DD), timezone, pronouns, notes. Only send keys that change.",
     create_appointment: "Create an appointment. Required: title, starts_at (ISO). Optional: ends_at, location, notes, all_day, recurrence (none|daily|weekly|monthly|yearly|custom), recur_interval, byweekday[].",
     update_appointment: "Update fields on an appointment by id.",

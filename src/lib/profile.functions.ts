@@ -14,6 +14,19 @@ const ProfileSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
 });
 
+const LOOK_IDS = ["atlas", "juniper", "orion", "aurora"] as const;
+
+export const setAssistantLook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ look: z.enum(LOOK_IDS) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("profiles")
+      .upsert({ user_id: context.userId, assistant_look: data.look }, { onConflict: "user_id" });
+    if (error) throw new Error(error.message);
+    return { ok: true, look: data.look };
+  });
+
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
