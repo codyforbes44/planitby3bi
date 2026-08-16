@@ -12,8 +12,12 @@ import {
   lookReadback,
   matchLook,
   resolveLook,
-  type AssistantLookId,
+  allLooks,
+  registerCustomLooks,
+  type CustomLook,
 } from "@/lib/assistant-looks";
+import { listCustomLooks } from "@/lib/looks.functions";
+import { ManageLooksDialog } from "@/components/manage-looks-dialog";
 import { useVault } from "@/stores/vault";
 import {
   Mic,
@@ -26,6 +30,7 @@ import {
   Hand,
   Palette,
   Check,
+  Settings2,
   CircleDot,
   CircleCheck,
   CircleX,
@@ -60,7 +65,8 @@ function AiBubbleBody() {
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [looksOpen, setLooksOpen] = useState(false);
-  const [look, setLook] = useState<AssistantLookId>(DEFAULT_LOOK);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
   // session private-read access.
   const [pinPrompt, setPinPrompt] = useState(false);
@@ -74,6 +80,7 @@ function AiBubbleBody() {
   const endSession = useServerFn(endVoiceSession);
   const fetchProfile = useServerFn(getMyProfile);
   const saveLook = useServerFn(setAssistantLook);
+  const fetchLooks = useServerFn(listCustomLooks);
   const wasConnected = useRef(false);
   const sessionToken = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -83,6 +90,32 @@ function AiBubbleBody() {
     queryFn: () => fetchProfile({}),
     staleTime: 60_000,
   });
+
+  const looksQuery = useQuery({
+    queryKey: ["assistant-looks"],
+    queryFn: () => fetchLooks({}),
+    staleTime: 60_000,
+  });
+
+  const customLooks = useMemo<CustomLook[]>(
+    () =>
+      ((looksQuery.data as any[]) ?? [])
+        .filter((r) => r.image_url)
+        .map((r) => ({
+          id: r.id as string,
+          name: r.name as string,
+          tagline: (r.tagline as string) ?? "Custom look",
+          image: r.image_url as string,
+          accent: (["primary", "accent", "secondary"].includes(r.accent)
+            ? r.accent
+            : "primary") as CustomLook["accent"],
+          custom: true,
+        })),
+    [looksQuery.data],
+  );
+
+  // Make custom looks resolvable everywhere (avatar, voice matching).
+  registerCustomLooks(customLooks);
 
   useEffect(() => {
     const saved = (profile.data as any)?.assistant_look;
@@ -94,7 +127,7 @@ function AiBubbleBody() {
   }, []);
 
   const applyLook = useCallback(
-    async (id: AssistantLookId) => {
+    async (id: string) => {
       setLook(id);
       try {
         await saveLook({ data: { look: id } });
@@ -119,13 +152,20 @@ function AiBubbleBody() {
         setLooksOpen(true);
         return JSON.stringify({
           current: look,
-          looks: ASSISTANT_LOOKS.map((l) => ({ id: l.id, name: l.name, tagline: l.tagline })),
+          looks: allLooks().map((l) => ({
+            id: l.id,
+            name: l.name,
+            tagline: l.tagline,
+            custom: !!l.custom,
+          })),
         });
       },
       set_assistant_look: async ({ look: requested }: { look: string }) => {
         const match = matchLook(String(requested ?? ""));
         if (!match)
-          return `Unknown look. Available: ${ASSISTANT_LOOKS.map((l) => l.name).join(", ")}.`;
+          return `Unknown look. Available: ${allLooks()
+            .map((l) => l.name)
+            .join(", ")}.`;
         const readback = await applyLook(match.id);
         pushActivity(`look \u2192 ${match.name}`, "done");
         toast.success(readback);
@@ -435,8 +475,8 @@ function AiBubbleBody() {
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Looks
               </div>
-              <ul className="grid grid-cols-4 gap-3 sm:max-w-md">
-                {ASSISTANT_LOOKS.map((l) => (
+              <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 sm:max-w-xl">
+                {allLooks().map((l) => (
                   <li key={l.id}>
                     <button
                       type="button"
@@ -463,11 +503,28 @@ function AiBubbleBody() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-muted-foreground">
+                  Or say “switch your look to {ASSISTANT_LOOKS[2].name}.”
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setManageOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  <Settings2 className="h-3.5 w-3.5" /> Manage &amp; upload Looks
+                </button>
+              </div>
             </div>
           )}
+
+          <ManageLooksDialog
+            open={manageOpen}
+            onOpenChange={setManageOpen}
+            customLooks={customLooks}
+            currentLook={look}
+            onSelect={(id) => void applyLook(id)}
+          />
 
           <div
             ref={scrollRef}

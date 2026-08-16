@@ -104,6 +104,39 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_looks: {
+        Row: {
+          accent: string
+          created_at: string
+          id: string
+          name: string
+          storage_path: string
+          tagline: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          accent?: string
+          created_at?: string
+          id?: string
+          name: string
+          storage_path: string
+          tagline?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          accent?: string
+          created_at?: string
+          id?: string
+          name?: string
+          storage_path?: string
+          tagline?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       calls: {
         Row: {
           batch_id: string | null
