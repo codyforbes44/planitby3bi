@@ -43,6 +43,7 @@ const DISPATCHER_TOOLS = [
   // documents
   "list_documents",
   "get_document_link",
+  "read_document",
   // profile
   "get_profile",
   "update_profile",
@@ -177,6 +178,31 @@ const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
   },
   list_assistant_looks: { properties: {} },
+  // documents
+  list_documents: {
+    properties: {
+      category: {
+        type: "string",
+        enum: [
+          "bill", "receipt", "statement", "insurance", "tax",
+          "contract", "id", "medical", "vehicle", "other",
+        ],
+      },
+      search: { type: "string", description: "Match against the document title" },
+    },
+  },
+  get_document_link: { properties: { id: ID }, required: ["id"] },
+  read_document: {
+    properties: {
+      id: ID,
+      question: {
+        type: "string",
+        description:
+          "What to find out from the document. Omit for a general summary of amounts, dates and actions.",
+      },
+    },
+    required: ["id"],
+  },
   set_assistant_look: {
     properties: {
       look: { type: "string", description: "Look name or id: atlas, juniper, orion, or aurora" },
@@ -737,6 +763,8 @@ function describeTool(name: string): string {
       "List uploaded documents (bills, receipts, statements). Optional args: category (bill|receipt|statement|insurance|tax|contract|id|medical|vehicle|other), search (title contains).",
     get_document_link:
       "Get a temporary secure download link for a document. Required: id (from list_documents). Link expires in 10 minutes.",
+    read_document:
+      "Read the actual contents of an uploaded document and answer about it. Required: id (from list_documents). Optional: question (e.g. 'what is the total due and when?'). Works for PDFs, photos/scans, and plain-text/CSV files; for Word/Excel files use get_document_link instead. Use this whenever the user asks what a document says, its amounts, dates, or terms.",
     list_vault_items: "List all items flagged private across every list.",
     get_profile:
       "Read the user's profile (full_name, preferred_name, email, phone, address, birthday, timezone, pronouns, notes).",

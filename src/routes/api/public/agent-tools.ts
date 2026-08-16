@@ -279,6 +279,80 @@ function json(body: unknown, status = 200) {
 
 // ---------- Dispatcher ----------
 type Admin = Awaited<ReturnType<typeof loadAdmin>>;
+
+const TEXT_MIMES = /^(text\/|application\/(json|csv|xml))/i;
+
+function toBase64(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("base64");
+}
+
+/**
+ * Extract / answer questions about a stored document using the Lovable AI
+ * Gateway. PDFs go through as file blocks, images as image_url blocks, plain
+ * text is inlined. Office formats are not inline-readable by chat models.
+ */
+async function readFileWithAi(input: {
+  bytes: Uint8Array;
+  mime: string;
+  fileName: string;
+  question: string;
+}): Promise<string> {
+  const { bytes, mime, fileName, question } = input;
+  if (!bytes.length) throw new Error("document file is empty");
+
+  let content: any[];
+  if (TEXT_MIMES.test(mime)) {
+    const text = new TextDecoder().decode(bytes).slice(0, 120_000);
+    content = [{ type: "text", text: `${question}\n\n--- ${fileName} ---\n${text}` }];
+  } else if (mime.startsWith("image/")) {
+    content = [
+      { type: "text", text: question },
+      {
+        type: "image_url",
+        image_url: { url: `data:${mime};base64,${toBase64(bytes)}` },
+      },
+    ];
+  } else if (mime === "application/pdf") {
+    content = [
+      { type: "text", text: question },
+      {
+        type: "file",
+        file: { filename: fileName, file_data: `data:${mime};base64,${toBase64(bytes)}` },
+      },
+    ];
+  } else {
+    throw new Error(
+      `This file type (${mime}) can't be read aloud. Only PDFs, images, and plain-text files can be analysed — use get_document_link so the user can open it.`,
+    );
+  }
+
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) throw new Error("AI is not configured");
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
+    body: JSON.stringify({
+      model: "google/gemini-3.6-flash",
+      messages: [
+        {
+          role: "system",
+          content:
+            "You read the user's stored documents and answer in plain, spoken-friendly language. Be specific about amounts, dates and required actions. Keep it under 150 words unless asked for detail. If the answer is not in the document, say so.",
+        },
+        { role: "user", content },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`AI document read failed [${res.status}]: ${body.slice(0, 500)}`);
+  }
+  const out: any = await res.json();
+  const answer = out?.choices?.[0]?.message?.content;
+  if (!answer) throw new Error("AI returned no content for this document");
+  return typeof answer === "string" ? answer : JSON.stringify(answer);
+}
+
 async function loadAdmin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -657,7 +731,44 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         expires_in_seconds: 600,
       };
     }
+    case "read_document": {
+      const { data: row, error } = await own(
+        s
+          .from("documents")
+          .select("id,title,file_name,mime_type,storage_path")
+          .is("deleted_at", null)
+          .eq("is_private", false)
+          .eq("id", required(args.id)),
+      ).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("document not found");
+      const { data: blob, error: dErr } = await s.storage
+        .from("documents")
+        .download(row.storage_path);
+      if (dErr || !blob) throw new Error(dErr?.message ?? "could not download document");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const mime = row.mime_type ?? "application/octet-stream";
+      const question =
+        typeof args.question === "string" && args.question.trim()
+          ? args.question.trim()
+          : "Summarize this document. Include any amounts, dates, deadlines, account or reference numbers, and required actions.";
+      const answer = await readFileWithAi({
+        bytes,
+        mime,
+        fileName: row.file_name,
+        question,
+      });
+      return {
+        id: row.id,
+        title: row.title,
+        file_name: row.file_name,
+        mime_type: mime,
+        question,
+        answer,
+      };
+    }
     case "read_vault_note": {
+      // (see read_document above for file content extraction)
       const { data, error } = await own(
         s
           .from("vault_notes")
