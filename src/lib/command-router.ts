@@ -469,6 +469,7 @@ export const TABLE_FOR: Record<CommandCategory, string> = {
   call: "calls",
   vault: "vault_notes",
   document: "documents",
+  prompt: "agent_settings",
 };
 
 
@@ -483,6 +484,7 @@ export const TITLE_COLUMN: Record<CommandCategory, string> = {
   call: "contact_name",
   vault: "title",
   document: "title",
+  prompt: "prompt_extra",
 };
 
 export function buildDraft(
