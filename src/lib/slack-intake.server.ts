@@ -27,6 +27,8 @@ import {
 
 const DOC_BUCKET = "documents";
 const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
+/** How many prior turns of a Slack thread Jessica gets as memory. */
+const THREAD_MEMORY = 20;
 
 export type SlackEvent = {
   type?: string;
@@ -173,6 +175,52 @@ const ENTITY_FOR: Record<string, string> = {
   contact: "contacts",
   grocery: "grocery_items",
 };
+
+/**
+ * Answer a free-form Slack message with the shared assistant brain: same
+ * system prompt and same tool catalog the voice agent runs on, so Jessica
+ * knows the user's whole platform state and can hold a real conversation.
+ * Thread turns are persisted so follow-ups keep context.
+ */
+async function converse(
+  s: Admin,
+  userId: string,
+  channel: string,
+  threadTs: string,
+  message: string,
+): Promise<{ text: string; tools: string[] }> {
+  const { askAssistant } = await import("@/lib/assistant-brain.server");
+  const { data: prior } = await s
+    .from("slack_thread_turns")
+    .select("role,content,created_at")
+    .eq("channel", channel)
+    .eq("thread_ts", threadTs)
+    .order("created_at", { ascending: true })
+    .limit(THREAD_MEMORY);
+  const history = (prior ?? []).map((t: any) => ({
+    role: t.role === "assistant" ? ("assistant" as const) : ("user" as const),
+    content: String(t.content),
+  }));
+  const result = await askAssistant({
+    userId,
+    message,
+    history,
+    channel: "slack",
+    conversationId: `slack:${channel}:${threadTs}`,
+  });
+  await s.from("slack_thread_turns").insert([
+    { user_id: userId, channel, thread_ts: threadTs, role: "user", content: message.slice(0, 4000) },
+    {
+      user_id: userId,
+      channel,
+      thread_ts: threadTs,
+      role: "assistant",
+      content: result.text.slice(0, 4000),
+      tools: result.tools,
+    },
+  ]);
+  return { text: result.text, tools: result.tools };
+}
 
 async function say(channel: string, thread: string | undefined, text: string): Promise<void> {
   try {
