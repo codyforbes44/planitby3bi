@@ -1578,6 +1578,9 @@ export type Database = {
           email: string
           label: string
           notes: string
+          persona_email: string
+          persona_name: string
+          phone_number: string
           phone_number_id: string
           plan: string
           status: string
@@ -1677,17 +1680,32 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
         Returns: undefined
       }
-      admin_set_agent_assignment: {
-        Args: {
-          _active?: boolean
-          _agent_id: string
-          _label?: string
-          _notes?: string
-          _phone_number_id?: string
-          _user: string
-        }
-        Returns: undefined
-      }
+      admin_set_agent_assignment:
+        | {
+            Args: {
+              _active?: boolean
+              _agent_id: string
+              _label?: string
+              _notes?: string
+              _phone_number_id?: string
+              _user: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              _active?: boolean
+              _agent_id: string
+              _label?: string
+              _notes?: string
+              _persona_email?: string
+              _persona_name?: string
+              _phone_number?: string
+              _phone_number_id?: string
+              _user: string
+            }
+            Returns: undefined
+          }
       advance_recurrence: { Args: { _d: string; _r: string }; Returns: string }
       current_entitlements: {
         Args: never
