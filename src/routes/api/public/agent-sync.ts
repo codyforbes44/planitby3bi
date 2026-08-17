@@ -187,10 +187,23 @@ export const Route = createFileRoute("/api/public/agent-sync")({
           "@/lib/agent-settings.server"
         );
         // Default platform agent + every agent an admin assigned to a user, so
-        // per-user agents always run the same tools and prompt.
-        const targetPairs = await syncTargets();
+        // per-user agents always run the same tools and prompt. `?user=<uuid>`
+        // narrows the sync to a single account, which is what an individual
+        // saving their own Agent Studio settings needs — one user's edit must
+        // never republish another account's agent.
+        const scopedUser = new URL(request.url).searchParams.get("user");
+        const allTargets = await syncTargets();
+        const targetPairs = scopedUser
+          ? allTargets.filter((t) => t.userId === scopedUser)
+          : allTargets;
         const targets = targetPairs.map((t) => t.agentId);
         const AGENT = agentId();
+
+        if (scopedUser && targetPairs.length === 0) {
+          // No dedicated agent for this account yet: their saved settings still
+          // drive Slack, email and the in-app assistant, so this is not an error.
+          return json({ ok: true, scoped_user: scopedUser, agents: [], tool_upsert: [], no_agent: true });
+        }
 
         // 1) Upsert each canonical tool in the workspace tool registry.
         const existing = await listAllTools(apiKey);
@@ -199,6 +212,14 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const resolved: { name: string; id: string; action: string }[] = [];
         const errors: { name: string; error: string }[] = [];
         for (const def of defs) {
+          // Tool definitions are workspace-wide; a per-user save only needs the
+          // existing ids so it can re-point that user's agent.
+          if (scopedUser) {
+            const found = byName.get(def.name);
+            if (found) resolved.push({ name: def.name, id: found.id, action: "kept-existing" });
+            else errors.push({ name: def.name, error: "tool not registered yet" });
+            continue;
+          }
           try {
             const found = byName.get(def.name);
             if (found) {
