@@ -326,14 +326,37 @@ export async function handleSlackEvent(
       const command: ParsedCommand | null = parseCommand(text, { areas });
       if (!command) {
         if (isDm || mentioned) {
-          await say(
-            channel,
-            thread,
-            `I couldn't spot a command in that. Try one of these:\n${commandHelp(areas)
-              .map((l) => `• ${l}`)
-              .join("\n")}`,
-          );
-          outcome = { ...outcome, status: "skipped", detail: "No command recognised." };
+          // No shorthand command — talk it through with the shared brain, which
+          // sees the same platform snapshot and tools as voice.
+          try {
+            const answer = await converse(s, userId, channel, thread ?? String(event.ts), text);
+            await say(channel, thread, answer.text);
+            outcome = {
+              ...outcome,
+              command: "chat",
+              status: "done",
+              detail: answer.tools.length
+                ? `Answered conversationally (used ${answer.tools.join(", ")}).`
+                : "Answered conversationally.",
+            };
+          } catch (e) {
+            console.error("slack brain failed", e instanceof Error ? e.message : e);
+            await say(
+              channel,
+              thread,
+              `I couldn't think that one through just now. You can also use a shorthand command:\n${commandHelp(
+                areas,
+              )
+                .map((l) => `• ${l}`)
+                .join("\n")}`,
+            );
+            outcome = {
+              ...outcome,
+              command: "chat",
+              status: "error",
+              detail: `Conversation failed: ${e instanceof Error ? e.message : String(e)}`,
+            };
+          }
         } else {
           // Plain channel chatter — stay quiet, but record that it arrived.
           return ignore("Channel chatter with no command and no mention.");
