@@ -471,6 +471,7 @@ export const TABLE_FOR: Record<CommandCategory, string> = {
   document: "documents",
 };
 
+
 /** The column that holds the human title for each category. */
 export const TITLE_COLUMN: Record<CommandCategory, string> = {
   task: "title",
