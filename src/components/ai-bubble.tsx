@@ -456,6 +456,19 @@ function AiBubbleBody() {
     };
   }, [open]);
 
+  // Closing the chat window always terminates the live voice session.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      return;
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      void stop();
+    }
+  }, [open, stop]);
+
   return (
     <>
       {!open && (
