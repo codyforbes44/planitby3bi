@@ -21,6 +21,8 @@ import {
 } from "@/lib/agent-catalog";
 
 const MODEL = "openai/gpt-5.6-sol";
+/** Model the shared brain answers with (surfaced in the admin Slack banner). */
+export const BRAIN_MODEL = MODEL;
 const MAX_TURNS = 20;
 
 export type BrainTurn = { role: "user" | "assistant"; content: string };
