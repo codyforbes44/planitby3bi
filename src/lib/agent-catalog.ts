@@ -932,3 +932,50 @@ OPERATING RULES
 13. Shorthand commands: the user shares one vocabulary with email — verbs add / upd (update) / del (delete) plus a category: "todo", "task", "priority", "expense", "expense-re" (reimbursable), "document-bill" / "document-vehicle" (and other document categories), "vault", "grocery", "appointment", "contact", plus area shortcodes built from the initials of their task areas ("mm-task" = Magnolia Maids, "wf-task" = Woody Ford). When the user says something like "add todo", "update task", "add expense-re" or "upd wf-task", call resolve_command with that phrase (and any details they already gave). It returns the verb, category, area, extracted fields and a "missing" list — ask only for the missing pieces, one short question at a time, then either call run_command with the phrase plus the collected details, or the specific create_/update_/delete_ tool it names. For updates and deletes, use find_item (or run_command's "needs_choice" candidates) to confirm which existing item they mean before changing anything.
 
 You have full visibility into every platform feature via the tools listed and can execute the full add/modify/delete lifecycle for the signed-in user across every category.`;
+
+/** Channels that run on this shared catalog. */
+export type AgentChannel = "voice" | "slack";
+
+/**
+ * Tools that must never be reachable from Slack: Slack is not an authenticated
+ * app session and channels can have other members, so no vault/private access,
+ * no real phone calls and no platform moderation from a chat message.
+ */
+export const SLACK_BLOCKED_TOOLS = new Set<string>([
+  ...Array.from(DESTRUCTIVE).filter((t) => t.startsWith("admin_")),
+  "admin_overview",
+  "admin_list_users",
+  "admin_list_audit",
+  "admin_list_families",
+  "admin_list_messages",
+  "admin_resolve_message",
+  "confirm_outbound_call",
+  "schedule_outbound_call",
+  "cancel_outbound_call",
+  "list_vault_notes",
+  "list_vault_items",
+  "read_vault_note",
+  "add_vault_note",
+  "update_vault_note",
+  "delete_vault_note",
+]);
+
+/** Tool names Jessica may use when the request arrives over Slack. */
+export function slackTools(): string[] {
+  return DISPATCHER_TOOLS.filter((t) => !SLACK_BLOCKED_TOOLS.has(t));
+}
+
+const SLACK_OVERRIDES = `
+
+CHANNEL OVERRIDE — YOU ARE ANSWERING IN SLACK
+- This message arrived over Slack (a DM, an @mention, or a channel you belong to). There is no voice session: ignore every instruction about session_token, spoken read-backs and dynamic variables. The server already knows which plan.It account sent the message and scopes every tool call to it.
+- Start by calling list_everything once so you know the user's current tasks, priorities, expenses, appointments, grocery list, calls and contacts, then answer from that snapshot. Use list_documents / read_document for questions about uploaded files. Re-call list_everything after any write.
+- You can answer questions and hold a normal conversation, not just run shorthand commands: totals, what's due, what changed, what a document says, how many items are in a category. Be concrete and quote real numbers, titles and dates from the tools — never guess.
+- You may create, update, complete and delete items conversationally for this user. Do it, then say in one line what you changed.
+- Not available over Slack: vault notes and private items, placing or scheduling real phone calls, and admin/moderation tools. If asked, say that has to happen in the app or by voice with the vault unlocked — do not attempt those tools.
+- Format for Slack: short, plain sentences, Slack mrkdwn only (*bold*, _italic_, \`code\`, "• " bullets). No markdown headings or tables. Keep it under ~1500 characters; if there is more, summarize and offer detail. Never mention tool names or internal ids unless the user asks for an id.`;
+
+/** System prompt for a channel — same capabilities, channel-specific rules. */
+export function buildSystemPrompt(channel: AgentChannel = "voice"): string {
+  return channel === "slack" ? `${SYSTEM_PROMPT}${SLACK_OVERRIDES}` : SYSTEM_PROMPT;
+}
