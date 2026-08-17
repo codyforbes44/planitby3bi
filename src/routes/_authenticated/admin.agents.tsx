@@ -277,12 +277,38 @@ function AgentsPage() {
                     spellCheck={false}
                   />
                 </Field>
-                <Field label="Phone number ID" hint="Optional — falls back to the shared plan.It number.">
+                <Field label="Phone number ID" hint="Optional — the ElevenLabs number this agent calls from.">
                   <Input
                     value={draft.phoneNumberId}
                     onChange={(e) => setDraft({ ...draft, phoneNumberId: e.target.value })}
                     placeholder="phnum_…"
                     className="font-mono text-xs"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field label="Assistant name" hint="Shown to this user, e.g. “Jessica”. Blank = Plan.It Assistant.">
+                  <Input
+                    value={draft.personaName}
+                    onChange={(e) => setDraft({ ...draft, personaName: e.target.value })}
+                    placeholder="Plan.It Assistant"
+                  />
+                </Field>
+                <Field label="Assistant phone" hint="Display number for the contact card, in E.164.">
+                  <Input
+                    value={draft.phoneNumber}
+                    onChange={(e) => setDraft({ ...draft, phoneNumber: e.target.value })}
+                    placeholder="+18175338844"
+                    inputMode="tel"
+                    className="font-mono text-xs"
+                  />
+                </Field>
+                <Field label="Assistant email" hint="Mailbox this user's assistant replies from.">
+                  <Input
+                    value={draft.personaEmail}
+                    onChange={(e) => setDraft({ ...draft, personaEmail: e.target.value })}
+                    placeholder="assistant@example.com"
+                    inputMode="email"
                     autoCapitalize="none"
                     spellCheck={false}
                   />
