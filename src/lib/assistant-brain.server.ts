@@ -14,11 +14,10 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { publicBaseUrl, toolWebhookUrl } from "@/lib/agent-config";
 import {
   ARG_SCHEMAS,
-  buildSystemPrompt,
   describeTool,
-  slackTools,
   type AgentChannel,
 } from "@/lib/agent-catalog";
+import { allowedTools, composeSystemPrompt } from "@/lib/agent-settings.server";
 
 const MODEL = "openai/gpt-5.6-sol";
 /** Model the shared brain answers with (surfaced in the admin Slack banner). */
@@ -112,7 +111,10 @@ export async function askAssistant(opts: {
   });
 
   const used: string[] = [];
-  const names = slackTools();
+  // User-editable configuration: their prompt/personality/knowledge plus the
+  // tools they left enabled for this channel.
+  const { prompt, config } = await composeSystemPrompt(channel, opts.userId);
+  const names = allowedTools(channel, config);
   const tools = Object.fromEntries(
     names.map((name) => [
       name,
@@ -132,7 +134,7 @@ export async function askAssistant(opts: {
   );
 
   const system = [
-    buildSystemPrompt(channel),
+    prompt,
     `\nRUNTIME CONTEXT\n- Current time: ${new Date().toISOString()} (UTC). Resolve relative dates against the user's timezone from get_profile / list_everything.\n- App URL: ${publicBaseUrl()}`,
     opts.context ? `- ${opts.context}` : "",
   ].join("\n");
