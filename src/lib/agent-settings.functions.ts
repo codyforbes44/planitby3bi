@@ -72,14 +72,17 @@ export const saveAgentSettings = createServerFn({ method: "POST" })
       .from("agent_settings")
       .upsert(patch as never, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
-    // Push the new prompt/tools to the ElevenLabs voice agent right away so
-    // voice and the in-app chatbot match Slack without waiting for the cron.
+    // Push the new prompt/tools to this user's own ElevenLabs voice agent right
+    // away so voice and the in-app chatbot match Slack without waiting for the
+    // cron. Scoped to the caller so one user's edit never republishes another
+    // account's agent; users without a dedicated agent simply get no-op sync.
     let synced = false;
     try {
       const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
       const { publicBaseUrl } = await import("@/lib/agent-config");
       if (token) {
-        const res = await fetch(`${publicBaseUrl()}/api/public/agent-sync`, {
+        const url = `${publicBaseUrl()}/api/public/agent-sync?user=${encodeURIComponent(context.userId)}`;
+        const res = await fetch(url, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
         });
