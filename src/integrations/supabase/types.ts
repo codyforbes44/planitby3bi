@@ -49,6 +49,9 @@ export type Database = {
           created_at: string
           label: string | null
           notes: string | null
+          persona_email: string | null
+          persona_name: string | null
+          phone_number: string | null
           phone_number_id: string | null
           updated_at: string
           user_id: string
@@ -60,6 +63,9 @@ export type Database = {
           created_at?: string
           label?: string | null
           notes?: string | null
+          persona_email?: string | null
+          persona_name?: string | null
+          phone_number?: string | null
           phone_number_id?: string | null
           updated_at?: string
           user_id: string
@@ -71,6 +77,9 @@ export type Database = {
           created_at?: string
           label?: string | null
           notes?: string | null
+          persona_email?: string | null
+          persona_name?: string | null
+          phone_number?: string | null
           phone_number_id?: string | null
           updated_at?: string
           user_id?: string
