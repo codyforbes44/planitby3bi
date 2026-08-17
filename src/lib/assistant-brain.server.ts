@@ -10,7 +10,7 @@
  */
 import { createHmac } from "crypto";
 import { jsonSchema, stepCountIs, streamText, tool } from "ai";
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { createOpenAI } from "@ai-sdk/openai";
 import { publicBaseUrl, toolWebhookUrl } from "@/lib/agent-config";
 import {
   ARG_SCHEMAS,
@@ -101,7 +101,13 @@ export async function askAssistant(opts: {
   const channel: AgentChannel = opts.channel ?? "slack";
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
-  const provider = createLovableAiGatewayProvider(apiKey);
+  // OpenAI models with function tools must go through the gateway Responses
+  // API; chat completions rejects tools for this model family.
+  const provider = createOpenAI({
+    baseURL: "https://ai.gateway.lovable.dev/v1",
+    apiKey: "lovable-gateway",
+    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+  });
 
   const used: string[] = [];
   const names = channel === "slack" ? slackTools() : slackTools();
@@ -132,11 +138,15 @@ export async function askAssistant(opts: {
   const history = (opts.history ?? []).slice(-MAX_TURNS);
 
   const result = streamText({
-    model: provider(MODEL),
+    model: provider.responses(MODEL),
     system,
     messages: [...history, { role: "user" as const, content: opts.message }],
     tools,
     stopWhen: stepCountIs(50),
+    // The gateway Responses endpoint is stateless: history must be inlined.
+    providerOptions: { openai: { store: false } },
+    onError: ({ error }: { error: unknown }) =>
+      console.error("assistant brain stream error", error),
   });
 
   let text = "";
