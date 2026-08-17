@@ -5,7 +5,7 @@ import {
   Home, Star, Receipt, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, CalendarClock, Archive, ShoppingBasket, FolderCog, CreditCard,
   Shield, Lock, Phone, Contact, Trash2, Pin, PinOff, ChevronUp, ChevronDown, Check, SlidersHorizontal, RotateCcw,
-  FileText,
+  FileText, Bot,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,6 +47,7 @@ const sections: NavItem[] = [
   { key: "/trash", title: "Trash", icon: Trash2, to: "/trash" },
   { key: "/billing", title: "Billing", icon: CreditCard, to: "/billing" },
   { key: "/agent-profiles", title: "Agent profiles", icon: Contact, to: "/agent-profiles" },
+  { key: "/agent-studio", title: "Agent studio", icon: Bot, to: "/agent-studio" },
   { key: "/settings", title: "Settings", icon: SettingsIcon, to: "/settings" },
 ];
 // Suppress unused warnings on previously-imported icons that still serve as

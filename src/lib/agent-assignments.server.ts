@@ -64,3 +64,30 @@ export async function syncTargetAgentIds(): Promise<string[]> {
   }
   return Array.from(ids);
 }
+
+export type SyncTarget = { agentId: string; userId: string | null };
+
+/**
+ * Sync targets paired with the user they serve, so each assigned agent can be
+ * published with that user's own prompt, personality and enabled tools. The
+ * default platform agent has no owner (userId null) and gets the base config.
+ */
+export async function syncTargets(): Promise<SyncTarget[]> {
+  const out: SyncTarget[] = [{ agentId: agentId(), userId: null }];
+  const seen = new Set<string>([agentId()]);
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("agent_assignments")
+      .select("agent_id, user_id")
+      .eq("active", true);
+    for (const row of data ?? []) {
+      if (!row.agent_id || seen.has(row.agent_id)) continue;
+      seen.add(row.agent_id);
+      out.push({ agentId: row.agent_id, userId: row.user_id ?? null });
+    }
+  } catch {
+    /* fall back to the default agent only */
+  }
+  return out;
+}
