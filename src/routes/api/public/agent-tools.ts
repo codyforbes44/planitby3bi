@@ -34,6 +34,12 @@ const ENVELOPE = z.object({
   session_token: z.string().min(16).optional().nullable(),
   args: z.record(z.string(), z.any()).optional().default({}),
   conversation_id: z.string().optional().nullable(),
+  /**
+   * Channel the call originates from. "slack" is a trusted server-to-server
+   * call from Jessica's Slack brain: the acting user is known, but the session
+   * is never treated as vault-unlocked and channel-blocked tools are refused.
+   */
+  channel: z.enum(["voice", "slack"]).optional().nullable(),
 });
 
 type Envelope = z.infer<typeof ENVELOPE> & { user_id: string };
@@ -112,7 +118,8 @@ export const Route = createFileRoute("/api/public/agent-tools")({
           vaultUnlocked = resolved.vault_unlocked;
         } else if (trusted && parsed.user_id) {
           userId = parsed.user_id;
-          vaultUnlocked = true; // trusted harness path
+          // Trusted harness path is fully unlocked; Slack never is.
+          vaultUnlocked = parsed.channel !== "slack";
         }
         if (!userId) {
           return json({
@@ -137,6 +144,17 @@ export const Route = createFileRoute("/api/public/agent-tools")({
 
         const started = Date.now();
         try {
+          if (parsed.channel === "slack") {
+            const { SLACK_BLOCKED_TOOLS } = await import("@/lib/agent-catalog");
+            if (SLACK_BLOCKED_TOOLS.has(payload.tool)) {
+              return json({
+                ok: false,
+                code: "channel_blocked",
+                error: `${payload.tool} is not available over Slack`,
+                hint: "Tell the user this has to happen in the app or by voice with the vault unlocked.",
+              });
+            }
+          }
           if (PRIVATE_TOOLS.has(payload.tool) || payload.args?.include_private === true) {
             if (!vaultUnlocked) throw new Error("Vault locked — private access is not unlocked");
           }
