@@ -333,23 +333,26 @@ export async function handleSlackEvent(
       const areas = await loadAreas(s, userId);
       // "find <words>" / "search <words>": one sweep across every category.
       const searchTerm = parseSearchCommand(text);
+      const command: ParsedCommand | null =
+        searchTerm === null ? parseCommand(text, { areas }) : null;
       if (searchTerm !== null) {
         if (!searchTerm) {
           await say(channel, thread, "What should I search for? Try `find water bill`.");
-          return await record(s, { ...outcome, command: "find", status: "skipped", detail: "Empty search term." });
+          outcome = { ...outcome, command: "find", status: "skipped", detail: "Empty search term." };
+        } else {
+          const { searchEverything, formatSearchReply } = await import(
+            "@/lib/global-search.server"
+          );
+          const result = await searchEverything(s, userId, searchTerm);
+          await say(channel, thread, formatSearchReply(result));
+          outcome = {
+            ...outcome,
+            command: "find",
+            status: "done",
+            detail: `Searched all categories for “${searchTerm}” — ${result.total} match(es).`,
+          };
         }
-        const { searchEverything, formatSearchReply } = await import("@/lib/global-search.server");
-        const result = await searchEverything(s, userId, searchTerm);
-        await say(channel, thread, formatSearchReply(result));
-        return await record(s, {
-          ...outcome,
-          command: "find",
-          status: "done",
-          detail: `Searched all categories for “${searchTerm}” — ${result.total} match(es).`,
-        });
-      }
-      const command: ParsedCommand | null = parseCommand(text, { areas });
-      if (!command) {
+      } else if (!command) {
         if (isDm || mentioned) {
           // No shorthand command — talk it through with the shared brain, which
           // sees the same platform snapshot and tools as voice.
