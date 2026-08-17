@@ -191,6 +191,11 @@ export type AgentAssignmentRow = {
   status: string | null;
   agent_id: string | null;
   phone_number_id: string | null;
+  /** Outbound number the assistant calls from, in E.164. */
+  phone_number: string | null;
+  /** Per-user assistant display name + mailbox (no shared persona). */
+  persona_name: string | null;
+  persona_email: string | null;
   label: string | null;
   notes: string | null;
   active: boolean;
@@ -225,6 +230,9 @@ export const setAgentAssignment = createServerFn({ method: "POST" })
         userId: z.string().uuid(),
         agentId: z.string().trim().min(6),
         phoneNumberId: z.string().trim().nullable().optional(),
+        phoneNumber: z.string().trim().max(40).nullable().optional(),
+        personaName: z.string().trim().max(80).nullable().optional(),
+        personaEmail: z.string().trim().max(160).nullable().optional(),
         label: z.string().trim().max(80).nullable().optional(),
         notes: z.string().trim().max(500).nullable().optional(),
         active: z.boolean().default(true),
@@ -237,6 +245,9 @@ export const setAgentAssignment = createServerFn({ method: "POST" })
       _user: data.userId,
       _agent_id: data.agentId,
       _phone_number_id: data.phoneNumberId ?? null,
+      _phone_number: data.phoneNumber ?? null,
+      _persona_name: data.personaName ?? null,
+      _persona_email: data.personaEmail ?? null,
       _label: data.label ?? null,
       _notes: data.notes ?? null,
       _active: data.active,
