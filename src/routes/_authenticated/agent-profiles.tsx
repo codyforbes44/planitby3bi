@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Contact, Mail, Phone, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  AGENT_CONTACTS,
+  builtinAgentContacts,
   formatPhone,
   type AgentContactRow,
 } from "@/lib/agent-contacts";
@@ -18,6 +18,7 @@ import {
   createAgentContact,
   updateAgentContact,
   deleteAgentContact,
+  getMyAgentIdentity,
 } from "@/lib/agent-contacts.functions";
 
 export const Route = createFileRoute("/_authenticated/agent-profiles")({
@@ -45,6 +46,7 @@ const emptyDraft: Draft = { name: "", role: "", phone: "", email: "" };
 function AgentProfilesPage() {
   const qc = useQueryClient();
   const fetchAll = useServerFn(listAgentContacts);
+  const fetchIdentity = useServerFn(getMyAgentIdentity);
   const create = useServerFn(createAgentContact);
   const update = useServerFn(updateAgentContact);
   const remove = useServerFn(deleteAgentContact);
