@@ -90,8 +90,10 @@ export type SyncTarget = { agentId: string; userId: string | null };
  * default platform agent has no owner (userId null) and gets the base config.
  */
 export async function syncTargets(): Promise<SyncTarget[]> {
-  const out: SyncTarget[] = [{ agentId: agentId(), userId: null }];
-  const seen = new Set<string>([agentId()]);
+  // Assigned agents come first so each one is published with its *owner's*
+  // prompt, personality and tools — never with the neutral platform config.
+  const out: SyncTarget[] = [];
+  const seen = new Set<string>();
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
@@ -104,7 +106,11 @@ export async function syncTargets(): Promise<SyncTarget[]> {
       out.push({ agentId: row.agent_id, userId: row.user_id ?? null });
     }
   } catch {
-    /* fall back to the default agent only */
+    /* fall back to the platform agent only */
+  }
+  const platform = platformAgentId() ?? (out.length ? null : agentId());
+  if (platform && !seen.has(platform)) {
+    out.push({ agentId: platform, userId: null });
   }
   return out;
 }
