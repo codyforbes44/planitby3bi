@@ -26,6 +26,19 @@ import {
 } from "@/lib/slack.server";
 
 const DOC_BUCKET = "documents";
+
+/**
+ * Detect the cross-category search command. Returns the search term,
+ * "" when the verb was used with no term, or null when it isn't a search.
+ */
+function parseSearchCommand(text: string): string | null {
+  const m = /^\s*(?:find|search(?:\s+for)?|look\s+up|lookup)\b[:\s]*(.*)$/i.exec(text.trim());
+  if (!m) return null;
+  return (m[1] ?? "")
+    .replace(/^(?:for|all|everything|any)\s+/i, "")
+    .replace(/[?!.]+$/, "")
+    .trim();
+}
 const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
 /** How many prior turns of a Slack thread Jessica gets as memory. */
 const THREAD_MEMORY = 20;
@@ -331,8 +344,28 @@ export async function handleSlackEvent(
       outcome = { ...outcome, status: "skipped", detail: `Unknown sender ${email ?? event.user}.` };
     } else {
       const areas = await loadAreas(s, userId);
-      const command: ParsedCommand | null = parseCommand(text, { areas });
-      if (!command) {
+      // "find <words>" / "search <words>": one sweep across every category.
+      const searchTerm = parseSearchCommand(text);
+      const command: ParsedCommand | null =
+        searchTerm === null ? parseCommand(text, { areas }) : null;
+      if (searchTerm !== null) {
+        if (!searchTerm) {
+          await say(channel, thread, "What should I search for? Try `find water bill`.");
+          outcome = { ...outcome, command: "find", status: "skipped", detail: "Empty search term." };
+        } else {
+          const { searchEverything, formatSearchReply } = await import(
+            "@/lib/global-search.server"
+          );
+          const result = await searchEverything(s, userId, searchTerm);
+          await say(channel, thread, formatSearchReply(result));
+          outcome = {
+            ...outcome,
+            command: "find",
+            status: "done",
+            detail: `Searched all categories for “${searchTerm}” — ${result.total} match(es).`,
+          };
+        }
+      } else if (!command) {
         if (isDm || mentioned) {
           // No shorthand command — talk it through with the shared brain, which
           // sees the same platform snapshot and tools as voice.
