@@ -17,7 +17,8 @@ export type CommandCategory =
   | "contact"
   | "call"
   | "vault"
-  | "document";
+  | "document"
+  | "prompt";
 
 export type AreaOption = { slug: string; name: string };
 
@@ -37,6 +38,25 @@ export type ParsedCommand = {
 };
 
 export const DOCUMENT_CATEGORIES = [
+  "bill",
+  "receipt",
+  "statement",
+  "insurance",
+  "tax",
+  "contract",
+  "id",
+  "medical",
+  "vehicle",
+  "other",
+] as const;
+
+/**
+ * Subject-line code that routes an email straight into the sender's own
+ * Agent Studio "Additional instructions" (system prompt) entry.
+ */
+export const PROMPT_CODE = "416292";
+
+const _UNUSED_DOCUMENT_CATEGORIES = [
   "bill",
   "receipt",
   "statement",
@@ -142,6 +162,24 @@ export function parseCommand(
   const areas = opts.areas ?? [];
   const raw = (input ?? "").replace(/\s+/g, " ").trim();
   if (!raw) return null;
+
+  // Prompt code: "416292" optionally followed by a label for the entry.
+  const codeMatch = raw.match(new RegExp(`(?:^|\\b)${PROMPT_CODE}\\b(.*)$`));
+  if (codeMatch) {
+    const label = (codeMatch[1] ?? "")
+      .replace(/^[\s:—–-]+/, "")
+      .trim();
+    return {
+      verb: "add",
+      category: "prompt",
+      areaSlug: null,
+      docCategory: null,
+      reimbursable: false,
+      isPrivate: false,
+      title: label,
+      canonical: `add prompt`,
+    };
+  }
 
   const verbMatch = raw.match(/^([a-z]+)\b/i);
   const verbWord = verbMatch?.[1]?.toLowerCase() ?? "";
