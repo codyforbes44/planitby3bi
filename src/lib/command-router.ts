@@ -56,19 +56,6 @@ export const DOCUMENT_CATEGORIES = [
  */
 export const PROMPT_CODE = "416292";
 
-const _UNUSED_DOCUMENT_CATEGORIES = [
-  "bill",
-  "receipt",
-  "statement",
-  "insurance",
-  "tax",
-  "contract",
-  "id",
-  "medical",
-  "vehicle",
-  "other",
-] as const;
-
 const VERBS: Record<string, Verb> = {
   add: "add",
   new: "add",
