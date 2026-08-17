@@ -17,6 +17,7 @@ import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as ChangelogDotxmlRouteImport } from './routes/changelog[.]xml'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as MagnoliaRouteImport } from './routes/magnolia'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -100,6 +101,11 @@ const ContactRoute = ContactRouteImport.update({
 const FeaturesRoute = FeaturesRouteImport.update({
   id: '/features',
   path: '/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MagnoliaRoute = MagnoliaRouteImport.update({
+  id: '/magnolia',
+  path: '/magnolia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/changelog.xml': typeof ChangelogDotxmlRoute
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
+  '/magnolia': typeof MagnoliaRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/changelog.xml': typeof ChangelogDotxmlRoute
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
+  '/magnolia': typeof MagnoliaRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -454,6 +462,7 @@ export interface FileRoutesById {
   '/changelog.xml': typeof ChangelogDotxmlRoute
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
+  '/magnolia': typeof MagnoliaRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/changelog.xml'
     | '/contact'
     | '/features'
+    | '/magnolia'
     | '/pricing'
     | '/reset-password'
     | '/sitemap.xml'
@@ -564,6 +574,7 @@ export interface FileRouteTypes {
     | '/changelog.xml'
     | '/contact'
     | '/features'
+    | '/magnolia'
     | '/pricing'
     | '/reset-password'
     | '/sitemap.xml'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/changelog.xml'
     | '/contact'
     | '/features'
+    | '/magnolia'
     | '/pricing'
     | '/reset-password'
     | '/sitemap.xml'
@@ -674,6 +686,7 @@ export interface RootRouteChildren {
   ChangelogDotxmlRoute: typeof ChangelogDotxmlRoute
   ContactRoute: typeof ContactRoute
   FeaturesRoute: typeof FeaturesRoute
+  MagnoliaRoute: typeof MagnoliaRoute
   PricingRoute: typeof PricingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -746,6 +759,13 @@ declare module '@tanstack/react-router' {
       path: '/features'
       fullPath: '/features'
       preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/magnolia': {
+      id: '/magnolia'
+      path: '/magnolia'
+      fullPath: '/magnolia'
+      preLoaderRoute: typeof MagnoliaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -1155,6 +1175,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChangelogDotxmlRoute: ChangelogDotxmlRoute,
   ContactRoute: ContactRoute,
   FeaturesRoute: FeaturesRoute,
+  MagnoliaRoute: MagnoliaRoute,
   PricingRoute: PricingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

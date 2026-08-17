@@ -58,6 +58,7 @@ export const PUBLIC_ROUTES: Array<{
   { path: "/pricing", changefreq: "monthly", priority: "0.9" },
   { path: "/about", changefreq: "monthly", priority: "0.6" },
   { path: "/contact", changefreq: "monthly", priority: "0.6" },
+  { path: "/magnolia", changefreq: "monthly", priority: "0.7" },
   { path: "/changelog", changefreq: "weekly", priority: "0.5" },
   { path: "/legal/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/legal/privacy", changefreq: "yearly", priority: "0.3" },
