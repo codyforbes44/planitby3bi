@@ -22,6 +22,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgentProfilesRouteImport } from './routes/_authenticated/agent-profiles'
+import { Route as AuthenticatedAgentStudioRouteImport } from './routes/_authenticated/agent-studio'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAreasRouteImport } from './routes/_authenticated/areas'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
@@ -125,6 +126,12 @@ const AuthenticatedAgentProfilesRoute =
   AuthenticatedAgentProfilesRouteImport.update({
     id: '/agent-profiles',
     path: '/agent-profiles',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAgentStudioRoute =
+  AuthenticatedAgentStudioRouteImport.update({
+    id: '/agent-studio',
+    path: '/agent-studio',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAppointmentsRoute =
@@ -343,6 +350,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/agent-profiles': typeof AuthenticatedAgentProfilesRoute
+  '/agent-studio': typeof AuthenticatedAgentStudioRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/areas': typeof AuthenticatedAreasRoute
   '/billing': typeof AuthenticatedBillingRoute
@@ -395,6 +403,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/agent-profiles': typeof AuthenticatedAgentProfilesRoute
+  '/agent-studio': typeof AuthenticatedAgentStudioRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/areas': typeof AuthenticatedAreasRoute
   '/billing': typeof AuthenticatedBillingRoute
@@ -450,6 +459,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/agent-profiles': typeof AuthenticatedAgentProfilesRoute
+  '/_authenticated/agent-studio': typeof AuthenticatedAgentStudioRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/areas': typeof AuthenticatedAreasRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
@@ -505,6 +515,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin'
     | '/agent-profiles'
+    | '/agent-studio'
     | '/appointments'
     | '/areas'
     | '/billing'
@@ -557,6 +568,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/agent-profiles'
+    | '/agent-studio'
     | '/appointments'
     | '/areas'
     | '/billing'
@@ -611,6 +623,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/_authenticated/agent-profiles'
+    | '/_authenticated/agent-studio'
     | '/_authenticated/appointments'
     | '/_authenticated/areas'
     | '/_authenticated/billing'
@@ -768,6 +781,13 @@ declare module '@tanstack/react-router' {
       path: '/agent-profiles'
       fullPath: '/agent-profiles'
       preLoaderRoute: typeof AuthenticatedAgentProfilesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agent-studio': {
+      id: '/_authenticated/agent-studio'
+      path: '/agent-studio'
+      fullPath: '/agent-studio'
+      preLoaderRoute: typeof AuthenticatedAgentStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/appointments': {
@@ -1074,6 +1094,7 @@ const AuthenticatedAdminRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedAgentProfilesRoute: typeof AuthenticatedAgentProfilesRoute
+  AuthenticatedAgentStudioRoute: typeof AuthenticatedAgentStudioRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAreasRoute: typeof AuthenticatedAreasRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
@@ -1099,6 +1120,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedAgentProfilesRoute: AuthenticatedAgentProfilesRoute,
+  AuthenticatedAgentStudioRoute: AuthenticatedAgentStudioRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedAreasRoute: AuthenticatedAreasRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
