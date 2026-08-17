@@ -1,0 +1,1 @@
+ALTER TABLE public.slack_thread_turns ALTER COLUMN tools DROP NOT NULL;

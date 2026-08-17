@@ -27,6 +27,8 @@ import {
 
 const DOC_BUCKET = "documents";
 const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
+/** How many prior turns of a Slack thread Jessica gets as memory. */
+const THREAD_MEMORY = 20;
 
 export type SlackEvent = {
   type?: string;
@@ -174,6 +176,60 @@ const ENTITY_FOR: Record<string, string> = {
   grocery: "grocery_items",
 };
 
+/**
+ * Answer a free-form Slack message with the shared assistant brain: same
+ * system prompt and same tool catalog the voice agent runs on, so Jessica
+ * knows the user's whole platform state and can hold a real conversation.
+ * Thread turns are persisted so follow-ups keep context.
+ */
+async function converse(
+  s: Admin,
+  userId: string,
+  channel: string,
+  threadTs: string,
+  message: string,
+): Promise<{ text: string; tools: string[] }> {
+  const { askAssistant } = await import("@/lib/assistant-brain.server");
+  const { data: prior } = await s
+    .from("slack_thread_turns")
+    .select("role,content,created_at")
+    .eq("channel", channel)
+    .eq("thread_ts", threadTs)
+    .order("created_at", { ascending: true })
+    .limit(THREAD_MEMORY);
+  const history = (prior ?? []).map((t: any) => ({
+    role: t.role === "assistant" ? ("assistant" as const) : ("user" as const),
+    content: String(t.content),
+  }));
+  const result = await askAssistant({
+    userId,
+    message,
+    history,
+    channel: "slack",
+    conversationId: `slack:${channel}:${threadTs}`,
+  });
+  const { error: memErr } = await s.from("slack_thread_turns").insert([
+    {
+      user_id: userId,
+      channel,
+      thread_ts: threadTs,
+      role: "user",
+      content: message.slice(0, 4000),
+      tools: [],
+    },
+    {
+      user_id: userId,
+      channel,
+      thread_ts: threadTs,
+      role: "assistant",
+      content: result.text.slice(0, 4000),
+      tools: result.tools,
+    },
+  ]);
+  if (memErr) console.error("slack thread memory insert failed", memErr.message);
+  return { text: result.text, tools: result.tools };
+}
+
 async function say(channel: string, thread: string | undefined, text: string): Promise<void> {
   try {
     await postMessage({ channel, text: `${text}${SIGNOFF}`, thread_ts: thread ?? null });
@@ -278,14 +334,37 @@ export async function handleSlackEvent(
       const command: ParsedCommand | null = parseCommand(text, { areas });
       if (!command) {
         if (isDm || mentioned) {
-          await say(
-            channel,
-            thread,
-            `I couldn't spot a command in that. Try one of these:\n${commandHelp(areas)
-              .map((l) => `• ${l}`)
-              .join("\n")}`,
-          );
-          outcome = { ...outcome, status: "skipped", detail: "No command recognised." };
+          // No shorthand command — talk it through with the shared brain, which
+          // sees the same platform snapshot and tools as voice.
+          try {
+            const answer = await converse(s, userId, channel, thread ?? String(event.ts), text);
+            await say(channel, thread, answer.text);
+            outcome = {
+              ...outcome,
+              command: "chat",
+              status: "done",
+              detail: answer.tools.length
+                ? `Answered conversationally (used ${answer.tools.join(", ")}).`
+                : "Answered conversationally.",
+            };
+          } catch (e) {
+            console.error("slack brain failed", e instanceof Error ? e.message : e);
+            await say(
+              channel,
+              thread,
+              `I couldn't think that one through just now. You can also use a shorthand command:\n${commandHelp(
+                areas,
+              )
+                .map((l) => `• ${l}`)
+                .join("\n")}`,
+            );
+            outcome = {
+              ...outcome,
+              command: "chat",
+              status: "error",
+              detail: `Conversation failed: ${e instanceof Error ? e.message : String(e)}`,
+            };
+          }
         } else {
           // Plain channel chatter — stay quiet, but record that it arrived.
           return ignore("Channel chatter with no command and no mention.");
