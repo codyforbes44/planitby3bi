@@ -344,6 +344,12 @@ export async function processInbox(
             };
             await reply(msg, subject, `${outcome.detail}${await signOffFor(userId)}`);
             await finish(msg, labelId);
+          } else if (command.category === "prompt") {
+            const result = await executeCommand(s, userId, draft);
+            await syncAgentFor(userId);
+            outcome = { ...outcome, status: "done", detail: result.summary };
+            await reply(msg, subject, `${result.summary}${await signOffFor(userId)}`);
+            await finish(msg, labelId);
           } else {
             const result = await executeCommand(s, userId, draft);
             // Any attachments ride along: stored, then linked to the new item.
