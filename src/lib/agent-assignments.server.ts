@@ -8,11 +8,12 @@
  *
  * Server-only: reads the assignment table with the service-role client.
  */
-import { agentId, agentPhoneNumberId } from "@/lib/agent-config";
+import { agentId, platformAgentId, platformPhoneNumberId } from "@/lib/agent-config";
 
 export type ResolvedAgent = {
-  agentId: string;
-  phoneNumberId: string;
+  /** null when neither an assignment nor a platform default agent exists. */
+  agentId: string | null;
+  phoneNumberId: string | null;
   label: string | null;
   assigned: boolean;
 };
@@ -20,8 +21,8 @@ export type ResolvedAgent = {
 /** Agent + phone number that should serve this user. Never throws. */
 export async function resolveAgentForUser(userId: string | null | undefined): Promise<ResolvedAgent> {
   const fallback: ResolvedAgent = {
-    agentId: agentId(),
-    phoneNumberId: agentPhoneNumberId(),
+    agentId: platformAgentId(),
+    phoneNumberId: platformPhoneNumberId(),
     label: null,
     assigned: false,
   };
@@ -44,6 +45,22 @@ export async function resolveAgentForUser(userId: string | null | undefined): Pr
   } catch {
     return fallback;
   }
+}
+
+const NO_AGENT =
+  "No voice agent is assigned to this account yet. An administrator can assign one in Admin → Agents.";
+
+/**
+ * Same as `resolveAgentForUser` but guarantees an agent id. Use this wherever a
+ * missing agent must surface as a clear error instead of silently borrowing
+ * another account's agent.
+ */
+export async function requireAgentForUser(
+  userId: string | null | undefined,
+): Promise<{ agentId: string; phoneNumberId: string | null; label: string | null; assigned: boolean }> {
+  const resolved = await resolveAgentForUser(userId);
+  if (!resolved.agentId) throw new Error(NO_AGENT);
+  return { ...resolved, agentId: resolved.agentId };
 }
 
 /**
