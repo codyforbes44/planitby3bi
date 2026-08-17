@@ -39,7 +39,15 @@ function parseSearchCommand(text: string): string | null {
     .replace(/[?!.]+$/, "")
     .trim();
 }
-const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
+/** Sign-off for the acting user's own assistant identity (never a shared one). */
+async function signOffFor(userId: string | null): Promise<string> {
+  try {
+    const { resolveSignOff } = await import("@/lib/agent-identity.server");
+    return `\n\n_${await resolveSignOff(userId)}_`;
+  } catch {
+    return "";
+  }
+}
 /** How many prior turns of a Slack thread Jessica gets as memory. */
 const THREAD_MEMORY = 20;
 
@@ -243,9 +251,15 @@ async function converse(
   return { text: result.text, tools: result.tools };
 }
 
-async function say(channel: string, thread: string | undefined, text: string): Promise<void> {
+async function sayAs(
+  userId: string | null,
+  channel: string,
+  thread: string | undefined,
+  text: string,
+): Promise<void> {
   try {
-    await postMessage({ channel, text: `${text}${SIGNOFF}`, thread_ts: thread ?? null });
+    const signoff = await signOffFor(userId);
+    await postMessage({ channel, text: `${text}${signoff}`, thread_ts: thread ?? null });
   } catch (e) {
     console.error("slack reply failed", e instanceof Error ? e.message : e);
   }
@@ -327,6 +341,9 @@ export async function handleSlackEvent(
     detail: "",
   };
   let userId: string | null = null;
+  // Replies always sign off with the acting user's own assistant identity.
+  const say = (channel: string, thread: string | undefined, text: string) =>
+    sayAs(userId, channel, thread, text);
 
   try {
     const email = await userEmail(String(event.user));
