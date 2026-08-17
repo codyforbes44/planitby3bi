@@ -110,7 +110,7 @@ export async function askAssistant(opts: {
   });
 
   const used: string[] = [];
-  const names = channel === "slack" ? slackTools() : slackTools();
+  const names = slackTools();
   const tools = Object.fromEntries(
     names.map((name) => [
       name,
