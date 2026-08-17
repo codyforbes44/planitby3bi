@@ -1102,6 +1102,39 @@ export type Database = {
         }
         Relationships: []
       }
+      slack_thread_turns: {
+        Row: {
+          channel: string
+          content: string
+          created_at: string
+          id: string
+          role: string
+          thread_ts: string
+          tools: string[]
+          user_id: string
+        }
+        Insert: {
+          channel: string
+          content: string
+          created_at?: string
+          id?: string
+          role: string
+          thread_ts: string
+          tools?: string[]
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          content?: string
+          created_at?: string
+          id?: string
+          role?: string
+          thread_ts?: string
+          tools?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
       slack_user_links: {
         Row: {
           created_at: string
