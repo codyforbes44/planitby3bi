@@ -239,6 +239,24 @@ async function signOffFor(userId: string | null): Promise<string> {
   }
 }
 
+/**
+ * Re-publish the user's own agent so an emailed instruction takes effect on
+ * voice/chat immediately instead of waiting for the hourly sync.
+ */
+async function syncAgentFor(userId: string): Promise<void> {
+  try {
+    const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
+    if (!token) return;
+    const { publicBaseUrl } = await import("@/lib/agent-config");
+    await fetch(`${publicBaseUrl()}/api/public/agent-sync?user=${encodeURIComponent(userId)}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (e) {
+    console.error("scoped agent sync failed", e);
+  }
+}
+
 /** Process the agent inbox once. Safe to call repeatedly. */
 export async function processInbox(
   s: Admin,
