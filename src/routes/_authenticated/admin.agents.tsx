@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
-import { AGENT_ID, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
+import { ADMIN_AGENT_ID as AGENT_ID, ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
 import { Bot, RefreshCw, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/agents")({
