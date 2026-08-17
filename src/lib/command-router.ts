@@ -277,6 +277,7 @@ export function commandHelp(areas: AreaOption[] = []): string[] {
     "add call — new call to place",
     "add vault — new private vault note",
     "add document-bill / document-vehicle — store attachments in that category",
+    `${PROMPT_CODE} — body is appended to your assistant's Agent Studio instructions`,
     ...areaExamples,
   ];
 }
