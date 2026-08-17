@@ -37,6 +37,33 @@ export const listSlackIntakeLog = createServerFn({ method: "POST" })
   });
 
 /** Slack wiring status for the admin panel. */
+export const getAgentBrainInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { DISPATCHER_TOOLS, SLACK_BLOCKED_TOOLS, slackTools, buildSystemPrompt } = await import(
+      "@/lib/agent-catalog"
+    );
+    const { BRAIN_MODEL } = await import("@/lib/assistant-brain.server");
+    const prompt = buildSystemPrompt("slack");
+    const { data: rows } = await context.supabase
+      .from("slack_intake_log")
+      .select("created_at,status")
+      .eq("status", "done")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    return {
+      model: BRAIN_MODEL,
+      catalog: "shared agent catalog (voice · chatbot · Slack)",
+      totalTools: DISPATCHER_TOOLS.length,
+      slackTools: slackTools().length,
+      blockedTools: Array.from(SLACK_BLOCKED_TOOLS).length,
+      promptChars: prompt.length,
+      lastAnswerAt: (rows?.[0]?.created_at as string | undefined) ?? null,
+    };
+  });
+
+/** Slack wiring status for the admin panel. */
 export const getSlackStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
