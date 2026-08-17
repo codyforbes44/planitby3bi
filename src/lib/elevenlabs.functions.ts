@@ -23,9 +23,10 @@ export const getElevenLabsToken = createServerFn({ method: "POST" })
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) throw new Error("ElevenLabs is not connected");
 
-    // Admin-assigned agent for this user, falling back to the platform agent.
-    const { resolveAgentForUser } = await import("@/lib/agent-assignments.server");
-    const resolvedAgent = await resolveAgentForUser(context.userId);
+    // Agent assigned to *this* user (or the configured platform default).
+    // Never another account's agent.
+    const { requireAgentForUser } = await import("@/lib/agent-assignments.server");
+    const resolvedAgent = await requireAgentForUser(context.userId);
     const id = resolvedAgent.agentId;
     const res = await fetch(
       `https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${id}`,
