@@ -66,8 +66,18 @@ export async function placeOutboundCall(opts: {
   documents?: Array<{ title: string; file_name: string; url?: string | null; summary?: string | null }>;
 }): Promise<OutboundResult> {
   const to_number = toE164(opts.toNumber);
-  // Use the agent assigned to this user when an admin has set one.
+  // Use the agent assigned to this user; never borrow another account's agent.
   const resolvedAgent = await resolveAgentForUser(opts.userId);
+  if (!resolvedAgent.agentId) {
+    throw new Error(
+      "No voice agent is assigned to this account yet, so outbound calls can't be placed. An administrator can assign one in Admin → Agents.",
+    );
+  }
+  if (!resolvedAgent.phoneNumberId) {
+    throw new Error(
+      "No outbound phone number is assigned to this account yet. An administrator can attach one in Admin → Agents.",
+    );
+  }
   const agent_id = resolvedAgent.agentId;
   const agent_phone_number_id = resolvedAgent.phoneNumberId;
 
