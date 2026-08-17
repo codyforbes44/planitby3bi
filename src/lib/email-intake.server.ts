@@ -239,24 +239,6 @@ async function signOffFor(userId: string | null): Promise<string> {
   }
 }
 
-/**
- * Re-publish the user's own agent so an emailed instruction takes effect on
- * voice/chat immediately instead of waiting for the hourly sync.
- */
-async function syncAgentFor(userId: string): Promise<void> {
-  try {
-    const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
-    if (!token) return;
-    const { publicBaseUrl } = await import("@/lib/agent-config");
-    await fetch(`${publicBaseUrl()}/api/public/agent-sync?user=${encodeURIComponent(userId)}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch (e) {
-    console.error("scoped agent sync failed", e);
-  }
-}
-
 /** Process the agent inbox once. Safe to call repeatedly. */
 export async function processInbox(
   s: Admin,
@@ -310,39 +292,14 @@ export async function processInbox(
         const areas = await loadAreas(s, userId);
         const command: ParsedCommand | null = parseCommand(subject, { areas });
         if (!command) {
-          // Not a shorthand command: answer conversationally with the user's
-          // own agent configuration (personality, knowledge, emailed prompt
-          // instructions) so email behaves like voice/chat/Slack.
-          const question = [subject, textOf(msg?.payload)].filter((t) => t && t.trim()).join("\n\n").trim();
-          let answer = "";
-          if (question) {
-            try {
-              const { askAssistant } = await import("@/lib/assistant-brain.server");
-              const res = await askAssistant({
-                userId,
-                message: question,
-                channel: "slack",
-                context:
-                  "This message arrived by email. Reply as a short, well-structured email body (no subject line, no markdown tables). Honour the user's additional instructions.",
-              });
-              answer = res.text.trim();
-            } catch (e) {
-              console.error("intake brain reply failed", e);
-            }
-          }
-          if (answer) {
-            outcome = { ...outcome, status: "done", detail: `Answered by assistant: ${answer.slice(0, 200)}` };
-            await reply(msg, subject, `${answer}${await signOffFor(userId)}`);
-          } else {
-            outcome = { ...outcome, status: "skipped", detail: "Subject is not a known command." };
-            await reply(
-              msg,
-              subject,
-              `I couldn't recognise that subject line. Try one of these:\n\n${commandHelp(areas)
-                .map((l) => `• ${l}`)
-                .join("\n")}${await signOffFor(userId)}`,
-            );
-          }
+          outcome = { ...outcome, status: "skipped", detail: "Subject is not a known command." };
+          await reply(
+            msg,
+            subject,
+            `I couldn't recognise that subject line. Try one of these:\n\n${commandHelp(areas)
+              .map((l) => `• ${l}`)
+              .join("\n")}${await signOffFor(userId)}`,
+          );
           await finish(msg, labelId);
         } else {
           outcome.command = command.canonical;
@@ -368,12 +325,6 @@ export async function processInbox(
               detail: `Stored ${stored.length} document${stored.length === 1 ? "" : "s"}: ${stored.join(", ")}`,
             };
             await reply(msg, subject, `${outcome.detail}${await signOffFor(userId)}`);
-            await finish(msg, labelId);
-          } else if (command.category === "prompt") {
-            const result = await executeCommand(s, userId, draft);
-            await syncAgentFor(userId);
-            outcome = { ...outcome, status: "done", detail: result.summary };
-            await reply(msg, subject, `${result.summary}${await signOffFor(userId)}`);
             await finish(msg, labelId);
           } else {
             const result = await executeCommand(s, userId, draft);

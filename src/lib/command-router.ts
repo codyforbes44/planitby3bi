@@ -17,8 +17,7 @@ export type CommandCategory =
   | "contact"
   | "call"
   | "vault"
-  | "document"
-  | "prompt";
+  | "document";
 
 export type AreaOption = { slug: string; name: string };
 
@@ -49,12 +48,6 @@ export const DOCUMENT_CATEGORIES = [
   "vehicle",
   "other",
 ] as const;
-
-/**
- * Subject-line code that routes an email straight into the sender's own
- * Agent Studio "Additional instructions" (system prompt) entry.
- */
-export const PROMPT_CODE = "416292";
 
 const VERBS: Record<string, Verb> = {
   add: "add",
@@ -149,24 +142,6 @@ export function parseCommand(
   const areas = opts.areas ?? [];
   const raw = (input ?? "").replace(/\s+/g, " ").trim();
   if (!raw) return null;
-
-  // Prompt code: "416292" optionally followed by a label for the entry.
-  const codeMatch = raw.match(new RegExp(`(?:^|\\b)${PROMPT_CODE}\\b(.*)$`));
-  if (codeMatch) {
-    const label = (codeMatch[1] ?? "")
-      .replace(/^[\s:—–-]+/, "")
-      .trim();
-    return {
-      verb: "add",
-      category: "prompt",
-      areaSlug: null,
-      docCategory: null,
-      reimbursable: false,
-      isPrivate: false,
-      title: label,
-      canonical: `add prompt`,
-    };
-  }
 
   const verbMatch = raw.match(/^([a-z]+)\b/i);
   const verbWord = verbMatch?.[1]?.toLowerCase() ?? "";
@@ -277,7 +252,6 @@ export function commandHelp(areas: AreaOption[] = []): string[] {
     "add call — new call to place",
     "add vault — new private vault note",
     "add document-bill / document-vehicle — store attachments in that category",
-    `${PROMPT_CODE} — body is appended to your assistant's Agent Studio instructions`,
     ...areaExamples,
   ];
 }
@@ -470,9 +444,7 @@ export const TABLE_FOR: Record<CommandCategory, string> = {
   call: "calls",
   vault: "vault_notes",
   document: "documents",
-  prompt: "agent_settings",
 };
-
 
 /** The column that holds the human title for each category. */
 export const TITLE_COLUMN: Record<CommandCategory, string> = {
@@ -485,7 +457,6 @@ export const TITLE_COLUMN: Record<CommandCategory, string> = {
   call: "contact_name",
   vault: "title",
   document: "title",
-  prompt: "prompt_extra",
 };
 
 export function buildDraft(
@@ -586,26 +557,10 @@ export function buildDraft(
       if (command.areaSlug) patch["area_slug"] = command.areaSlug;
       if (notes) patch["description"] = notes;
       break;
-    case "prompt": {
-      // The whole body is the new instruction block; the subject remainder is
-      // an optional label used in the appended header.
-      const text = (body ?? "").trim();
-      patch["label"] = command.title || "";
-      patch["prompt_extra"] = text;
-      if (!text) missing.push("instruction text in the email body");
-      break;
-    }
   }
 
-  if (
-    command.verb === "add" &&
-    command.category !== "document" &&
-    command.category !== "prompt" &&
-    !title
-  ) {
-    missing.push("title");
-  }
-  if (command.verb !== "add" && command.category !== "prompt" && !title) missing.push("which item");
+  if (command.verb === "add" && command.category !== "document" && !title) missing.push("title");
+  if (command.verb !== "add" && !title) missing.push("which item");
 
   return { command, patch, target: title, missing };
 }

@@ -102,53 +102,7 @@ const LABEL: Record<string, string> = {
   call: "call",
   vault: "vault note",
   document: "document",
-  prompt: "assistant instruction",
 };
-
-const PROMPT_EXTRA_LIMIT = 20000;
-
-/**
- * Append an emailed/spoken instruction block to the user's own Agent Studio
- * "Additional instructions" (agent_settings.prompt_extra). Never overwrites.
- */
-async function appendPromptEntry(
-  s: Admin,
-  userId: string,
-  label: string,
-  text: string,
-): Promise<ExecResult> {
-  const body = text.trim();
-  if (!body) throw new MissingFieldsError(["instruction text in the email body"]);
-  const { data: row, error: readErr } = await s
-    .from("agent_settings")
-    .select("prompt_extra")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (readErr) throw new Error(readErr.message);
-  const existing = String(row?.prompt_extra ?? "").trim();
-  const stamp = new Date().toISOString().slice(0, 10);
-  const header = `[Emailed ${stamp}${label ? ` — ${label}` : ""}]`;
-  const block = `${header}\n${body}`;
-  const next = existing ? `${existing}\n\n${block}` : block;
-  if (next.length > PROMPT_EXTRA_LIMIT) {
-    throw new Error(
-      `That instruction is too long — your additional instructions would reach ${next.length} characters (limit ${PROMPT_EXTRA_LIMIT}). Trim it or clear older entries in Agent Studio.`,
-    );
-  }
-  const { error } = await s
-    .from("agent_settings")
-    .upsert({ user_id: userId, prompt_extra: next }, { onConflict: "user_id" });
-  if (error) throw new Error(error.message);
-  const title = label || `instruction ${stamp}`;
-  return {
-    ok: true,
-    command: "add prompt",
-    action: existing ? "updated" : "created",
-    id: userId,
-    title,
-    summary: `Added ${body.length} characters to your assistant's instructions${label ? ` under "${label}"` : ""}. It is active now on voice, chat, Slack and email.`,
-  };
-}
 
 /** Run a parsed command. Documents are handled by the caller (needs the file). */
 export async function executeCommand(
@@ -159,14 +113,6 @@ export async function executeCommand(
   const { command, patch, target } = draft;
   if (command.category === "document") {
     throw new Error("Document commands require an attached file.");
-  }
-  if (command.category === "prompt") {
-    return appendPromptEntry(
-      s,
-      userId,
-      String(patch["label"] ?? ""),
-      String(patch["prompt_extra"] ?? ""),
-    );
   }
   if (draft.missing.length) throw new MissingFieldsError(draft.missing);
 
