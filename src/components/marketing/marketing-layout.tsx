@@ -13,14 +13,30 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
 }
 
 export function MarketingHero({
-  eyebrow, title, subtitle, children,
-}: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
+  eyebrow, title, subtitle, children, backgroundImage,
+}: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; children?: ReactNode; backgroundImage?: string }) {
   return (
     <section className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
+      {backgroundImage && (
+        <>
+          <img
+            src={backgroundImage}
+            alt=""
+            width={1920}
+            height={1080}
+            loading="eager"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/80 via-background/40 to-background" />
+        </>
+      )}
+      {!backgroundImage && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
+      )}
       <div className="relative mx-auto max-w-5xl px-4 py-20 text-center sm:px-6 sm:py-28">
         {eyebrow && (
-          <div className="mb-4 inline-flex items-center rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-primary">
+          <div className="mb-4 inline-flex items-center rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-primary backdrop-blur-sm">
             {eyebrow}
           </div>
         )}
