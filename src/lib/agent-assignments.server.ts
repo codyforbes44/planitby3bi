@@ -68,18 +68,7 @@ export async function requireAgentForUser(
  * platform agent plus each distinct actively-assigned agent.
  */
 export async function syncTargetAgentIds(): Promise<string[]> {
-  const ids = new Set<string>([agentId()]);
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("agent_assignments")
-      .select("agent_id")
-      .eq("active", true);
-    for (const row of data ?? []) if (row.agent_id) ids.add(row.agent_id);
-  } catch {
-    /* fall back to the default agent only */
-  }
-  return Array.from(ids);
+  return (await syncTargets()).map((t) => t.agentId);
 }
 
 export type SyncTarget = { agentId: string; userId: string | null };
