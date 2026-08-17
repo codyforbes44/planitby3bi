@@ -113,6 +113,84 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_knowledge: {
+        Row: {
+          content: string
+          created_at: string
+          enabled: boolean
+          id: string
+          sort_order: number
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content?: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_settings: {
+        Row: {
+          created_at: string
+          disabled_tools: string[]
+          first_message: string | null
+          persona_name: string | null
+          personality: string | null
+          prompt_extra: string | null
+          prompt_override: string | null
+          tone: string | null
+          updated_at: string
+          user_id: string
+          variables: Json
+          verbosity: string | null
+        }
+        Insert: {
+          created_at?: string
+          disabled_tools?: string[]
+          first_message?: string | null
+          persona_name?: string | null
+          personality?: string | null
+          prompt_extra?: string | null
+          prompt_override?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id: string
+          variables?: Json
+          verbosity?: string | null
+        }
+        Update: {
+          created_at?: string
+          disabled_tools?: string[]
+          first_message?: string | null
+          persona_name?: string | null
+          personality?: string | null
+          prompt_extra?: string | null
+          prompt_override?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id?: string
+          variables?: Json
+          verbosity?: string | null
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           all_day: boolean
