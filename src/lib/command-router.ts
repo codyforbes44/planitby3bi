@@ -585,10 +585,26 @@ export function buildDraft(
       if (command.areaSlug) patch["area_slug"] = command.areaSlug;
       if (notes) patch["description"] = notes;
       break;
+    case "prompt": {
+      // The whole body is the new instruction block; the subject remainder is
+      // an optional label used in the appended header.
+      const text = (body ?? "").trim();
+      patch["label"] = command.title || "";
+      patch["prompt_extra"] = text;
+      if (!text) missing.push("instruction text in the email body");
+      break;
+    }
   }
 
-  if (command.verb === "add" && command.category !== "document" && !title) missing.push("title");
-  if (command.verb !== "add" && !title) missing.push("which item");
+  if (
+    command.verb === "add" &&
+    command.category !== "document" &&
+    command.category !== "prompt" &&
+    !title
+  ) {
+    missing.push("title");
+  }
+  if (command.verb !== "add" && command.category !== "prompt" && !title) missing.push("which item");
 
   return { command, patch, target: title, missing };
 }
