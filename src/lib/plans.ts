@@ -28,13 +28,14 @@ export const PLANS: Plan[] = [
       "Up to 25 tasks",
       "1 category",
       "7 days of history",
+      "Expenses & priorities",
       "Mobile + desktop",
     ],
     notIncluded: [
-      "Grocery list",
-      "AI Assistant",
-      "Reminders & exports",
-      "Unlimited calendar history",
+      "Voice, Slack & email assistant",
+      "Documents with AI digests",
+      "Appointments & calendar sync",
+      "Grocery, vault, reminders & reports",
     ],
   },
   {
@@ -48,10 +49,12 @@ export const PLANS: Plan[] = [
     seats: 1,
     features: [
       "Unlimited tasks & categories",
-      "Full calendar + unlimited history",
-      "Smart Grocery list with price tracking",
-      "AI Assistant & brain-dump",
-      "Reminders, recurring items, exports",
+      "Assistant on voice, Slack, email & chat",
+      "Appointments with Google Calendar sync",
+      "Documents with AI digests & reminders",
+      "Smart Grocery with price tracking",
+      "PIN-protected vault",
+      "Reminders, recurring rollover, reports",
       "Priority support",
     ],
   },
@@ -68,6 +71,7 @@ export const PLANS: Plan[] = [
       "Up to 5 seats",
       "Shared categories & grocery list",
       "Per-seat task assignment",
+      "Shared documents & appointments",
       "Family billing portal",
     ],
   },
@@ -91,7 +95,7 @@ export const TRIAL_DAYS = 14;
 export const APP_NAME = "plan.It";
 export const APP_TAGLINE = "Your calm operating system for daily life.";
 export const APP_DESCRIPTION =
-  "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card.";
+  "plan.It keeps your tasks, calendar, appointments, bills, documents, groceries, and priorities in one calm personal OS — with an assistant you can reach by voice, Slack, email, or chat. Start a 14-day Pro trial, no credit card.";
 export const SUPPORT_EMAIL = "hello@planit.me";
 export const COMPANY_NAME = "plan.It";
 export const JURISDICTION = "the United States";
@@ -115,19 +119,35 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
     rows: [
       { label: "Today dashboard", values: { free: true, pro: true, family: true } },
       { label: "Tasks", values: { free: "Up to 25", pro: "Unlimited", family: "Unlimited" } },
-      { label: "Categories", values: { free: "1", pro: "Unlimited", family: "Unlimited" } },
+      { label: "Categories & areas", values: { free: "1", pro: "Unlimited", family: "Unlimited" } },
+      { label: "Priorities", values: { free: true, pro: true, family: true } },
+      { label: "Expenses & bills", values: { free: true, pro: true, family: true } },
       { label: "Calendar history", values: { free: "7 days", pro: "Unlimited", family: "Unlimited" } },
       { label: "Mobile + desktop", values: { free: true, pro: true, family: true } },
     ],
   },
   {
+    title: "Assistant",
+    rows: [
+      { label: "In-app chat & brain-dump", values: { free: false, pro: true, family: true } },
+      { label: "Voice conversations", values: { free: false, pro: true, family: true } },
+      { label: "Slack DMs, mentions & search", values: { free: false, pro: true, family: true } },
+      { label: "Email command intake", values: { free: false, pro: true, family: true } },
+      { label: "Confirmed outbound calls", values: { free: false, pro: true, family: true } },
+      { label: "Custom looks & agent profiles", values: { free: false, pro: true, family: true } },
+    ],
+  },
+  {
     title: "Premium features",
     rows: [
-      { label: "Smart Grocery list", values: { free: false, pro: true, family: true } },
-      { label: "Price tracking", values: { free: false, pro: true, family: true } },
-      { label: "AI Assistant & brain-dump", values: { free: false, pro: true, family: true } },
-      { label: "Reminders & recurring items", values: { free: false, pro: true, family: true } },
-      { label: "CSV & calendar exports", values: { free: false, pro: true, family: true } },
+      { label: "Appointments + Google Calendar sync", values: { free: false, pro: true, family: true } },
+      { label: "Document storage with AI digests", values: { free: false, pro: true, family: true } },
+      { label: "Extract document dates into reminders", values: { free: false, pro: true, family: true } },
+      { label: "PIN-protected vault", values: { free: false, pro: true, family: true } },
+      { label: "Smart Grocery + price tracking", values: { free: false, pro: true, family: true } },
+      { label: "Contacts & call history", values: { free: false, pro: true, family: true } },
+      { label: "Reminders & recurring rollover", values: { free: false, pro: true, family: true } },
+      { label: "Personal report PDF, CSV & calendar exports", values: { free: false, pro: true, family: true } },
     ],
   },
   {
@@ -135,6 +155,7 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
     rows: [
       { label: "Seats", values: { free: "1", pro: "1", family: "Up to 5" } },
       { label: "Shared categories & grocery list", values: { free: false, pro: false, family: true } },
+      { label: "Shared documents & appointments", values: { free: false, pro: false, family: true } },
       { label: "Per-seat task assignment", values: { free: false, pro: false, family: true } },
       { label: "Family billing portal", values: { free: false, pro: false, family: true } },
     ],
