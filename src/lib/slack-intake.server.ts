@@ -26,6 +26,19 @@ import {
 } from "@/lib/slack.server";
 
 const DOC_BUCKET = "documents";
+
+/**
+ * Detect the cross-category search command. Returns the search term,
+ * "" when the verb was used with no term, or null when it isn't a search.
+ */
+function parseSearchCommand(text: string): string | null {
+  const m = /^\s*(?:find|search(?:\s+for)?|look\s+up|lookup)\b[:\s]*(.*)$/i.exec(text.trim());
+  if (!m) return null;
+  return (m[1] ?? "")
+    .replace(/^(?:for|all|everything|any)\s+/i, "")
+    .replace(/[?!.]+$/, "")
+    .trim();
+}
 const SIGNOFF = "\n\n_— Jessica, your plan.It assistant_";
 /** How many prior turns of a Slack thread Jessica gets as memory. */
 const THREAD_MEMORY = 20;
