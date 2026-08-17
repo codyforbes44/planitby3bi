@@ -60,6 +60,15 @@ function AgentProfilesPage() {
     queryKey: ["agent-contacts"],
     queryFn: () => fetchAll({}),
   });
+  const identityQuery = useQuery({
+    queryKey: ["agent-identity"],
+    queryFn: () => fetchIdentity({}),
+    staleTime: 60_000,
+  });
+  const builtins = builtinAgentContacts(
+    identityQuery.data?.identity,
+    identityQuery.data?.owner,
+  );
 
   const rows = (profiles.data as AgentContactRow[] | undefined) ?? [];
   const invalidate = () => qc.invalidateQueries({ queryKey: ["agent-contacts"] });
@@ -122,7 +131,7 @@ function AgentProfilesPage() {
             Built in
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {AGENT_CONTACTS.map((c) => (
+            {builtins.map((c) => (
               <li
                 key={c.id}
                 className="rounded-2xl border border-border/60 bg-card/60 p-4"
