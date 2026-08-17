@@ -183,10 +183,14 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         if (!apiKey) return json({ error: "ELEVENLABS_API_KEY missing" }, 500);
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
         if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
-        const { syncTargetAgentIds } = await import("@/lib/agent-assignments.server");
+        const { syncTargets } = await import("@/lib/agent-assignments.server");
+        const { loadAgentConfig, renderSystemPrompt, allowedTools } = await import(
+          "@/lib/agent-settings.server"
+        );
         // Default platform agent + every agent an admin assigned to a user, so
         // per-user agents always run the same tools and prompt.
-        const targets = await syncTargetAgentIds();
+        const targetPairs = await syncTargets();
+        const targets = targetPairs.map((t) => t.agentId);
         const AGENT = agentId();
 
         // 1) Upsert each canonical tool in the workspace tool registry.
@@ -239,27 +243,35 @@ export const Route = createFileRoute("/api/public/agent-sync")({
             500,
           );
         }
-        const patch = {
-          conversation_config: {
-            agent: {
-              prompt: {
-                prompt: SYSTEM_PROMPT,
-                tool_ids,
-              },
-              first_message:
-                "Hi — I've loaded your latest priorities, tasks, expenses, appointments, and lists. What would you like to do?",
-              language: "en",
-            },
-          },
-        };
+        const idByName = new Map(resolved.map((r) => [r.name, r.id]));
+        const DEFAULT_FIRST_MESSAGE =
+          "Hi — I've loaded your latest priorities, tasks, expenses, appointments, and lists. What would you like to do?";
         const agentResults: Array<{ agent_id: string; status: number; ok: boolean; error?: unknown }> = [];
-        for (const target of targets) {
-          const res = await elFetch(apiKey, `/v1/convai/agents/${target}`, {
+        for (const target of targetPairs) {
+          // Each assigned agent publishes its owner's editable prompt,
+          // personality, knowledge base and enabled tool set.
+          const config = await loadAgentConfig(target.userId);
+          const ownerTools = target.userId ? allowedTools("voice", config) : DISPATCHER_TOOLS;
+          const patch = {
+            conversation_config: {
+              agent: {
+                prompt: {
+                  prompt: renderSystemPrompt("voice", config),
+                  tool_ids: ownerTools
+                    .map((name) => idByName.get(name))
+                    .filter((id): id is string => Boolean(id)),
+                },
+                first_message: config.settings.first_message ?? DEFAULT_FIRST_MESSAGE,
+                language: "en",
+              },
+            },
+          };
+          const res = await elFetch(apiKey, `/v1/convai/agents/${target.agentId}`, {
             method: "PATCH",
             body: JSON.stringify(patch),
           });
           agentResults.push({
-            agent_id: target,
+            agent_id: target.agentId,
             status: res.status,
             ok: res.ok,
             ...(res.ok ? {} : { error: res.body }),
