@@ -72,7 +72,23 @@ export const saveAgentSettings = createServerFn({ method: "POST" })
       .from("agent_settings")
       .upsert(patch as never, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
-    return { ok: true as const };
+    // Push the new prompt/tools to the ElevenLabs voice agent right away so
+    // voice and the in-app chatbot match Slack without waiting for the cron.
+    let synced = false;
+    try {
+      const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
+      const { publicBaseUrl } = await import("@/lib/agent-config");
+      if (token) {
+        const res = await fetch(`${publicBaseUrl()}/api/public/agent-sync`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        synced = res.ok;
+      }
+    } catch {
+      /* cron will pick it up */
+    }
+    return { ok: true as const, synced };
   });
 
 export const createAgentKnowledge = createServerFn({ method: "POST" })
