@@ -226,7 +226,18 @@ async function finish(msg: any, labelId: string | null): Promise<void> {
   });
 }
 
-const SIGNOFF = "\n\n— Jessica, your plan.It assistant";
+/**
+ * Sign-off for the sender's own assistant identity. Each account gets its own
+ * persona name — nothing is shared between users.
+ */
+async function signOffFor(userId: string | null): Promise<string> {
+  try {
+    const { resolveSignOff } = await import("@/lib/agent-identity.server");
+    return `\n\n— ${(await resolveSignOff(userId)).replace(/^—\s*/, "")}`;
+  } catch {
+    return "";
+  }
+}
 
 /** Process the agent inbox once. Safe to call repeatedly. */
 export async function processInbox(
@@ -287,7 +298,7 @@ export async function processInbox(
             subject,
             `I couldn't recognise that subject line. Try one of these:\n\n${commandHelp(areas)
               .map((l) => `• ${l}`)
-              .join("\n")}${SIGNOFF}`,
+              .join("\n")}${await signOffFor(userId)}`,
           );
           await finish(msg, labelId);
         } else {
@@ -313,7 +324,7 @@ export async function processInbox(
               status: "done",
               detail: `Stored ${stored.length} document${stored.length === 1 ? "" : "s"}: ${stored.join(", ")}`,
             };
-            await reply(msg, subject, `${outcome.detail}${SIGNOFF}`);
+            await reply(msg, subject, `${outcome.detail}${await signOffFor(userId)}`);
             await finish(msg, labelId);
           } else {
             const result = await executeCommand(s, userId, draft);
@@ -356,7 +367,7 @@ export async function processInbox(
                 result.summary +
                 (extras.length ? ` Attached: ${extras.join(", ")}.` : ""),
             };
-            await reply(msg, subject, `${outcome.detail}${SIGNOFF}`);
+            await reply(msg, subject, `${outcome.detail}${await signOffFor(userId)}`);
             await finish(msg, labelId);
           }
         }
@@ -372,7 +383,7 @@ export async function processInbox(
               ? `\n\nAdd the missing detail as a line in the body, e.g. "Amount: 84.20" or "Due: Friday".`
               : "";
         try {
-          await reply(msg, outcome.subject, `I couldn't complete that: ${message}${extra}${SIGNOFF}`);
+          await reply(msg, outcome.subject, `I couldn't complete that: ${message}${extra}${await signOffFor(userId)}`);
           await finish(msg, labelId);
         } catch (replyErr) {
           console.error("intake reply failed", replyErr);
