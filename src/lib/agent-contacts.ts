@@ -1,8 +1,20 @@
 /**
- * Agent contact profiles. The voice header lets the user switch between
- * these identities; the active one is threaded into the ElevenLabs session
- * as dynamic variables so the agent references the right phone/email.
+ * Agent contact profiles.
+ *
+ * There are no globally hardcoded identities: the built-in profiles are derived
+ * from the signed-in user's own assistant identity (Agent Studio settings /
+ * their admin-assigned agent) plus their own account, and custom profiles come
+ * from their `agent_contacts` rows.
  */
+import {
+  buildAgentIdentity,
+  formatPhone,
+  PLATFORM_IDENTITY,
+  type AgentIdentity,
+} from "@/lib/agent-identity";
+
+export { formatPhone };
+
 export type AgentContact = {
   id: string;
   name: string;
@@ -14,37 +26,37 @@ export type AgentContact = {
   custom?: boolean;
 };
 
-export const AGENT_CONTACTS: AgentContact[] = [
-  {
-    id: "jessica",
-    name: "Jessica",
-    role: "plan.It voice assistant",
-    phone: "+18175338844",
-    phoneDisplay: "+1 (817) 533-8844",
-    email: "planit.cron@gmail.com",
-  },
-  {
-    id: "cody",
-    name: "Cody Forbes",
-    role: "Account owner · escalation",
-    phone: "+18175338844",
-    phoneDisplay: "+1 (817) 533-8844",
-    email: "codyforbes@gmail.com",
-  },
-];
+export type AgentOwner = { name: string; email: string };
 
-export const DEFAULT_AGENT_CONTACT = AGENT_CONTACTS[0]!.id;
+export const DEFAULT_AGENT_CONTACT = "assistant";
 
-/** Pretty-print a US-style number; falls back to the raw string. */
-export function formatPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && digits.startsWith("1")) {
-    return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+/** Assistant + account-owner profiles for one specific user. */
+export function builtinAgentContacts(
+  identity: AgentIdentity | null | undefined,
+  owner?: AgentOwner | null,
+): AgentContact[] {
+  const id = identity ?? PLATFORM_IDENTITY;
+  const out: AgentContact[] = [
+    {
+      id: DEFAULT_AGENT_CONTACT,
+      name: id.name,
+      role: id.role,
+      phone: id.phone,
+      phoneDisplay: id.phoneDisplay,
+      email: id.email,
+    },
+  ];
+  if (owner?.email) {
+    out.push({
+      id: "owner",
+      name: owner.name || owner.email,
+      role: "Account owner · escalation",
+      phone: id.phone,
+      phoneDisplay: id.phoneDisplay,
+      email: owner.email,
+    });
   }
-  if (digits.length === 10) {
-    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
-  }
-  return raw;
+  return out;
 }
 
 export type AgentContactRow = {
@@ -67,20 +79,22 @@ export function rowToAgentContact(row: AgentContactRow): AgentContact {
   };
 }
 
-/** Built-in profiles first, then the user's saved custom profiles. */
-export function mergeAgentContacts(rows: AgentContactRow[] | undefined): AgentContact[] {
-  return [...AGENT_CONTACTS, ...(rows ?? []).map(rowToAgentContact)];
+/** The user's built-in profiles first, then their saved custom profiles. */
+export function mergeAgentContacts(
+  rows: AgentContactRow[] | undefined,
+  builtins: AgentContact[],
+): AgentContact[] {
+  return [...builtins, ...(rows ?? []).map(rowToAgentContact)];
 }
 
 const STORAGE_KEY = "planit.agent-contact";
 
 export function resolveAgentContact(
   id: string | null | undefined,
-  extra: AgentContact[] = [],
+  all: AgentContact[],
 ): AgentContact {
-  return (
-    [...AGENT_CONTACTS, ...extra].find((c) => c.id === id) ?? AGENT_CONTACTS[0]!
-  );
+  const list = all.length ? all : builtinAgentContacts(PLATFORM_IDENTITY);
+  return list.find((c) => c.id === id) ?? list[0]!;
 }
 
 export function readStoredAgentContact(): string {
@@ -98,3 +112,7 @@ export function storeAgentContact(id: string) {
     window.localStorage.setItem(STORAGE_KEY, id);
   } catch {}
 }
+
+/** Identity type re-export so components need one import. */
+export type { AgentIdentity };
+export { buildAgentIdentity };

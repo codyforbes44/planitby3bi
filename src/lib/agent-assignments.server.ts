@@ -8,11 +8,12 @@
  *
  * Server-only: reads the assignment table with the service-role client.
  */
-import { agentId, agentPhoneNumberId } from "@/lib/agent-config";
+import { agentId, platformAgentId, platformPhoneNumberId } from "@/lib/agent-config";
 
 export type ResolvedAgent = {
-  agentId: string;
-  phoneNumberId: string;
+  /** null when neither an assignment nor a platform default agent exists. */
+  agentId: string | null;
+  phoneNumberId: string | null;
   label: string | null;
   assigned: boolean;
 };
@@ -20,8 +21,8 @@ export type ResolvedAgent = {
 /** Agent + phone number that should serve this user. Never throws. */
 export async function resolveAgentForUser(userId: string | null | undefined): Promise<ResolvedAgent> {
   const fallback: ResolvedAgent = {
-    agentId: agentId(),
-    phoneNumberId: agentPhoneNumberId(),
+    agentId: platformAgentId(),
+    phoneNumberId: platformPhoneNumberId(),
     label: null,
     assigned: false,
   };
@@ -46,23 +47,28 @@ export async function resolveAgentForUser(userId: string | null | undefined): Pr
   }
 }
 
+const NO_AGENT =
+  "No voice agent is assigned to this account yet. An administrator can assign one in Admin → Agents.";
+
+/**
+ * Same as `resolveAgentForUser` but guarantees an agent id. Use this wherever a
+ * missing agent must surface as a clear error instead of silently borrowing
+ * another account's agent.
+ */
+export async function requireAgentForUser(
+  userId: string | null | undefined,
+): Promise<{ agentId: string; phoneNumberId: string | null; label: string | null; assigned: boolean }> {
+  const resolved = await resolveAgentForUser(userId);
+  if (!resolved.agentId) throw new Error(NO_AGENT);
+  return { ...resolved, agentId: resolved.agentId };
+}
+
 /**
  * Every agent that must receive the canonical tool + prompt sync: the default
  * platform agent plus each distinct actively-assigned agent.
  */
 export async function syncTargetAgentIds(): Promise<string[]> {
-  const ids = new Set<string>([agentId()]);
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("agent_assignments")
-      .select("agent_id")
-      .eq("active", true);
-    for (const row of data ?? []) if (row.agent_id) ids.add(row.agent_id);
-  } catch {
-    /* fall back to the default agent only */
-  }
-  return Array.from(ids);
+  return (await syncTargets()).map((t) => t.agentId);
 }
 
 export type SyncTarget = { agentId: string; userId: string | null };
@@ -73,8 +79,10 @@ export type SyncTarget = { agentId: string; userId: string | null };
  * default platform agent has no owner (userId null) and gets the base config.
  */
 export async function syncTargets(): Promise<SyncTarget[]> {
-  const out: SyncTarget[] = [{ agentId: agentId(), userId: null }];
-  const seen = new Set<string>([agentId()]);
+  // Assigned agents come first so each one is published with its *owner's*
+  // prompt, personality and tools — never with the neutral platform config.
+  const out: SyncTarget[] = [];
+  const seen = new Set<string>();
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
@@ -87,7 +95,11 @@ export async function syncTargets(): Promise<SyncTarget[]> {
       out.push({ agentId: row.agent_id, userId: row.user_id ?? null });
     }
   } catch {
-    /* fall back to the default agent only */
+    /* fall back to the platform agent only */
+  }
+  const platform = platformAgentId() ?? (out.length ? null : agentId());
+  if (platform && !seen.has(platform)) {
+    out.push({ agentId: platform, userId: null });
   }
   return out;
 }

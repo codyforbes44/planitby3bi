@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
-import { AGENT_ID, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
+import { ADMIN_AGENT_ID as AGENT_ID, ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
 import { Bot, RefreshCw, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/agents")({
@@ -28,6 +28,9 @@ export const Route = createFileRoute("/_authenticated/admin/agents")({
 type Draft = {
   agentId: string;
   phoneNumberId: string;
+  phoneNumber: string;
+  personaName: string;
+  personaEmail: string;
   label: string;
   notes: string;
   active: boolean;
@@ -42,7 +45,16 @@ function AgentsPage() {
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
   const [editing, setEditing] = useState<AgentAssignmentRow | null>(null);
-  const [draft, setDraft] = useState<Draft>({ agentId: "", phoneNumberId: "", label: "", notes: "", active: true });
+  const [draft, setDraft] = useState<Draft>({
+    agentId: "",
+    phoneNumberId: "",
+    phoneNumber: "",
+    personaName: "",
+    personaEmail: "",
+    label: "",
+    notes: "",
+    active: true,
+  });
 
   const { data: rows = [], isLoading, refetch } = useQuery({
     queryKey: ["agent-assignments"],
@@ -68,6 +80,9 @@ function AgentsPage() {
           userId: input.userId,
           agentId: input.agentId.trim(),
           phoneNumberId: input.phoneNumberId.trim() || null,
+          phoneNumber: input.phoneNumber.trim() || null,
+          personaName: input.personaName.trim() || null,
+          personaEmail: input.personaEmail.trim() || null,
           label: input.label.trim() || null,
           notes: input.notes.trim() || null,
           active: input.active,
@@ -101,6 +116,9 @@ function AgentsPage() {
     setDraft({
       agentId: row.agent_id ?? "",
       phoneNumberId: row.phone_number_id ?? "",
+      phoneNumber: row.phone_number ?? "",
+      personaName: row.persona_name ?? "",
+      personaEmail: row.persona_email ?? "",
       label: row.label ?? "",
       notes: row.notes ?? "",
       active: row.agent_id ? row.active : true,
@@ -259,12 +277,38 @@ function AgentsPage() {
                     spellCheck={false}
                   />
                 </Field>
-                <Field label="Phone number ID" hint="Optional — falls back to the shared plan.It number.">
+                <Field label="Phone number ID" hint="Optional — the ElevenLabs number this agent calls from.">
                   <Input
                     value={draft.phoneNumberId}
                     onChange={(e) => setDraft({ ...draft, phoneNumberId: e.target.value })}
                     placeholder="phnum_…"
                     className="font-mono text-xs"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field label="Assistant name" hint="Shown to this user, e.g. “Jessica”. Blank = Plan.It Assistant.">
+                  <Input
+                    value={draft.personaName}
+                    onChange={(e) => setDraft({ ...draft, personaName: e.target.value })}
+                    placeholder="Plan.It Assistant"
+                  />
+                </Field>
+                <Field label="Assistant phone" hint="Display number for the contact card, in E.164.">
+                  <Input
+                    value={draft.phoneNumber}
+                    onChange={(e) => setDraft({ ...draft, phoneNumber: e.target.value })}
+                    placeholder="+18175338844"
+                    inputMode="tel"
+                    className="font-mono text-xs"
+                  />
+                </Field>
+                <Field label="Assistant email" hint="Mailbox this user's assistant replies from.">
+                  <Input
+                    value={draft.personaEmail}
+                    onChange={(e) => setDraft({ ...draft, personaEmail: e.target.value })}
+                    placeholder="assistant@example.com"
+                    inputMode="email"
                     autoCapitalize="none"
                     spellCheck={false}
                   />

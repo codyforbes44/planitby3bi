@@ -82,3 +82,19 @@ export const deleteAgentContact = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/**
+ * The signed-in user's own assistant identity plus their account details, so
+ * the UI can render built-in contact profiles without any hardcoded persona.
+ */
+export const getMyAgentIdentity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { resolveAgentIdentity } = await import("@/lib/agent-identity.server");
+    const identity = await resolveAgentIdentity(context.userId);
+    const claims = context.claims as any;
+    const email = claims?.email ?? "";
+    const name =
+      claims?.user_metadata?.full_name || claims?.user_metadata?.name || email;
+    return { identity, owner: { name: String(name || ""), email: String(email) } };
+  });

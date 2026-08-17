@@ -12,7 +12,11 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import { appMeta } from "@/lib/seo";
-import { AGENT_ID, AGENT_PHONE_NUMBER, AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
+import {
+  ADMIN_AGENT_ID as AGENT_ID,
+  ADMIN_AGENT_PHONE_NUMBER as AGENT_PHONE_NUMBER,
+  ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID,
+} from "@/lib/agent-config";
 import { RecordCard, RecordCards, RecordEmpty, RecordField, RecordTable } from "@/components/record-card";
 
 export const Route = createFileRoute("/_authenticated/admin/voice")({

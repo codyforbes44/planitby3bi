@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Contact, Mail, Phone, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  AGENT_CONTACTS,
+  builtinAgentContacts,
   formatPhone,
   type AgentContactRow,
 } from "@/lib/agent-contacts";
@@ -18,6 +18,7 @@ import {
   createAgentContact,
   updateAgentContact,
   deleteAgentContact,
+  getMyAgentIdentity,
 } from "@/lib/agent-contacts.functions";
 
 export const Route = createFileRoute("/_authenticated/agent-profiles")({
@@ -45,6 +46,7 @@ const emptyDraft: Draft = { name: "", role: "", phone: "", email: "" };
 function AgentProfilesPage() {
   const qc = useQueryClient();
   const fetchAll = useServerFn(listAgentContacts);
+  const fetchIdentity = useServerFn(getMyAgentIdentity);
   const create = useServerFn(createAgentContact);
   const update = useServerFn(updateAgentContact);
   const remove = useServerFn(deleteAgentContact);
@@ -58,6 +60,15 @@ function AgentProfilesPage() {
     queryKey: ["agent-contacts"],
     queryFn: () => fetchAll({}),
   });
+  const identityQuery = useQuery({
+    queryKey: ["agent-identity"],
+    queryFn: () => fetchIdentity({}),
+    staleTime: 60_000,
+  });
+  const builtins = builtinAgentContacts(
+    identityQuery.data?.identity,
+    identityQuery.data?.owner,
+  );
 
   const rows = (profiles.data as AgentContactRow[] | undefined) ?? [];
   const invalidate = () => qc.invalidateQueries({ queryKey: ["agent-contacts"] });
@@ -120,7 +131,7 @@ function AgentProfilesPage() {
             Built in
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {AGENT_CONTACTS.map((c) => (
+            {builtins.map((c) => (
               <li
                 key={c.id}
                 className="rounded-2xl border border-border/60 bg-card/60 p-4"

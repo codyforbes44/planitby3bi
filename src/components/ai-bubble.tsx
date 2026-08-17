@@ -21,13 +21,14 @@ import { listCustomLooks } from "@/lib/looks.functions";
 import { ManageLooksDialog } from "@/components/manage-looks-dialog";
 import {
   DEFAULT_AGENT_CONTACT,
+  builtinAgentContacts,
   mergeAgentContacts,
   readStoredAgentContact,
   resolveAgentContact,
   storeAgentContact,
   type AgentContactRow,
 } from "@/lib/agent-contacts";
-import { listAgentContacts } from "@/lib/agent-contacts.functions";
+import { getMyAgentIdentity, listAgentContacts } from "@/lib/agent-contacts.functions";
 import { useVault } from "@/stores/vault";
 import {
   Mic,
@@ -82,14 +83,29 @@ function AiBubbleBody() {
   const [contactOpen, setContactOpen] = useState(false);
   const [contactId, setContactId] = useState<string>(DEFAULT_AGENT_CONTACT);
   const fetchAgentContacts = useServerFn(listAgentContacts);
+  const fetchAgentIdentity = useServerFn(getMyAgentIdentity);
   const agentContactsQuery = useQuery({
     queryKey: ["agent-contacts"],
     queryFn: () => fetchAgentContacts({}),
     staleTime: 60_000,
   });
+  // The assistant identity is resolved per user on the server — no persona is
+  // shared between accounts.
+  const agentIdentityQuery = useQuery({
+    queryKey: ["agent-identity"],
+    queryFn: () => fetchAgentIdentity({}),
+    staleTime: 60_000,
+  });
   const contactProfiles = useMemo(
-    () => mergeAgentContacts(agentContactsQuery.data as AgentContactRow[] | undefined),
-    [agentContactsQuery.data],
+    () =>
+      mergeAgentContacts(
+        agentContactsQuery.data as AgentContactRow[] | undefined,
+        builtinAgentContacts(
+          agentIdentityQuery.data?.identity,
+          agentIdentityQuery.data?.owner,
+        ),
+      ),
+    [agentContactsQuery.data, agentIdentityQuery.data],
   );
   const activeContact = resolveAgentContact(contactId, contactProfiles);
   useEffect(() => {
