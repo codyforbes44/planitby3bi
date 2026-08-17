@@ -25,10 +25,10 @@ export function MarketingFooter() {
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            <Link to="/" className="flex items-center gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-md bg-primary font-serif text-lg text-primary-foreground">·</div>
-              <span className="font-serif text-lg">{APP_NAME}</span>
-            </Link>
+          <Link to="/" className="flex items-center gap-2">
+            <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
+            <span className="font-serif text-lg">{APP_NAME}</span>
+          </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
               A calm operating system for daily life. Tasks, calendar, groceries, bills — together at last.
             </p>

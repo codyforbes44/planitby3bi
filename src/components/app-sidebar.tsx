@@ -152,9 +152,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 py-4">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground font-serif text-lg">
-            ·
-          </div>
+          <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
           {!collapsed && (
             <div className="leading-tight">
               <div className="font-serif text-base">plan.It</div>
