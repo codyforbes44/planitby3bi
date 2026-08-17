@@ -21,6 +21,7 @@ import {
 import { listEmailIntakeLog, processEmailIntake } from "@/lib/email-intake.functions";
 import {
   getSlackStatus,
+  getAgentBrainInfo,
   listSlackIntakeLog,
   sendSlackTest,
   sendSlackTestDm,
@@ -448,6 +449,7 @@ function IconAction({
  */
 function SlackPanel() {
   const status = useServerFn(getSlackStatus);
+  const brainInfo = useServerFn(getAgentBrainInfo);
   const fetchLog = useServerFn(listSlackIntakeLog);
   const test = useServerFn(sendSlackTest);
   const testDm = useServerFn(sendSlackTestDm);
@@ -459,6 +461,12 @@ function SlackPanel() {
     queryFn: () => fetchLog({ data: { limit: 15 } }),
     staleTime: 15_000,
     refetchInterval: 30_000,
+  });
+  const brain = useQuery({
+    queryKey: ["slack", "brain"],
+    queryFn: () => brainInfo({}),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 
   const ping = useMutation({
@@ -493,6 +501,30 @@ function SlackPanel() {
 
   return (
     <div className="flex-1 overflow-y-auto">
+      <div className="border-b border-border/60 bg-primary/5 px-3 py-2.5">
+        {brain.isLoading ? (
+          <Skeleton className="h-8 w-full" />
+        ) : brain.data ? (
+          <>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+              </span>
+              <span className="text-xs font-medium">Live knowledge base</span>
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                {brain.data.model}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+              {brain.data.catalog} · {brain.data.slackTools} of {brain.data.totalTools} tools
+              available here ({brain.data.blockedTools} blocked for privacy) ·{" "}
+              {(brain.data.promptChars / 1000).toFixed(1)}k-char shared prompt
+              {brain.data.lastAnswerAt ? ` · last answer ${when(brain.data.lastAnswerAt)}` : ""}
+            </p>
+          </>
+        ) : null}
+      </div>
       <div className="border-b border-border/60 bg-muted/30 px-3 py-3">
         {info.isLoading ? (
           <Skeleton className="h-10 w-full" />
