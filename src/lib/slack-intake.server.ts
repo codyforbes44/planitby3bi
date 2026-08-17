@@ -208,7 +208,7 @@ async function converse(
     channel: "slack",
     conversationId: `slack:${channel}:${threadTs}`,
   });
-  await s.from("slack_thread_turns").insert([
+  const { error: memErr } = await s.from("slack_thread_turns").insert([
     { user_id: userId, channel, thread_ts: threadTs, role: "user", content: message.slice(0, 4000) },
     {
       user_id: userId,
@@ -219,6 +219,7 @@ async function converse(
       tools: result.tools,
     },
   ]);
+  if (memErr) console.error("slack thread memory insert failed", memErr.message);
   return { text: result.text, tools: result.tools };
 }
 
