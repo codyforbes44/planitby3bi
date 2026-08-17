@@ -240,6 +240,7 @@ export function commandHelp(areas: AreaOption[] = []): string[] {
     });
   return [
     "add todo — new to-do item",
+    "find <words> — search every category and summarize the matches",
     "upd todo — update a to-do by title",
     "del todo — delete a to-do by title",
     "add priority — new priority",
