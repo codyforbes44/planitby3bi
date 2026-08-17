@@ -30,16 +30,25 @@ function About() {
             actually reflects your life, lists that anticipate you, and gentle reminders for
             the things you've quietly decided matter.
           </p>
+          <p>
+            Since launch it has grown into a full personal OS — appointments that sync to Google
+            Calendar, bills that roll themselves forward, documents that get read and summarized,
+            a PIN-protected vault, and an assistant you can reach by voice, Slack, email, or chat.
+            All of it shares one knowledge base, so the answer is the same wherever you ask.
+          </p>
           <h2 className="font-serif text-2xl pt-6">What we don't do</h2>
           <ul className="space-y-2 list-disc pl-5">
             <li>Notifications that interrupt for no reason.</li>
             <li>Gamification, streaks, or guilt.</li>
             <li>Selling your data. Ever. (See <Link to="/legal/privacy" className="text-primary hover:underline">our privacy policy</Link>.)</li>
           </ul>
-          <h2 className="font-serif text-2xl pt-6">Who we are</h2>
+          <h2 className="font-serif text-2xl pt-6">How we build</h2>
           <p className="text-muted-foreground">
-            <em>[TODO: Replace with founder names, brief origin story, location, and any
-            press/credentials. Keep it warm and specific.]</em>
+            plan.It is built and run by a very small team in the United States. Every record is
+            scoped to your account at the database level, private vault items never leave the app
+            or voice channels, and the assistant confirms with you before anything destructive —
+            a delete, or a real phone call. We ship in the open; you can follow along on the{" "}
+            <Link to="/changelog" className="text-primary hover:underline">changelog</Link>.
           </p>
         </div>
 
