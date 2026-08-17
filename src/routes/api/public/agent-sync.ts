@@ -4,7 +4,6 @@ import {
   ARG_SCHEMAS,
   DESTRUCTIVE,
   DISPATCHER_TOOLS,
-  SYSTEM_PROMPT,
   argsHintFor,
   describeTool,
   type Prop,
@@ -229,7 +228,6 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         // 2) Attach tool IDs + system prompt to the agent. If any canonical
         // tool could not be resolved to an id, skip the PATCH entirely rather
         // than publishing an agent with missing capabilities.
-        const tool_ids = resolved.map((c) => c.id);
         const unresolved = DISPATCHER_TOOLS.filter((n) => !resolved.some((r) => r.name === n));
         if (unresolved.length) {
           return json(
