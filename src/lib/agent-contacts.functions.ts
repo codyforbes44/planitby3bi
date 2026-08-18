@@ -8,6 +8,10 @@ const contactInput = z.object({
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   email: z.string().trim().email().max(160).optional().or(z.literal("")),
   sort_order: z.number().int().min(0).max(999).optional(),
+  agent_id: z.string().trim().max(120).optional().or(z.literal("")),
+  voice_id: z.string().trim().max(120).optional().or(z.literal("")),
+  first_message: z.string().trim().max(500).optional().or(z.literal("")),
+  prompt_extra: z.string().max(20000).optional().or(z.literal("")),
 });
 
 export const listAgentContacts = createServerFn({ method: "GET" })
@@ -35,11 +39,17 @@ export const createAgentContact = createServerFn({ method: "POST" })
         phone: data.phone || null,
         email: data.email || null,
         sort_order: data.sort_order ?? 0,
+        agent_id: data.agent_id || null,
+        voice_id: data.voice_id || null,
+        first_message: data.first_message || null,
+        prompt_extra: data.prompt_extra || null,
       })
       .select()
       .single();
     if (error) throw new Error(error.message);
-    return row;
+    const { syncProfileAgent } = await import("@/lib/agent-profile-sync.server");
+    const sync = await syncProfileAgent(context.userId, row as never);
+    return { ...(row as Record<string, unknown>), sync };
   });
 
 export const updateAgentContact = createServerFn({ method: "POST" })
@@ -55,19 +65,31 @@ export const updateAgentContact = createServerFn({ method: "POST" })
       phone?: string | null;
       email?: string | null;
       sort_order?: number;
+      agent_id?: string | null;
+      voice_id?: string | null;
+      first_message?: string | null;
+      prompt_extra?: string | null;
     } = {};
     if (patch.name !== undefined) clean.name = patch.name;
     if (patch.role !== undefined) clean.role = patch.role || null;
     if (patch.phone !== undefined) clean.phone = patch.phone || null;
     if (patch.email !== undefined) clean.email = patch.email || null;
     if (patch.sort_order !== undefined) clean.sort_order = patch.sort_order;
-    const { error } = await context.supabase
+    if (patch.agent_id !== undefined) clean.agent_id = patch.agent_id || null;
+    if (patch.voice_id !== undefined) clean.voice_id = patch.voice_id || null;
+    if (patch.first_message !== undefined) clean.first_message = patch.first_message || null;
+    if (patch.prompt_extra !== undefined) clean.prompt_extra = patch.prompt_extra || null;
+    const { data: row, error } = await context.supabase
       .from("agent_contacts")
       .update(clean)
       .eq("id", id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .select("id, name, role, phone, email, agent_id, voice_id, first_message, prompt_extra")
+      .single();
     if (error) throw new Error(error.message);
-    return { ok: true };
+    const { syncProfileAgent } = await import("@/lib/agent-profile-sync.server");
+    const sync = await syncProfileAgent(context.userId, row as never);
+    return { ok: true, sync };
   });
 
 export const deleteAgentContact = createServerFn({ method: "POST" })
@@ -97,4 +119,20 @@ export const getMyAgentIdentity = createServerFn({ method: "GET" })
     const name =
       claims?.user_metadata?.full_name || claims?.user_metadata?.name || email;
     return { identity, owner: { name: String(name || ""), email: String(email) } };
+  });
+
+/** ElevenLabs voices available for the per-profile voice picker. */
+export const listAgentVoices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { listVoices } = await import("@/lib/agent-profile-sync.server");
+    return await listVoices();
+  });
+
+/** Republish every profile that has an ElevenLabs agent attached. */
+export const syncAgentProfiles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { syncAllProfileAgents } = await import("@/lib/agent-profile-sync.server");
+    return await syncAllProfileAgents(context.userId);
   });

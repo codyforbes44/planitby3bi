@@ -88,37 +88,49 @@ export type Database = {
       }
       agent_contacts: {
         Row: {
+          agent_id: string | null
           created_at: string
           email: string | null
+          first_message: string | null
           id: string
           name: string
           phone: string | null
+          prompt_extra: string | null
           role: string | null
           sort_order: number
           updated_at: string
           user_id: string
+          voice_id: string | null
         }
         Insert: {
+          agent_id?: string | null
           created_at?: string
           email?: string | null
+          first_message?: string | null
           id?: string
           name: string
           phone?: string | null
+          prompt_extra?: string | null
           role?: string | null
           sort_order?: number
           updated_at?: string
           user_id: string
+          voice_id?: string | null
         }
         Update: {
+          agent_id?: string | null
           created_at?: string
           email?: string | null
+          first_message?: string | null
           id?: string
           name?: string
           phone?: string | null
+          prompt_extra?: string | null
           role?: string | null
           sort_order?: number
           updated_at?: string
           user_id?: string
+          voice_id?: string | null
         }
         Relationships: []
       }

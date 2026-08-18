@@ -19,7 +19,11 @@ import {
   updateAgentContact,
   deleteAgentContact,
   getMyAgentIdentity,
+  listAgentVoices,
+  syncAgentProfiles,
 } from "@/lib/agent-contacts.functions";
+import { getAgentSettings, saveAgentSettings } from "@/lib/agent-settings.functions";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/agent-profiles")({
   head: () => ({
@@ -40,8 +44,26 @@ export const Route = createFileRoute("/_authenticated/agent-profiles")({
   component: AgentProfilesPage,
 });
 
-type Draft = { name: string; role: string; phone: string; email: string };
-const emptyDraft: Draft = { name: "", role: "", phone: "", email: "" };
+type Draft = {
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  agentId: string;
+  voiceId: string;
+  firstMessage: string;
+  promptExtra: string;
+};
+const emptyDraft: Draft = {
+  name: "",
+  role: "",
+  phone: "",
+  email: "",
+  agentId: "",
+  voiceId: "",
+  firstMessage: "",
+  promptExtra: "",
+};
 
 function AgentProfilesPage() {
   const qc = useQueryClient();
@@ -55,6 +77,46 @@ function AgentProfilesPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(emptyDraft);
+
+  const fetchVoices = useServerFn(listAgentVoices);
+  const fetchSettings = useServerFn(getAgentSettings);
+  const saveSettings = useServerFn(saveAgentSettings);
+  const resync = useServerFn(syncAgentProfiles);
+  const [prompt, setPrompt] = useState<string | null>(null);
+
+  const voices = useQuery({
+    queryKey: ["agent-voices"],
+    queryFn: () => fetchVoices({}),
+    staleTime: 300_000,
+  });
+  const settings = useQuery({
+    queryKey: ["agent-settings"],
+    queryFn: () => fetchSettings({}),
+    staleTime: 30_000,
+  });
+  const defaultPrompt =
+    prompt ??
+    settings.data?.settings.prompt_override ??
+    settings.data?.defaultPrompt ??
+    "";
+
+  const promptMut = useMutation({
+    mutationFn: async (value: string) => {
+      await saveSettings({ data: { prompt_override: value } });
+      return await resync({});
+    },
+    onSuccess: (res: any) => {
+      const n = Array.isArray(res) ? res.filter((r) => r.synced).length : 0;
+      toast.success("Default prompt saved", {
+        description: n
+          ? `Synced to ${n} profile agent${n === 1 ? "" : "s"} in ElevenLabs.`
+          : "No profiles have an ElevenLabs agent id yet.",
+      });
+      qc.invalidateQueries({ queryKey: ["agent-settings"] });
+    },
+    onError: (e: any) =>
+      toast.error("Couldn’t save default prompt", { description: e?.message }),
+  });
 
   const profiles = useQuery({
     queryKey: ["agent-contacts"],
@@ -81,6 +143,10 @@ function AgentProfilesPage() {
           role: d.role.trim(),
           phone: d.phone.trim(),
           email: d.email.trim(),
+          agent_id: d.agentId.trim(),
+          voice_id: d.voiceId.trim(),
+          first_message: d.firstMessage.trim(),
+          prompt_extra: d.promptExtra,
         },
       }),
     onSuccess: () => {
@@ -101,6 +167,10 @@ function AgentProfilesPage() {
           role: input.role.trim(),
           phone: input.phone.trim(),
           email: input.email.trim(),
+          agent_id: input.agentId.trim(),
+          voice_id: input.voiceId.trim(),
+          first_message: input.firstMessage.trim(),
+          prompt_extra: input.promptExtra,
         },
       }),
     onSuccess: () => {
@@ -126,6 +196,43 @@ function AgentProfilesPage() {
       subtitle="Contact identities your voice assistant can switch between."
     >
       <div className="space-y-6">
+        <section className="space-y-3 rounded-2xl border border-border/60 bg-card p-4">
+          <div>
+            <h2 className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              Default prompt for all profiles
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Every profile publishes this prompt to its ElevenLabs agent, plus its own
+              identity and extra instructions.
+            </p>
+          </div>
+          <Textarea
+            value={defaultPrompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            rows={10}
+            className="font-mono text-xs"
+            placeholder="Loading default prompt…"
+          />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              className="min-h-11 sm:w-auto"
+              onClick={() => promptMut.mutate(defaultPrompt)}
+              disabled={promptMut.isPending || settings.isLoading}
+            >
+              <Save className="mr-1.5 h-4 w-4" />
+              {promptMut.isPending ? "Saving & syncing…" : "Save & sync to ElevenLabs"}
+            </Button>
+            <Button
+              variant="secondary"
+              className="min-h-11 sm:w-auto"
+              onClick={() => setPrompt(settings.data?.defaultPrompt ?? "")}
+              disabled={settings.isLoading}
+            >
+              Reset to platform default
+            </Button>
+          </div>
+        </section>
+
         <section className="space-y-3">
           <h2 className="text-[10px] uppercase tracking-widest text-muted-foreground">
             Built in
@@ -195,7 +302,7 @@ function AgentProfilesPage() {
                 createMut.mutate(draft);
               }}
             >
-              <DraftFields value={draft} onChange={setDraft} />
+              <DraftFields value={draft} onChange={setDraft} voices={voices.data ?? []} />
               <Button
                 type="submit"
                 className="min-h-11 w-full sm:w-auto"
@@ -234,7 +341,7 @@ function AgentProfilesPage() {
                           updateMut.mutate({ ...editDraft, id: row.id });
                         }}
                       >
-                        <DraftFields value={editDraft} onChange={setEditDraft} />
+                        <DraftFields value={editDraft} onChange={setEditDraft} voices={voices.data ?? []} />
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Button
                             type="submit"
@@ -297,6 +404,10 @@ function AgentProfilesPage() {
                                 role: row.role ?? "",
                                 phone: row.phone ?? "",
                                 email: row.email ?? "",
+                                agentId: row.agent_id ?? "",
+                                voiceId: row.voice_id ?? "",
+                                firstMessage: row.first_message ?? "",
+                                promptExtra: row.prompt_extra ?? "",
                               });
                             }}
                           >
@@ -328,9 +439,11 @@ function AgentProfilesPage() {
 function DraftFields({
   value,
   onChange,
+  voices,
 }: {
   value: Draft;
   onChange: (d: Draft) => void;
+  voices: { voice_id: string; name: string }[];
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -369,6 +482,59 @@ function DraftFields({
           value={value.email}
           onChange={(e) => onChange({ ...value, email: e.target.value })}
           placeholder="name@example.com"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>ElevenLabs agent ID</Label>
+        <Input
+          value={value.agentId}
+          onChange={(e) => onChange({ ...value, agentId: e.target.value })}
+          placeholder="agent_…"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Voice</Label>
+        {voices.length ? (
+          <select
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={value.voiceId}
+            onChange={(e) => onChange({ ...value, voiceId: e.target.value })}
+          >
+            <option value="">Keep the agent’s current voice</option>
+            {voices.map((v) => (
+              <option key={v.voice_id} value={v.voice_id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            value={value.voiceId}
+            onChange={(e) => onChange({ ...value, voiceId: e.target.value })}
+            placeholder="voice id"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label>Greeting</Label>
+        <Input
+          value={value.firstMessage}
+          onChange={(e) => onChange({ ...value, firstMessage: e.target.value })}
+          placeholder="Hi, this is Morgan — how can I help?"
+        />
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label>Extra prompt instructions for this profile</Label>
+        <Textarea
+          rows={5}
+          className="font-mono text-xs"
+          value={value.promptExtra}
+          onChange={(e) => onChange({ ...value, promptExtra: e.target.value })}
+          placeholder="Anything specific this profile should always do…"
         />
       </div>
     </div>
