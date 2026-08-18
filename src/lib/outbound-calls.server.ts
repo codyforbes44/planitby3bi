@@ -143,3 +143,95 @@ export async function cancelOutboundCall(batchId: string) {
   const r = await el(`/v1/convai/batch-calling/${encodeURIComponent(batchId)}/cancel`, {});
   return { cancelled: true, batch_id: batchId, provider_status: r.status };
 }
+
+async function elGet(path: string) {
+  const res = await fetch(`https://api.elevenlabs.io${path}`, {
+    headers: { "xi-api-key": apiKey() },
+  });
+  const text = await res.text();
+  let parsed: any = text;
+  try { parsed = JSON.parse(text); } catch { /* keep text */ }
+  return { ok: res.ok, status: res.status, body: parsed };
+}
+
+export type OutboundReadiness = {
+  ok: boolean;
+  agent_id: string | null;
+  agent_name: string | null;
+  agent_ok: boolean;
+  phone_number_id: string | null;
+  phone_number: string | null;
+  provider: string | null;
+  supports_outbound: boolean;
+  assigned_agent_id: string | null;
+  assigned_agent_name: string | null;
+  assignment_matches: boolean;
+  problems: string[];
+};
+
+/**
+ * Live readiness check: does this user have an agent + number that ElevenLabs
+ * will actually dial from? Never throws — returns the diagnosis.
+ */
+export async function checkOutboundReadiness(userId: string): Promise<OutboundReadiness> {
+  const problems: string[] = [];
+  const out: OutboundReadiness = {
+    ok: false,
+    agent_id: null,
+    agent_name: null,
+    agent_ok: false,
+    phone_number_id: null,
+    phone_number: null,
+    provider: null,
+    supports_outbound: false,
+    assigned_agent_id: null,
+    assigned_agent_name: null,
+    assignment_matches: false,
+    problems,
+  };
+
+  let resolved: { agentId: string | null; phoneNumberId: string | null };
+  try {
+    resolved = await resolveAgentForUser(userId);
+  } catch (e: any) {
+    problems.push(e?.message ?? "Could not resolve the assigned voice agent.");
+    return out;
+  }
+  out.agent_id = resolved.agentId ?? null;
+  out.phone_number_id = resolved.phoneNumberId ?? null;
+  if (!out.agent_id) problems.push("No voice agent is assigned to this account.");
+  if (!out.phone_number_id) problems.push("No outbound phone number is assigned to this account.");
+  if (!out.agent_id || !out.phone_number_id) return out;
+
+  const agentRes = await elGet(`/v1/convai/agents/${encodeURIComponent(out.agent_id)}`);
+  out.agent_ok = agentRes.ok;
+  out.agent_name = agentRes.ok ? (agentRes.body?.name ?? null) : null;
+  if (!agentRes.ok) problems.push(`Agent lookup failed [${agentRes.status}] — the agent may have been deleted.`);
+
+  const numbers = await elGet("/v1/convai/phone-numbers");
+  if (!numbers.ok || !Array.isArray(numbers.body)) {
+    problems.push(`Phone number lookup failed [${numbers.status}].`);
+    return out;
+  }
+  const match = numbers.body.find((n: any) => n?.phone_number_id === out.phone_number_id);
+  if (!match) {
+    problems.push("The assigned phone number no longer exists on the telephony account.");
+    return out;
+  }
+  out.phone_number = match.phone_number ?? null;
+  out.provider = match.provider ?? null;
+  out.supports_outbound = Boolean(match.supports_outbound);
+  out.assigned_agent_id = match.assigned_agent?.agent_id ?? null;
+  out.assigned_agent_name = match.assigned_agent?.agent_name ?? null;
+  out.assignment_matches = out.assigned_agent_id === out.agent_id;
+
+  if (!out.supports_outbound) problems.push(`${out.phone_number ?? "This number"} is not enabled for outbound calling.`);
+  if (!out.assignment_matches) {
+    problems.push(
+      `${out.phone_number ?? "This number"} is attached to a different agent (${out.assigned_agent_name ?? out.assigned_agent_id ?? "unknown"}).`,
+    );
+  }
+
+  out.ok = problems.length === 0;
+  return out;
+}
