@@ -10,6 +10,7 @@
  */
 import { placeOutboundCallResilient, toE164 } from "./outbound-calls.server";
 import { resolveAgentForUser } from "./agent-assignments.server";
+import { resolveAgentIdentity } from "./agent-identity.server";
 
 function apiKey(): string {
   const key = process.env["ELEVENLABS_API_KEY"];
@@ -26,12 +27,13 @@ async function elGet(path: string) {
 }
 
 /** Default script the agent reads to an answering machine. */
-export function voicemailScript(opts: { personaName?: string | null; personaPhone?: string | null; purpose?: string | null }) {
+export function voicemailScript(opts: { personaName?: string | null; personaPhone?: string | null; purpose?: string | null; onBehalfOf?: string | null }) {
   const who = opts.personaName?.trim() || "the plan.It assistant";
   const back = opts.personaPhone?.trim();
   const why = opts.purpose?.trim();
+  const behalf = opts.onBehalfOf?.trim();
   return [
-    `Hi, this is ${who} calling on behalf of Cody Forbes${why ? ` about ${why}` : ""}.`,
+    `Hi, this is ${who}, an assistant calling${behalf ? ` on behalf of ${behalf}` : ""}${why ? ` about ${why}` : ""}.`,
     "I'm sorry I missed you.",
     back ? `Please call back at ${back}, or I'll try you again shortly.` : "I'll try you again shortly.",
     "Thank you.",
@@ -90,9 +92,10 @@ export async function ensureVoicemailDetection(
 export async function ensureVoicemailForUser(userId: string, purpose?: string | null) {
   const resolved = await resolveAgentForUser(userId);
   if (!resolved.agentId) return { configured: false, changed: false, status: 0, error: "No agent assigned" };
+  const identity = await resolveAgentIdentity(userId);
   const message = voicemailScript({
-    personaName: (resolved as any).personaName ?? null,
-    personaPhone: (resolved as any).phoneNumber ?? null,
+    personaName: identity.name,
+    personaPhone: identity.phoneDisplay || identity.phone,
     purpose,
   });
   return ensureVoicemailDetection(resolved.agentId, message);
