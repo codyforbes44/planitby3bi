@@ -94,6 +94,18 @@ export async function syncTargets(): Promise<SyncTarget[]> {
       seen.add(row.agent_id);
       out.push({ agentId: row.agent_id, userId: row.user_id ?? null });
     }
+    // Agent contact profiles (e.g. "Nova") point at their own ElevenLabs
+    // agent. They must receive the same tool + knowledge sync as the owner's
+    // primary agent, otherwise a profile drifts behind on new capabilities.
+    const { data: profiles } = await supabaseAdmin
+      .from("agent_contacts")
+      .select("agent_id, user_id");
+    for (const row of profiles ?? []) {
+      const id = row.agent_id?.trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ agentId: id, userId: row.user_id ?? null });
+    }
   } catch {
     /* fall back to the platform agent only */
   }
