@@ -75,6 +75,8 @@ export const DISPATCHER_TOOLS = [
   "confirm_outbound_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "list_call_retries",
+  "cancel_call_retry",
   // contacts (saved, labelled numbers)
   "list_contacts",
   "create_contact",
