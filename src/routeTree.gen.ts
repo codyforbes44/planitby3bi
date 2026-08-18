@@ -58,6 +58,7 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminVoiceRouteImport } from './routes/_authenticated/admin.voice'
 import { Route as AuthenticatedAreaSlugRouteImport } from './routes/_authenticated/area.$slug'
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
+import { Route as ApiPublicAgentParityRouteImport } from './routes/api/public/agent-parity'
 import { Route as ApiPublicAgentSyncRouteImport } from './routes/api/public/agent-sync'
 import { Route as ApiPublicAgentToolsRouteImport } from './routes/api/public/agent-tools'
 import { Route as ApiPublicCallOutcomesRouteImport } from './routes/api/public/call-outcomes'
@@ -318,6 +319,11 @@ const AuthenticatedInviteTokenRoute =
     path: '/invite/$token',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicAgentParityRoute = ApiPublicAgentParityRouteImport.update({
+  id: '/api/public/agent-parity',
+  path: '/api/public/agent-parity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAgentSyncRoute = ApiPublicAgentSyncRouteImport.update({
   id: '/api/public/agent-sync',
   path: '/api/public/agent-sync',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/api/public/agent-parity': typeof ApiPublicAgentParityRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
@@ -459,6 +466,7 @@ export interface FileRoutesByTo {
   '/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/api/public/agent-parity': typeof ApiPublicAgentParityRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
@@ -518,6 +526,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/voice': typeof AuthenticatedAdminVoiceRoute
   '/_authenticated/area/$slug': typeof AuthenticatedAreaSlugRoute
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/api/public/agent-parity': typeof ApiPublicAgentParityRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
@@ -577,6 +586,7 @@ export interface FileRouteTypes {
     | '/admin/voice'
     | '/area/$slug'
     | '/invite/$token'
+    | '/api/public/agent-parity'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
@@ -633,6 +643,7 @@ export interface FileRouteTypes {
     | '/admin/voice'
     | '/area/$slug'
     | '/invite/$token'
+    | '/api/public/agent-parity'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/voice'
     | '/_authenticated/area/$slug'
     | '/_authenticated/invite/$token'
+    | '/api/public/agent-parity'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
@@ -720,6 +732,7 @@ export interface RootRouteChildren {
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRefundRoute: typeof LegalRefundRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  ApiPublicAgentParityRoute: typeof ApiPublicAgentParityRoute
   ApiPublicAgentSyncRoute: typeof ApiPublicAgentSyncRoute
   ApiPublicAgentToolsRoute: typeof ApiPublicAgentToolsRoute
   ApiPublicCallOutcomesRoute: typeof ApiPublicCallOutcomesRoute
@@ -1074,6 +1087,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInviteTokenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/agent-parity': {
+      id: '/api/public/agent-parity'
+      path: '/api/public/agent-parity'
+      fullPath: '/api/public/agent-parity'
+      preLoaderRoute: typeof ApiPublicAgentParityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/agent-sync': {
       id: '/api/public/agent-sync'
       path: '/api/public/agent-sync'
@@ -1225,6 +1245,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRefundRoute: LegalRefundRoute,
   LegalTermsRoute: LegalTermsRoute,
+  ApiPublicAgentParityRoute: ApiPublicAgentParityRoute,
   ApiPublicAgentSyncRoute: ApiPublicAgentSyncRoute,
   ApiPublicAgentToolsRoute: ApiPublicAgentToolsRoute,
   ApiPublicCallOutcomesRoute: ApiPublicCallOutcomesRoute,
