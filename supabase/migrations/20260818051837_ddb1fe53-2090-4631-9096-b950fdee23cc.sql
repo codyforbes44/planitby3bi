@@ -1,0 +1,1 @@
+alter table public.admin_audit_log alter column actor drop not null;
