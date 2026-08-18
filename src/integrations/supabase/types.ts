@@ -299,6 +299,9 @@ export type Database = {
       calls: {
         Row: {
           batch_id: string | null
+          call_outcome: string | null
+          callback_at: string | null
+          callback_attempts: number
           contact_id: string | null
           contact_name: string
           conversation_id: string | null
@@ -308,18 +311,27 @@ export type Database = {
           id: string
           is_agent_call: boolean
           is_private: boolean
+          max_callback_attempts: number
           notes: string | null
           outbound_mode: string | null
+          outcome_checked_at: string | null
           phone: string | null
           placed_at: string | null
           purpose: string | null
+          resolved: boolean
           scheduled_at: string | null
           status: string
+          transcript: string | null
           updated_at: string
           user_id: string
+          voicemail_left: boolean
+          voicemail_transcript: string | null
         }
         Insert: {
           batch_id?: string | null
+          call_outcome?: string | null
+          callback_at?: string | null
+          callback_attempts?: number
           contact_id?: string | null
           contact_name: string
           conversation_id?: string | null
@@ -329,18 +341,27 @@ export type Database = {
           id?: string
           is_agent_call?: boolean
           is_private?: boolean
+          max_callback_attempts?: number
           notes?: string | null
           outbound_mode?: string | null
+          outcome_checked_at?: string | null
           phone?: string | null
           placed_at?: string | null
           purpose?: string | null
+          resolved?: boolean
           scheduled_at?: string | null
           status?: string
+          transcript?: string | null
           updated_at?: string
           user_id: string
+          voicemail_left?: boolean
+          voicemail_transcript?: string | null
         }
         Update: {
           batch_id?: string | null
+          call_outcome?: string | null
+          callback_at?: string | null
+          callback_attempts?: number
           contact_id?: string | null
           contact_name?: string
           conversation_id?: string | null
@@ -350,15 +371,21 @@ export type Database = {
           id?: string
           is_agent_call?: boolean
           is_private?: boolean
+          max_callback_attempts?: number
           notes?: string | null
           outbound_mode?: string | null
+          outcome_checked_at?: string | null
           phone?: string | null
           placed_at?: string | null
           purpose?: string | null
+          resolved?: boolean
           scheduled_at?: string | null
           status?: string
+          transcript?: string | null
           updated_at?: string
           user_id?: string
+          voicemail_left?: boolean
+          voicemail_transcript?: string | null
         }
         Relationships: [
           {

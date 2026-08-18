@@ -99,6 +99,14 @@ export async function placeOutboundCall(opts: {
     throw new OutboundNotReadyError(heal.readiness, heal.actions);
   }
 
+  // Make sure an unanswered call leaves a voicemail instead of hanging up.
+  try {
+    const { ensureVoicemailForUser } = await import("./voicemail.server");
+    await ensureVoicemailForUser(opts.userId, opts.purpose ?? null);
+  } catch (e: any) {
+    console.error("voicemail config skipped:", e?.message ?? e);
+  }
+
   const dynamic_variables: Record<string, string> = {
     outbound_purpose: opts.purpose ?? "",
     outbound_contact: opts.contactName ?? "",

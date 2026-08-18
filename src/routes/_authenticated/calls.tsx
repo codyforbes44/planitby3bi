@@ -266,6 +266,10 @@ export function CallsView() {
                 {(c.notes || c.disposition) && (
                   <span className="truncate">{c.notes || c.disposition}</span>
                 )}
+                {(c as any).voicemail_left && <span className="text-primary">voicemail left</span>}
+                {(c as any).callback_at && (
+                  <span>callback {format(parseISO((c as any).callback_at), "MMM d, p")}</span>
+                )}
               </>
             );
             const agentBadge = c.is_agent_call ? (
@@ -334,6 +338,16 @@ export function CallsView() {
                     </>
                   }
                 />
+                {((c as any).voicemail_transcript || (c as any).transcript) && (
+                  <details className="border-t border-border/60 px-3 py-2 text-xs">
+                    <summary className="cursor-pointer text-muted-foreground">
+                      {(c as any).voicemail_transcript ? "Voicemail transcript" : "Call transcript"}
+                    </summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-foreground/80">
+                      {(c as any).voicemail_transcript || (c as any).transcript}
+                    </p>
+                  </details>
+                )}
               </div>
             );
           }}

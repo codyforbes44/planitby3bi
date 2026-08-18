@@ -1194,6 +1194,9 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
           .update({
             status: "completed",
             disposition: args.disposition ?? null,
+            // Settling the item stops the automatic callback loop.
+            resolved: true,
+            callback_at: null,
           })
           .eq("id", id),
       )
