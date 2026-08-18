@@ -26,6 +26,8 @@ import {
   readStoredAgentContact,
   resolveAgentContact,
   storeAgentContact,
+  readDefaultAgentContact,
+  storeDefaultAgentContact,
   type AgentContactRow,
 } from "@/lib/agent-contacts";
 import { getMyAgentIdentity, listAgentContacts } from "@/lib/agent-contacts.functions";
@@ -50,6 +52,8 @@ import {
   Mail,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -108,8 +112,11 @@ function AiBubbleBody() {
     [agentContactsQuery.data, agentIdentityQuery.data],
   );
   const activeContact = resolveAgentContact(contactId, contactProfiles);
+  const [defaultContactId, setDefaultContactId] =
+    useState<string>(DEFAULT_AGENT_CONTACT);
   useEffect(() => {
     setContactId(readStoredAgentContact());
+    setDefaultContactId(readDefaultAgentContact());
   }, []);
   const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
@@ -554,7 +561,8 @@ function AiBubbleBody() {
           {contactOpen && (
             <div className="relative z-10 mx-auto w-full max-w-3xl border-b border-border/40 bg-background/70 px-4 py-3 backdrop-blur sm:px-6">
               <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                Agent identity
+                Agent identity · default:{" "}
+                {resolveAgentContact(defaultContactId, contactProfiles).name}
               </div>
               <div
                 role="tablist"
@@ -563,6 +571,7 @@ function AiBubbleBody() {
               >
                 {contactProfiles.map((c) => {
                   const active = c.id === activeContact.id;
+                  const isDefault = c.id === defaultContactId;
                   return (
                     <button
                       key={c.id}
@@ -581,19 +590,53 @@ function AiBubbleBody() {
                     >
                       {active && <Check className="h-3.5 w-3.5" />}
                       <span className="truncate">{c.name}</span>
+                      {isDefault && (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[9px] uppercase tracking-widest",
+                            active
+                              ? "bg-primary-foreground/20 text-primary-foreground"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          default
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
-              <button
-                onClick={() => {
-                  setOpen(false);
-                  navigate({ to: "/agent-profiles" });
-                }}
-                className="mb-3 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-              >
-                Manage profiles
-              </button>
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Button
+                  size="sm"
+                  className="min-h-10"
+                  disabled={defaultContactId === activeContact.id}
+                  onClick={() => {
+                    storeDefaultAgentContact(activeContact.id);
+                    setDefaultContactId(activeContact.id);
+                    setContactId(activeContact.id);
+                    toast.success(`${activeContact.name} is now your default agent`, {
+                      description: "New chat sessions start with this profile.",
+                    });
+                  }}
+                >
+                  <Star className="mr-1.5 h-4 w-4" />
+                  {defaultContactId === activeContact.id
+                    ? "Default agent"
+                    : "Set as default"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="min-h-10"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate({ to: "/agent-profiles" });
+                  }}
+                >
+                  Manage profiles
+                </Button>
+              </div>
               <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-card p-3 shadow-sm sm:p-4">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <Contact className="h-6 w-6" />
