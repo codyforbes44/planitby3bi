@@ -184,6 +184,9 @@ function AgentsPage() {
           placeholder="Filter by email, agent, or label…"
           className="w-full sm:max-w-sm"
         />
+          placeholder="Filter by email, agent, or label…"
+          className="w-full sm:max-w-sm"
+        />
         <label className="flex items-center gap-2 text-sm">
           <Switch checked={onlyAssigned} onCheckedChange={setOnlyAssigned} />
           Only assigned
