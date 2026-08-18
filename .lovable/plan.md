@@ -1,46 +1,21 @@
-# Ally surrender: add pickup details + real call-handling capabilities
+# Fix outbound calling for the admin agent
 
-## What you asked for
-1. Add the pickup address and "key is in the cup holder" detail to the scheduled Ally Financial surrender call.
-2. Make sure the assistant follows up automatically until the surrender is actually coordinated.
-3. Confirm/enable the phone behaviors: understanding attached documents, holding on a call, sending touch-tone (DTMF) key presses, leaving a voicemail, and calling back when something is unresolved.
+## What I verified just now
 
-## Current state (verified)
-- The scheduled call exists as a Calls record and an ElevenLabs batch job; the outbound briefing is passed as dynamic variables (`outbound_purpose`, `outbound_contact`, `outbound_documents`) plus optional `first_message`.
-- Attached documents already travel with the call: title, cached structured summary, and a signed link — so document understanding is already covered.
-- Gap: the agent sync only publishes the system prompt and the platform webhook tools. It never enables ElevenLabs' native phone tools, so today the agent cannot press keypad digits, cannot detect/handle voicemail, and cannot hang up cleanly or stay silent while on hold.
-- Gap: there is no retry/follow-up mechanism. If the call reaches an IVR dead end, voicemail, or ends unresolved, nothing schedules another attempt.
+- ElevenLabs agent `agent_9601kvxr28rrezbsa0d9wxtgbd3v` ("Jessica") exists and responds (HTTP 200).
+- Phone number **+1 817-533-8844** (`phnum_8501kzwjrce8fs8rmz2em867qen2`, Twilio) reports `supports_outbound: true` and `supports_inbound: true`.
+- **Mismatch found:** in ElevenLabs that number is currently assigned to a different agent — **"Vivian"** (`agent_5701ky62h9mzft097pgt1wn0yjjf`) — while the app's `agent_assignments` row for codyforbes@gmail.com still pairs it with Jessica (`agent_9601...`).
+
+So the number itself is outbound-capable, but the agent/number pairing the app sends to ElevenLabs no longer matches the platform-side assignment. Calls placed as Jessica from this number can be rejected or answered by the wrong persona, which also puts the scheduled Ally Financial surrender call at risk.
 
 ## Plan
 
-### 1. Enrich the Ally call briefing
-Update the scheduled call's purpose/notes and the outbound briefing so the agent states, unprompted:
-- Vehicle: 2016 BMW 428, VIN WBA3V7C52G5A25042, Ally Financial as lienholder.
-- Voluntary surrender / hardship, requesting pickup (tow) rather than drop-off.
-- Pickup address: 3802 W University Blvd., Durant, OK 74701.
-- Key location: in the cup holder; vehicle accessible for tow.
-- Ask for: confirmed pickup date/time window, tow vendor name, reference/case number, and what documents Ally needs (title, ID, release letter).
-Add a structured `outbound_logistics` variable (address, key location, contact callback number) so the same details are reusable for any future logistics call, not hardcoded to this one.
-
-### 2. Enable native phone capabilities on the agent
-Extend the agent sync so every published agent gets ElevenLabs' built-in system tools enabled:
-- `end_call` — clean hang-up.
-- `play_keypad_touch_tone` (DTMF) — navigate IVR menus and enter account/reference digits.
-- `voicemail_detection` — recognize an answering machine and either leave a message or end.
-- `skip_turn` — stay quiet while on hold instead of talking over hold music.
-- `transfer_to_number` — hand off to the user's own number when a human must take over.
-Also raise the agent's max call duration and add hold/IVR guidance to the prompt: wait through hold music, press digits when a menu is read, restate the request to each new person.
-
-### 3. Voicemail script + automatic follow-up
-- Add a `voicemail_message` variable to the outbound briefing: who is calling, the account/vehicle, the request, and the callback number (+1 817-533-8844).
-- Add a follow-up policy on the call record: if the call ends with no confirmed pickup (voicemail, IVR dead end, "call back later", disconnect), automatically schedule the next attempt (default: +2 business hours, up to 3 attempts, weekdays 9am–5pm in the contact's local time) and log each attempt in the call's notes.
-- Follow-ups carry the same documents and briefing, plus a short "this is a follow-up to my earlier call" opener and any reference number captured previously.
-- New voice/Slack/email tools: `set_call_followup` and `list_call_followups`, so you can say "stop calling Ally" or "try again tomorrow morning" and it obeys.
-
-### 4. Surface it in the UI
-On the Calls page, show attempt count, next scheduled attempt, last outcome, and the captured reference number, with buttons to retry now, reschedule, or stop follow-ups.
+1. Reassign +1 817-533-8844 in ElevenLabs to agent `agent_9601kvxr28rrezbsa0d9wxtgbd3v` (Jessica), so platform and app agree. (Alternative, if you want the number to stay with Vivian: point the admin assignment at a different outbound-capable number instead — tell me which you prefer.)
+2. Add a preflight check in the outbound call path: before dialing or scheduling, confirm the resolved number exists, is `supports_outbound`, and is assigned to the resolved agent; fail with a clear message instead of a silent bad dial.
+3. Add an admin "Verify outbound" action on the agent management screen that runs the same check live and shows agent name, number, provider, and assignment status.
+4. Re-validate the pending Ally Financial call (Tue Aug 18, 10:00 AM Central) after the reassignment and re-submit it if the batch was created against the stale pairing.
 
 ## Technical notes
-- Files: `src/lib/outbound-calls.server.ts` (logistics + voicemail + follow-up variables), `src/routes/api/public/agent-sync.ts` (native system tools + platform settings), `src/routes/api/public/agent-tools.ts` (follow-up tools, outcome capture), `src/lib/agent-settings.server.ts` (prompt guidance for hold/IVR/voicemail), `src/routes/_authenticated/calls.tsx` (UI).
-- Migration: add `attempt_count`, `max_attempts`, `next_attempt_at`, `last_outcome`, `reference_number`, `followup_enabled` to `calls`, with GRANTs and existing RLS pattern (`auth.uid() = user_id`).
-- Outcome detection uses the ElevenLabs post-call webhook (a new `/api/public/agent-events` route) so follow-ups trigger from the real call result rather than a guess; a `pg_cron` sweep places any due follow-up attempts.
+
+- Checks use `GET /v1/convai/phone-numbers` and `GET /v1/convai/agents/{id}`; reassignment uses `PATCH /v1/convai/phone-numbers/{phone_number_id}` with the target `agent_id`. All server-side with `ELEVENLABS_API_KEY`.
+- Preflight lives alongside `placeOutboundCall` in `src/lib/outbound-calls.server.ts`; admin UI action added to `src/routes/_authenticated/admin.agents.tsx` via a new server function in `src/lib/admin.functions.ts`.
