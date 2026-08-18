@@ -257,3 +257,293 @@ export async function checkOutboundReadiness(userId: string): Promise<OutboundRe
   out.ok = problems.length === 0;
   return out;
 }
+
+/* ------------------------------------------------------------------------- *
+ * Self-healing preflight, retry queue and reschedule flow
+ * ------------------------------------------------------------------------- */
+
+export class OutboundNotReadyError extends Error {
+  readonly readiness: OutboundReadiness;
+  readonly actions: string[];
+  constructor(readiness: OutboundReadiness, actions: string[] = []) {
+    super(`Outbound calling isn't ready: ${readiness.problems.join(" ")}`);
+    this.name = "OutboundNotReadyError";
+    this.readiness = readiness;
+    this.actions = actions;
+  }
+}
+
+/** Retry a telephony POST a couple of times when the provider blips. */
+async function withTelephonyRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      lastErr = e;
+      const msg = String(e?.message ?? e);
+      if (i === attempts - 1 || !isTransientTelephonyError(msg)) throw e;
+      await sleep(800 * Math.pow(3, i));
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Verify readiness and repair what can be repaired automatically:
+ * re-attaching the assigned number to the assigned agent when the platform
+ * assignment has drifted (someone re-pointed the number at another agent).
+ */
+export async function healOutboundReadiness(
+  userId: string,
+): Promise<{ healed: boolean; actions: string[]; readiness: OutboundReadiness }> {
+  const actions: string[] = [];
+  let readiness = await checkOutboundReadiness(userId);
+  if (readiness.ok) return { healed: false, actions, readiness };
+
+  const repairable =
+    readiness.agent_ok &&
+    readiness.agent_id &&
+    readiness.phone_number_id &&
+    readiness.supports_outbound &&
+    !readiness.assignment_matches;
+
+  if (repairable) {
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/convai/phone-numbers/${encodeURIComponent(readiness.phone_number_id!)}`,
+      {
+        method: "PATCH",
+        headers: { "xi-api-key": apiKey(), "content-type": "application/json" },
+        body: JSON.stringify({ agent_id: readiness.agent_id }),
+      },
+    );
+    if (res.ok) {
+      actions.push(
+        `Re-attached ${readiness.phone_number ?? "the assigned number"} to agent ${readiness.agent_name ?? readiness.agent_id}.`,
+      );
+      readiness = await checkOutboundReadiness(userId);
+    } else {
+      actions.push(`Could not re-attach the number automatically [${res.status}].`);
+    }
+  }
+
+  return { healed: actions.some((a) => a.startsWith("Re-attached")) && readiness.ok, actions, readiness };
+}
+
+export type QueuedOutbound = {
+  queued: true;
+  retry_id: string | null;
+  to_number: string;
+  scheduled_at: string | null;
+  next_attempt_at: string;
+  attempts: number;
+  reason: string;
+  actions: string[];
+  diagnosis: OutboundReadiness | null;
+};
+
+/** Backoff schedule between retry attempts (minutes). */
+const BACKOFF_MIN = [3, 10, 20, 45, 90, 180];
+function nextAttemptAt(attempts: number): string {
+  const mins = BACKOFF_MIN[Math.min(attempts, BACKOFF_MIN.length - 1)]!;
+  return new Date(Date.now() + mins * 60_000).toISOString();
+}
+
+type PlaceOpts = Parameters<typeof placeOutboundCall>[0];
+
+/**
+ * Place a call, and when preflight/verification fails (or the provider errors),
+ * park it on the retry queue instead of losing it. The queue runner re-verifies,
+ * repairs the agent/number binding and reschedules the dial automatically.
+ */
+export async function placeOutboundCallResilient(
+  opts: PlaceOpts & { callId?: string | null },
+): Promise<OutboundResult | QueuedOutbound> {
+  try {
+    return await placeOutboundCall(opts);
+  } catch (e: any) {
+    const to_number = (() => {
+      try { return toE164(opts.toNumber); } catch { return String(opts.toNumber); }
+    })();
+    const diagnosis = e instanceof OutboundNotReadyError ? e.readiness : null;
+    const actions = e instanceof OutboundNotReadyError ? e.actions : [];
+    const reason = String(e?.message ?? e);
+    const next_attempt_at = nextAttemptAt(0);
+
+    let retry_id: string | null = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data } = await supabaseAdmin
+        .from("outbound_call_retries")
+        .insert({
+          user_id: opts.userId,
+          call_id: opts.callId ?? null,
+          to_number,
+          contact_name: opts.contactName ?? null,
+          purpose: opts.purpose ?? null,
+          first_message: opts.firstMessage ?? null,
+          documents: (opts.documents ?? []) as unknown as any,
+          requested_at: opts.whenIso ?? null,
+          attempts: 1,
+          next_attempt_at,
+          status: "pending",
+          last_error: reason,
+          last_diagnosis: diagnosis as unknown as any,
+        })
+        .select("id")
+        .single();
+      retry_id = data?.id ?? null;
+    } catch {
+      /* queueing is best-effort; the reason is still returned to the caller */
+    }
+
+    return {
+      queued: true,
+      retry_id,
+      to_number,
+      scheduled_at: opts.whenIso ?? null,
+      next_attempt_at,
+      attempts: 1,
+      reason,
+      actions,
+      diagnosis,
+    };
+  }
+}
+
+export type RetryRunResult = {
+  processed: number;
+  placed: number;
+  requeued: number;
+  failed: number;
+  details: Array<Record<string, unknown>>;
+};
+
+/**
+ * Work the retry queue: re-verify + repair the agent/number binding, then
+ * re-place each due call. A requested time that has already passed is dialed
+ * immediately; anything still in the future keeps its original slot.
+ */
+export async function runOutboundRetryQueue(limit = 25): Promise<RetryRunResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const out: RetryRunResult = { processed: 0, placed: 0, requeued: 0, failed: 0, details: [] };
+
+  const { data: due } = await supabaseAdmin
+    .from("outbound_call_retries")
+    .select("*")
+    .eq("status", "pending")
+    .lte("next_attempt_at", new Date().toISOString())
+    .order("next_attempt_at", { ascending: true })
+    .limit(limit);
+
+  for (const row of due ?? []) {
+    out.processed++;
+    const attempts = (row.attempts ?? 0) + 1;
+    const heal = await healOutboundReadiness(row.user_id);
+
+    // Requested slot in the past -> dial now; still in the future -> keep it.
+    const requestedMs = row.requested_at ? Date.parse(row.requested_at) : NaN;
+    const whenIso =
+      Number.isFinite(requestedMs) && requestedMs - Date.now() > 60_000
+        ? new Date(requestedMs).toISOString()
+        : null;
+
+    try {
+      if (!heal.readiness.ok) throw new OutboundNotReadyError(heal.readiness, heal.actions);
+      const result = await placeOutboundCall({
+        toNumber: row.to_number,
+        whenIso,
+        purpose: row.purpose,
+        contactName: row.contact_name,
+        userId: row.user_id,
+        firstMessage: row.first_message,
+        documents: (row.documents as any) ?? [],
+      });
+
+      await supabaseAdmin
+        .from("outbound_call_retries")
+        .update({
+          status: "placed",
+          attempts,
+          resolved_at: new Date().toISOString(),
+          last_error: null,
+          last_diagnosis: heal.readiness as unknown as any,
+        })
+        .eq("id", row.id);
+
+      if (row.call_id) {
+        await supabaseAdmin
+          .from("calls")
+          .update({
+            status: result.mode === "scheduled" ? "pending" : "completed",
+            outbound_mode: result.mode,
+            batch_id: result.batch_id ?? null,
+            conversation_id: result.conversation_id ?? null,
+            scheduled_at: result.scheduled_at,
+            placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
+            disposition:
+              `Placed on retry attempt ${attempts}` +
+              (heal.actions.length ? ` — ${heal.actions.join(" ")}` : ""),
+          })
+          .eq("id", row.call_id);
+      }
+
+      out.placed++;
+      out.details.push({ id: row.id, to_number: row.to_number, outcome: "placed", attempts, mode: result.mode, actions: heal.actions });
+    } catch (e: any) {
+      const reason = String(e?.message ?? e);
+      const exhausted = attempts >= (row.max_attempts ?? 6);
+      await supabaseAdmin
+        .from("outbound_call_retries")
+        .update({
+          attempts,
+          status: exhausted ? "failed" : "pending",
+          next_attempt_at: exhausted ? row.next_attempt_at : nextAttemptAt(attempts),
+          last_error: reason,
+          last_diagnosis: (e instanceof OutboundNotReadyError ? e.readiness : heal.readiness) as unknown as any,
+          resolved_at: exhausted ? new Date().toISOString() : null,
+        })
+        .eq("id", row.id);
+
+      if (exhausted && row.call_id) {
+        await supabaseAdmin
+          .from("calls")
+          .update({ status: "cancelled", disposition: `Outbound retries exhausted: ${reason}`.slice(0, 500) })
+          .eq("id", row.call_id);
+      }
+
+      if (exhausted) out.failed++;
+      else out.requeued++;
+      out.details.push({ id: row.id, to_number: row.to_number, outcome: exhausted ? "failed" : "requeued", attempts, reason });
+    }
+  }
+
+  return out;
+}
+
+/** Pending/failed retries for a user (voice + UI reads). */
+export async function listOutboundRetries(userId: string, includeResolved = false) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let q = supabaseAdmin
+    .from("outbound_call_retries")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (!includeResolved) q = q.eq("status", "pending");
+  const { data } = await q;
+  return data ?? [];
+}
+
+/** Stop retrying a queued call. */
+export async function cancelOutboundRetry(userId: string, retryId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("outbound_call_retries")
+    .update({ status: "cancelled", resolved_at: new Date().toISOString() })
+    .eq("id", retryId)
+    .eq("user_id", userId)
+    .select("id, status")
+    .maybeSingle();
+  return { cancelled: Boolean(data), retry_id: retryId };
+}
