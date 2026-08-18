@@ -183,7 +183,7 @@ export async function runParityCheck(options?: { alert?: boolean }): Promise<Par
       baseline_tool_count: report.baseline_tool_count,
       baseline_kb_count: report.baseline_kb_count,
       drifted: report.drifted,
-      agents: report.agents as unknown as Record<string, unknown>[],
+      agents: JSON.parse(JSON.stringify(report.agents)),
       alerted_at: alertedAt,
       alert_error: report.alert_error,
     });
