@@ -14,22 +14,34 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function authorized(request: Request): boolean {
-  const expected = [
-    process.env["SUPABASE_PUBLISHABLE_KEY"],
-    process.env["SUPABASE_ANON_KEY"],
-    process.env["AGENT_SYNC_ADMIN_TOKEN"],
-  ].filter(Boolean) as string[];
+async function authorized(request: Request): Promise<boolean> {
   const apikey = request.headers.get("apikey");
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  return expected.some((k) => k === apikey || k === bearer);
+  const presented = apikey ?? bearer;
+  if (!presented) return false;
+
+  const known = [
+    process.env["SUPABASE_PUBLISHABLE_KEY"],
+    process.env["AGENT_SYNC_ADMIN_TOKEN"],
+  ].filter(Boolean) as string[];
+  if (known.includes(presented)) return true;
+
+  // pg_cron sends the project's API key — let the backend validate it for us.
+  const url = process.env["SUPABASE_URL"];
+  if (!url) return false;
+  try {
+    const res = await fetch(`${url}/rest/v1/`, { headers: { apikey: presented } });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export const Route = createFileRoute("/api/public/outbound-retry")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!authorized(request)) return json({ error: "unauthorized" }, 401);
+        if (!(await authorized(request))) return json({ error: "unauthorized" }, 401);
         try {
           const { runOutboundRetryQueue } = await import("@/lib/outbound-calls.server");
           const result = await runOutboundRetryQueue();
