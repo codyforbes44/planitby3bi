@@ -92,10 +92,11 @@ export async function placeOutboundCall(opts: {
   const agent_phone_number_id = resolvedAgent.phoneNumberId;
 
   // Preflight: make sure the number exists, is outbound-capable, and is still
-  // attached to this agent — otherwise fail loudly instead of dialing badly.
-  const readiness = await checkOutboundReadiness(opts.userId);
-  if (!readiness.ok) {
-    throw new Error(`Outbound calling isn't ready: ${readiness.problems.join(" ")}`);
+  // attached to this agent. If the assignment drifted we repair it in place,
+  // and only fail (with a machine-readable diagnosis) when it still isn't ready.
+  const heal = await healOutboundReadiness(opts.userId);
+  if (!heal.readiness.ok) {
+    throw new OutboundNotReadyError(heal.readiness, heal.actions);
   }
 
   const dynamic_variables: Record<string, string> = {
@@ -121,15 +122,17 @@ export async function placeOutboundCall(opts: {
   const scheduleIt = Number.isFinite(whenMs) && whenMs - Date.now() > 60_000;
 
   if (!scheduleIt) {
-    const r = await el("/v1/convai/twilio/outbound-call", {
-      agent_id,
-      agent_phone_number_id,
-      to_number,
-      conversation_initiation_client_data: {
-        dynamic_variables,
-        ...(opts.firstMessage ? { conversation_config_override: { agent: { first_message: opts.firstMessage } } } : {}),
-      },
-    });
+    const r = await withTelephonyRetry(() =>
+      el("/v1/convai/twilio/outbound-call", {
+        agent_id,
+        agent_phone_number_id,
+        to_number,
+        conversation_initiation_client_data: {
+          dynamic_variables,
+          ...(opts.firstMessage ? { conversation_config_override: { agent: { first_message: opts.firstMessage } } } : {}),
+        },
+      }),
+    );
     return {
       mode: "immediate",
       to_number,
@@ -139,13 +142,15 @@ export async function placeOutboundCall(opts: {
     };
   }
 
-  const r = await el("/v1/convai/batch-calling/submit", {
-    call_name: `planit-${opts.contactName ?? "call"}-${Date.now()}`.slice(0, 60),
-    agent_id,
-    agent_phone_number_id,
-    scheduled_time_unix: Math.floor(whenMs / 1000),
-    recipients: [{ phone_number: to_number, conversation_initiation_client_data: { dynamic_variables } }],
-  });
+  const r = await withTelephonyRetry(() =>
+    el("/v1/convai/batch-calling/submit", {
+      call_name: `planit-${opts.contactName ?? "call"}-${Date.now()}`.slice(0, 60),
+      agent_id,
+      agent_phone_number_id,
+      scheduled_time_unix: Math.floor(whenMs / 1000),
+      recipients: [{ phone_number: to_number, conversation_initiation_client_data: { dynamic_variables } }],
+    }),
+  );
   return {
     mode: "scheduled",
     to_number,
