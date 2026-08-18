@@ -973,6 +973,7 @@ export const SLACK_BLOCKED_TOOLS = new Set<string>([
   "confirm_outbound_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "cancel_call_retry",
   "list_vault_notes",
   "list_vault_items",
   "read_vault_note",
