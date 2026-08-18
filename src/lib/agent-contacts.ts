@@ -65,6 +65,10 @@ export type AgentContactRow = {
   role: string | null;
   phone: string | null;
   email: string | null;
+  agent_id?: string | null;
+  voice_id?: string | null;
+  first_message?: string | null;
+  prompt_extra?: string | null;
 };
 
 export function rowToAgentContact(row: AgentContactRow): AgentContact {
