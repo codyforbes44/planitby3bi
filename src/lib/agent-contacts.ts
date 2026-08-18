@@ -92,6 +92,7 @@ export function mergeAgentContacts(
 }
 
 const STORAGE_KEY = "planit.agent-contact";
+const DEFAULT_KEY = "planit.agent-contact.default";
 
 export function resolveAgentContact(
   id: string | null | undefined,
@@ -104,7 +105,11 @@ export function resolveAgentContact(
 export function readStoredAgentContact(): string {
   if (typeof window === "undefined") return DEFAULT_AGENT_CONTACT;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? DEFAULT_AGENT_CONTACT;
+    return (
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(DEFAULT_KEY) ??
+      DEFAULT_AGENT_CONTACT
+    );
   } catch {
     return DEFAULT_AGENT_CONTACT;
   }
@@ -113,6 +118,24 @@ export function readStoredAgentContact(): string {
 export function storeAgentContact(id: string) {
   if (typeof window === "undefined") return;
   try {
+    window.localStorage.setItem(STORAGE_KEY, id);
+  } catch {}
+}
+
+/** The profile the assistant opens with on every device/session. */
+export function readDefaultAgentContact(): string {
+  if (typeof window === "undefined") return DEFAULT_AGENT_CONTACT;
+  try {
+    return window.localStorage.getItem(DEFAULT_KEY) ?? DEFAULT_AGENT_CONTACT;
+  } catch {
+    return DEFAULT_AGENT_CONTACT;
+  }
+}
+
+export function storeDefaultAgentContact(id: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DEFAULT_KEY, id);
     window.localStorage.setItem(STORAGE_KEY, id);
   } catch {}
 }
