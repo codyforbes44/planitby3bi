@@ -189,6 +189,7 @@ export function CallsView() {
         </Button>
       }
     >
+      <OutboundRetryBanner />
       <div className="mb-3 flex justify-end">
         <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New
