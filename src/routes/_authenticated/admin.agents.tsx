@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
+  verifyOutboundReadiness,
   type AgentAssignmentRow,
 } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
 import { ADMIN_AGENT_ID as AGENT_ID, ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
-import { Bot, RefreshCw, Trash2 } from "lucide-react";
+import { Bot, RefreshCw, Trash2, PhoneOutgoing, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/agents")({
   head: () => appMeta("Voice agents"),
@@ -41,6 +42,7 @@ function AgentsPage() {
   const save = useServerFn(setAgentAssignment);
   const clear = useServerFn(clearAgentAssignment);
   const sync = useServerFn(syncAssignedAgents);
+  const verify = useServerFn(verifyOutboundReadiness);
 
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
@@ -111,8 +113,14 @@ function AgentsPage() {
     onError: (e: any) => toast.error(e?.message ?? "Sync failed"),
   });
 
+  const verifyMut = useMutation({
+    mutationFn: (userId: string) => verify({ data: { userId } }),
+    onError: (e: any) => toast.error(e?.message ?? "Verification failed"),
+  });
+
   function openEditor(row: AgentAssignmentRow) {
     setEditing(row);
+    verifyMut.reset();
     setDraft({
       agentId: row.agent_id ?? "",
       phoneNumberId: row.phone_number_id ?? "",
