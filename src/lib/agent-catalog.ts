@@ -662,6 +662,20 @@ export const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["batch_id"],
   },
+  list_call_retries: {
+    properties: {
+      include_resolved: {
+        type: "boolean",
+        description: "True to also show retries that already went through or gave up.",
+      },
+    },
+  },
+  cancel_call_retry: {
+    properties: {
+      retry_id: { type: "string", description: "retry_id returned by schedule_outbound_call or list_call_retries" },
+    },
+    required: ["retry_id"],
+  },
   // scheduling / privacy / vault
   schedule_item: {
     properties: {
