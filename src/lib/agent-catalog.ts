@@ -75,6 +75,8 @@ export const DISPATCHER_TOOLS = [
   "confirm_outbound_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "list_call_retries",
+  "cancel_call_retry",
   // contacts (saved, labelled numbers)
   "list_contacts",
   "create_contact",
@@ -660,6 +662,20 @@ export const ARG_SCHEMAS: Record<string, ArgSchema> = {
     },
     required: ["batch_id"],
   },
+  list_call_retries: {
+    properties: {
+      include_resolved: {
+        type: "boolean",
+        description: "True to also show retries that already went through or gave up.",
+      },
+    },
+  },
+  cancel_call_retry: {
+    properties: {
+      retry_id: { type: "string", description: "retry_id returned by schedule_outbound_call or list_call_retries" },
+    },
+    required: ["retry_id"],
+  },
   // scheduling / privacy / vault
   schedule_item: {
     properties: {
@@ -780,6 +796,7 @@ export const DESTRUCTIVE = new Set<string>([
   "delete_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "cancel_call_retry",
   "detach_document",
 ]);
 
@@ -867,6 +884,10 @@ export function describeTool(name: string): string {
     schedule_outbound_call:
       "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at, batch_id and document_titles. Repeat the exact same document_ids/document_searches that were confirmed so every file rides along and gets filed against the logged call.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
+    list_call_retries:
+      "Show outbound calls that couldn't be placed yet and are waiting on an automatic retry, with the destination, the reason, attempt count and the next attempt time.",
+    cancel_call_retry:
+      "Stop the automatic retries for a queued outbound call using its retry_id.",
     schedule_item:
       "Set a date on any item. Required: kind (priorities|tasks|expenses), id, date.",
     resolve_command:
@@ -918,7 +939,7 @@ OPERATING RULES
 3. Any authenticated user can add, modify, complete, or delete items in any of their own categories: priorities, tasks, expenses, grocery items, appointments, and vault notes. Map the user's natural request to the correct CRUD tool and execute it end-to-end. Do not stop at confirmations for non-destructive writes — just do it and summarize the result.
 4. Prefer the most specific tool: create_task for tasks, create_appointment for time-bound events with optional recurrence, create_expense for money owed, add_grocery_item for shopping, add_vault_note for private notes. For profile changes ("update my phone to ...", "my address is ..."), use update_profile.
 5. Phone calls: use list_calls / create_call / update_call / complete_call / delete_call to manage the user's call list, and list_contacts / create_contact / update_contact / delete_contact for their saved, labelled numbers ("save Ally Auto as 817-555-0100, billing").
-5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind.
+5a. Placing a REAL call is always TWO steps. First call confirm_outbound_call (with phone, or contact_name / contact_id / call_id, or call_me:true, plus scheduled_at when it is for later). Read the returned spoken_confirmation to the user word for word — it spells out the destination number digit by digit and states the scheduled time in their timezone — and wait for an explicit yes. Only then call schedule_outbound_call with the same number/time and the confirmation_token. If the user corrects the number or time, run confirm_outbound_call again for the new details. If a name matches more than one contact, ask which one. Use cancel_outbound_call with the returned batch_id if they change their mind. If schedule_outbound_call comes back with queued:true and placed:false, the line wasn't ready — read the returned spoken_status: the call is safely queued, the system repairs the number/agent binding and retries automatically at next_attempt_at, and it still targets the time the user asked for. Never re-dial by hand in that case. Use list_call_retries to report waiting calls and cancel_call_retry (with retry_id) to stop the retries.
 5b. Documents: use list_documents to find a stored file (its summary field is the stored digest — quote it directly instead of re-reading the file), read_document to answer questions about its contents (it answers from the stored summary when possible and only re-reads the file when needed), summarize_document to build or refresh that digest (refreshing keeps the previous digest — list_document_summary_versions shows the history so you can compare what changed), and get_document_link for a share link. Documents also produce reminders: extract_document_reminders pulls out due dates, notice/cancellation windows, renewal dates and documents the user must gather; list_document_reminders reads the pending ones back; confirm_document_reminder puts one on the calendar (and Google Calendar when connected) only after the user says yes to the title and date; dismiss_document_reminder drops one. Never confirm a reminder without an explicit spoken yes. To file a document against something ("attach the water bill to that expense", "put the proposal on tomorrow's appointment"), call attach_document with kind + the item's id and document_id (or document_search by title); use list_attached_documents to confirm and detach_document to remove. To send documents along on a phone call, pass document_ids and/or document_searches (both accept several entries) to BOTH confirm_outbound_call and schedule_outbound_call — attach as many files as the user names in one go, the confirmation read-back names every document by title, and the outbound agent receives all of their titles, summaries and links. Repeat the identical document list on schedule_outbound_call, and if a title is ambiguous the tool returns code "needs_choice" with a ranked candidates list (title, date, short summary) — read those numbered options back and ask the user which one(s) they meant, then retry with the chosen document_ids. Never guess when needs_choice comes back.
 6. For scheduling intent ("move this to Friday"), use schedule_item with kind+id+date.
 6a. Slack: the user's Slack workspace has a #plan-it channel you belong to. Messages there (and direct messages to you) that use the shorthand vocabulary are executed automatically and answered in-thread. When the user asks you out loud to post, share or tell the team something in Slack, call send_slack_message — default to #plan-it, or pass dm_email to direct-message one person. Read the wording back before sending anything other people will see. You cannot join or speak in a Slack huddle; offer to post the notes or a summary in the channel instead.
@@ -952,6 +973,7 @@ export const SLACK_BLOCKED_TOOLS = new Set<string>([
   "confirm_outbound_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "cancel_call_retry",
   "list_vault_notes",
   "list_vault_items",
   "read_vault_note",

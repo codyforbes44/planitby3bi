@@ -23,6 +23,7 @@ import { ListSkeleton } from "@/components/list-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useVaultScope, useDefaultPrivate, VaultToggle } from "@/components/vault-scope";
+import { OutboundRetryBanner } from "@/components/outbound-retry-banner";
 
 export const Route = createFileRoute("/_authenticated/calls")({
   head: () => ({ meta: [{ title: "Calls — plan.It" }] }),
@@ -189,6 +190,7 @@ export function CallsView() {
         </Button>
       }
     >
+      <OutboundRetryBanner />
       <div className="mb-3 flex justify-end">
         <Button onClick={() => setEditing(emptyDraft(defaultPrivate))} className="hidden h-10 gap-2 md:inline-flex">
           <Plus className="h-4 w-4" />New

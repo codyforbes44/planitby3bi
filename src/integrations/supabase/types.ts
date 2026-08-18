@@ -1003,6 +1003,69 @@ export type Database = {
         }
         Relationships: []
       }
+      outbound_call_retries: {
+        Row: {
+          attempts: number
+          call_id: string | null
+          contact_name: string | null
+          created_at: string
+          documents: Json
+          first_message: string | null
+          id: string
+          last_diagnosis: Json | null
+          last_error: string | null
+          max_attempts: number
+          next_attempt_at: string
+          purpose: string | null
+          requested_at: string | null
+          resolved_at: string | null
+          status: string
+          to_number: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          call_id?: string | null
+          contact_name?: string | null
+          created_at?: string
+          documents?: Json
+          first_message?: string | null
+          id?: string
+          last_diagnosis?: Json | null
+          last_error?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          purpose?: string | null
+          requested_at?: string | null
+          resolved_at?: string | null
+          status?: string
+          to_number: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          call_id?: string | null
+          contact_name?: string | null
+          created_at?: string
+          documents?: Json
+          first_message?: string | null
+          id?: string
+          last_diagnosis?: Json | null
+          last_error?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          purpose?: string | null
+          requested_at?: string | null
+          resolved_at?: string | null
+          status?: string
+          to_number?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pawn_items: {
         Row: {
           amount: number
