@@ -44,6 +44,13 @@ export const Route = createFileRoute("/api/public/agent-parity")({
       POST: async ({ request }) => {
         if (!authorized(request)) return json({ error: "unauthorized" }, 401);
         try {
+          const url = new URL(request.url);
+          const heal = url.searchParams.get("heal");
+          if (heal === "1" || heal === "true") {
+            const { runNightlyParityValidation } = await import("@/lib/agent-parity.server");
+            const result = await runNightlyParityValidation();
+            return json({ ok: true, ...result }, result.drifted_after ? 409 : 200);
+          }
           const { runParityCheck } = await import("@/lib/agent-parity.server");
           const report = await runParityCheck();
           return json({ ok: true, ...report }, report.drifted ? 409 : 200);

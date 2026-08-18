@@ -193,3 +193,94 @@ export async function runParityCheck(options?: { alert?: boolean }): Promise<Par
 
   return report;
 }
+
+export type NightlyValidation = {
+  ran_at: string;
+  drifted_before: boolean;
+  healed: boolean;
+  sync_ok: boolean;
+  sync_error?: string | null;
+  drifted_after: boolean;
+  before: ParityReport;
+  after?: ParityReport;
+};
+
+/**
+ * Nightly validation job: check parity, re-sync every agent (Nova, profile
+ * agents, assigned agents) back to the baseline when anything drifted, then
+ * re-check and record the outcome to the admin audit log.
+ */
+export async function runNightlyParityValidation(): Promise<NightlyValidation> {
+  const ranAt = new Date().toISOString();
+  // First pass: don't alert yet — healing may fix it silently.
+  const before = await runParityCheck({ alert: false });
+
+  let healed = false;
+  let syncOk = false;
+  let syncError: string | null = null;
+  let after: ParityReport | undefined;
+
+  if (before.drifted) {
+    healed = true;
+    try {
+      const token = process.env["AGENT_SYNC_ADMIN_TOKEN"];
+      if (!token) throw new Error("AGENT_SYNC_ADMIN_TOKEN not set");
+      const { publicBaseUrl } = await import("@/lib/agent-config");
+      const res = await fetch(`${publicBaseUrl()}/api/public/agent-sync`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      syncOk = res.ok;
+      if (!res.ok) syncError = `agent-sync ${res.status}: ${(await res.text()).slice(0, 200)}`;
+    } catch (e) {
+      syncError = e instanceof Error ? e.message : String(e);
+    }
+    // Second pass: alert only if the re-sync failed to restore parity.
+    after = await runParityCheck();
+  }
+
+  const result: NightlyValidation = {
+    ran_at: ranAt,
+    drifted_before: before.drifted,
+    healed,
+    sync_ok: syncOk,
+    sync_error: syncError,
+    drifted_after: after ? after.drifted : false,
+    before,
+    ...(after ? { after } : {}),
+  };
+
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("admin_audit_log").insert({
+      actor: null,
+      action: "agent_parity_nightly",
+      target_user: null,
+      details: {
+        ran_at: ranAt,
+        baseline_agent_id: before.baseline_agent_id,
+        baseline_label: before.baseline_label,
+        baseline_tool_count: before.baseline_tool_count,
+        baseline_kb_count: before.baseline_kb_count,
+        drifted_before: before.drifted,
+        resynced: healed,
+        sync_ok: syncOk,
+        sync_error: syncError,
+        drifted_after: result.drifted_after,
+        agents: (after ?? before).agents.map((a) => ({
+          agent_id: a.agent_id,
+          name: a.name,
+          tool_count: a.tool_count,
+          kb_count: a.kb_count,
+          drifted: a.drifted,
+          missing_tools: a.missing_tool_ids.length,
+          missing_kb: a.missing_kb.length,
+        })),
+      },
+    } as never);
+  } catch (e) {
+    console.error("nightly parity audit insert failed", e instanceof Error ? e.message : e);
+  }
+
+  return result;
+}

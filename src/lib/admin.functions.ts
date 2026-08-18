@@ -328,6 +328,25 @@ export const checkAgentParity = createServerFn({ method: "POST" })
     return await runParityCheck();
   });
 
+/**
+ * Run the nightly validation now: check parity, re-sync every agent back to
+ * the baseline when drift is found, then re-check and log to the audit trail.
+ */
+export const validateAgentParityNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { runNightlyParityValidation } = await import("@/lib/agent-parity.server");
+    const r = await runNightlyParityValidation();
+    return {
+      drifted_before: r.drifted_before,
+      resynced: r.healed,
+      sync_ok: r.sync_ok,
+      sync_error: r.sync_error ?? null,
+      drifted_after: r.drifted_after,
+    };
+  });
+
 export type AgentParityAgent = {
   agent_id: string;
   name: string | null;
