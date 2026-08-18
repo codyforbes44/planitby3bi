@@ -81,6 +81,13 @@ export async function placeOutboundCall(opts: {
   const agent_id = resolvedAgent.agentId;
   const agent_phone_number_id = resolvedAgent.phoneNumberId;
 
+  // Preflight: make sure the number exists, is outbound-capable, and is still
+  // attached to this agent — otherwise fail loudly instead of dialing badly.
+  const readiness = await checkOutboundReadiness(opts.userId);
+  if (!readiness.ok) {
+    throw new Error(`Outbound calling isn't ready: ${readiness.problems.join(" ")}`);
+  }
+
   const dynamic_variables: Record<string, string> = {
     outbound_purpose: opts.purpose ?? "",
     outbound_contact: opts.contactName ?? "",
