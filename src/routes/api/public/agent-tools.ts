@@ -1316,7 +1316,7 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const phone = target.phone;
       const contact = target.contact;
       const callDocs = await collectCallDocuments(s, own, args);
-      const result = await placeOutboundCall({
+      const placement = await placeOutboundCall({
         toNumber: phone,
         whenIso: (args.scheduled_at as string | undefined) ?? null,
         purpose: target.purpose ?? null,
@@ -1325,6 +1325,8 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         firstMessage: (args.first_message as string | undefined) ?? null,
         documents: callDocs,
       });
+      const queued = "queued" in placement;
+      const result = placement as any;
 
       // Track it on the call list so it shows up in the UI and future reads.
       const { data: logged } = await s
@@ -1335,20 +1337,23 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
           phone: result.to_number,
           purpose: target.purpose ?? "Automated outbound agent call",
           scheduled_at: result.scheduled_at,
-          status: result.mode === "scheduled" ? "pending" : "completed",
+          status: queued || result.mode === "scheduled" ? "pending" : "completed",
           is_agent_call: true,
-          outbound_mode: result.mode,
+          outbound_mode: queued ? "scheduled" : result.mode,
           batch_id: result.batch_id ?? null,
           conversation_id: result.conversation_id ?? null,
-          placed_at: result.mode === "immediate" ? new Date().toISOString() : null,
+          placed_at: !queued && result.mode === "immediate" ? new Date().toISOString() : null,
           contact_id: target.contact_id,
           notes:
             `Confirmed by voice: ${readback.spoken_confirmation}` +
             (callDocs.length
               ? `\nDocuments: ${callDocs.map((d) => d.title).join(", ")}`
-              : ""),
+              : "") +
+            (queued ? `\nQueued for automatic retry: ${result.reason}` : ""),
           disposition:
-            result.mode === "scheduled"
+            queued
+              ? `Preflight failed — queued for automatic retry (next attempt ${result.next_attempt_at})`
+              : result.mode === "scheduled"
               ? `Scheduled outbound agent call (batch ${result.batch_id ?? "n/a"})`
               : "Outbound agent call placed",
         })
@@ -1367,11 +1372,25 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
         );
       }
 
+      if (queued && logged?.id && result.retry_id) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin
+          .from("outbound_call_retries")
+          .update({ call_id: logged.id })
+          .eq("id", result.retry_id);
+      }
+
       return {
         ...result,
-        placed: true,
+        placed: !queued,
         confirmed: true,
         call: logged,
+        ...(queued
+          ? {
+              spoken_status:
+                `I couldn't get the line ready just now (${result.reason}). I've queued the call and I'll keep retrying automatically — the next attempt is ${result.next_attempt_at}, and it will still go out for the time you asked for.`,
+            }
+          : {}),
         documents: callDocs.map((d) => ({ id: d.id, title: d.title, file_name: d.file_name })),
         document_titles: callDocs.map((d) => d.title),
       };
