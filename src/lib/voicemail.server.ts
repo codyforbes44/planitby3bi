@@ -215,7 +215,8 @@ export async function pollCallOutcomes(limit = 25): Promise<OutcomeRunResult> {
           ? "unresolved"
           : "no_answer";
 
-    const update: Record<string, unknown> = {
+    type CallUpdate = Record<string, any>;
+    const update: CallUpdate = {
       transcript: transcript || null,
       voicemail_left: vm.voicemail || call.voicemail_left,
       voicemail_transcript: vm.message ?? call.voicemail_transcript ?? null,
@@ -246,7 +247,7 @@ export async function pollCallOutcomes(limit = 25): Promise<OutcomeRunResult> {
       }
     }
 
-    await supabaseAdmin.from("calls").update(update).eq("id", call.id);
+    await supabaseAdmin.from("calls").update(update as never).eq("id", call.id);
     out.details.push({ id: call.id, contact: call.contact_name, outcome, voicemail: vm.voicemail, callback_at: callbackAt });
   }
 
