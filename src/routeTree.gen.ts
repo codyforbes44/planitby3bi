@@ -60,6 +60,7 @@ import { Route as AuthenticatedAreaSlugRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
 import { Route as ApiPublicAgentSyncRouteImport } from './routes/api/public/agent-sync'
 import { Route as ApiPublicAgentToolsRouteImport } from './routes/api/public/agent-tools'
+import { Route as ApiPublicCallOutcomesRouteImport } from './routes/api/public/call-outcomes'
 import { Route as ApiPublicEmailIntakeRouteImport } from './routes/api/public/email-intake'
 import { Route as ApiPublicOutboundRetryRouteImport } from './routes/api/public/outbound-retry'
 import { Route as ApiPublicSlackEventsRouteImport } from './routes/api/public/slack-events'
@@ -327,6 +328,11 @@ const ApiPublicAgentToolsRoute = ApiPublicAgentToolsRouteImport.update({
   path: '/api/public/agent-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCallOutcomesRoute = ApiPublicCallOutcomesRouteImport.update({
+  id: '/api/public/call-outcomes',
+  path: '/api/public/call-outcomes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicEmailIntakeRoute = ApiPublicEmailIntakeRouteImport.update({
   id: '/api/public/email-intake',
   path: '/api/public/email-intake',
@@ -399,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
+  '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -454,6 +461,7 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
+  '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -512,6 +520,7 @@ export interface FileRoutesById {
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
+  '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -570,6 +579,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
+    | '/api/public/call-outcomes'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -625,6 +635,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
+    | '/api/public/call-outcomes'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -682,6 +693,7 @@ export interface FileRouteTypes {
     | '/_authenticated/invite/$token'
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
+    | '/api/public/call-outcomes'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -710,6 +722,7 @@ export interface RootRouteChildren {
   LegalTermsRoute: typeof LegalTermsRoute
   ApiPublicAgentSyncRoute: typeof ApiPublicAgentSyncRoute
   ApiPublicAgentToolsRoute: typeof ApiPublicAgentToolsRoute
+  ApiPublicCallOutcomesRoute: typeof ApiPublicCallOutcomesRoute
   ApiPublicEmailIntakeRoute: typeof ApiPublicEmailIntakeRoute
   ApiPublicOutboundRetryRoute: typeof ApiPublicOutboundRetryRoute
   ApiPublicSlackEventsRoute: typeof ApiPublicSlackEventsRoute
@@ -1075,6 +1088,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAgentToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/call-outcomes': {
+      id: '/api/public/call-outcomes'
+      path: '/api/public/call-outcomes'
+      fullPath: '/api/public/call-outcomes'
+      preLoaderRoute: typeof ApiPublicCallOutcomesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email-intake': {
       id: '/api/public/email-intake'
       path: '/api/public/email-intake'
@@ -1207,6 +1227,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalTermsRoute: LegalTermsRoute,
   ApiPublicAgentSyncRoute: ApiPublicAgentSyncRoute,
   ApiPublicAgentToolsRoute: ApiPublicAgentToolsRoute,
+  ApiPublicCallOutcomesRoute: ApiPublicCallOutcomesRoute,
   ApiPublicEmailIntakeRoute: ApiPublicEmailIntakeRoute,
   ApiPublicOutboundRetryRoute: ApiPublicOutboundRetryRoute,
   ApiPublicSlackEventsRoute: ApiPublicSlackEventsRoute,
