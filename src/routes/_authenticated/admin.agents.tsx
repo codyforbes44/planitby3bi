@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
-  verifyOutboundReadiness, getAgentParity, checkAgentParity,
+  verifyOutboundReadiness, getAgentParity, checkAgentParity, validateAgentParityNow,
   type AgentAssignmentRow,
 } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
 import { ADMIN_AGENT_ID as AGENT_ID, ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
-import { Bot, RefreshCw, Trash2, PhoneOutgoing, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Bot, RefreshCw, Trash2, PhoneOutgoing, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/agents")({
   head: () => appMeta("Voice agents"),
@@ -45,6 +45,7 @@ function AgentsPage() {
   const verify = useServerFn(verifyOutboundReadiness);
   const parityFn = useServerFn(getAgentParity);
   const runParity = useServerFn(checkAgentParity);
+  const runValidate = useServerFn(validateAgentParityNow);
 
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
@@ -134,6 +135,17 @@ function AgentsPage() {
       else toast.success("All agents match the baseline");
     },
     onError: (e: any) => toast.error(e?.message ?? "Parity check failed"),
+  });
+
+  const validateMut = useMutation({
+    mutationFn: () => runValidate({ data: undefined as never }),
+    onSuccess: (r: any) => {
+      refetchParity();
+      if (!r?.drifted_before) toast.success("Validated — all agents already match the baseline");
+      else if (r?.drifted_after) toast.error(r?.sync_error ?? "Re-sync ran but drift remains");
+      else toast.success("Drift found and repaired — agents re-synced to the baseline");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Validation failed"),
   });
 
   function openEditor(row: AgentAssignmentRow) {
@@ -237,11 +249,22 @@ function AgentsPage() {
           </Button>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          Runs automatically every 6 hours. Baseline{" "}
+          Parity is checked every 6 hours; a nightly validation job re-syncs any drifted agent
+          automatically at 3:15 AM Central and records the result to the admin audit log. Baseline{" "}
           <span className="font-mono">{parity?.baseline_label ?? parity?.baseline_agent_id ?? AGENT_ID}</span>
           {parity ? ` — ${parity.baseline_tool_count} tools · ${parity.baseline_kb_count} knowledge docs` : ""}.
           Alerts post to Slack when any agent falls behind.
         </p>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="mt-2 w-full sm:w-auto"
+          onClick={() => validateMut.mutate()}
+          disabled={validateMut.isPending}
+        >
+          <ShieldCheck className={validateMut.isPending ? "mr-1.5 h-4 w-4 animate-pulse" : "mr-1.5 h-4 w-4"} />
+          {validateMut.isPending ? "Validating & repairing…" : "Validate & repair now"}
+        </Button>
         {parity?.agents?.length ? (
           <ul className="mt-3 space-y-2">
             {parity.agents.map((a) => (
