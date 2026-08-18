@@ -26,6 +26,8 @@ import {
   readStoredAgentContact,
   resolveAgentContact,
   storeAgentContact,
+  readDefaultAgentContact,
+  storeDefaultAgentContact,
   type AgentContactRow,
 } from "@/lib/agent-contacts";
 import { getMyAgentIdentity, listAgentContacts } from "@/lib/agent-contacts.functions";
@@ -108,8 +110,11 @@ function AiBubbleBody() {
     [agentContactsQuery.data, agentIdentityQuery.data],
   );
   const activeContact = resolveAgentContact(contactId, contactProfiles);
+  const [defaultContactId, setDefaultContactId] =
+    useState<string>(DEFAULT_AGENT_CONTACT);
   useEffect(() => {
     setContactId(readStoredAgentContact());
+    setDefaultContactId(readDefaultAgentContact());
   }, []);
   const [look, setLook] = useState<string>(DEFAULT_LOOK);
   // Shown when the server says a vault PIN is required to grant the voice
