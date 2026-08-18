@@ -340,6 +340,52 @@ function AgentsPage() {
                   </span>
                   <Switch checked={draft.active} onCheckedChange={(v) => setDraft({ ...draft, active: v })} />
                 </label>
+
+                <div className="rounded-lg border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-medium">Outbound calling</div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={verifyMut.isPending || !editing.agent_id}
+                      onClick={() => verifyMut.mutate(editing.user_id)}
+                    >
+                      <PhoneOutgoing className="mr-1.5 h-4 w-4" />
+                      {verifyMut.isPending ? "Checking…" : "Verify outbound"}
+                    </Button>
+                  </div>
+                  {!editing.agent_id && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Save an agent assignment first, then verify.
+                    </p>
+                  )}
+                  {verifyMut.data && (
+                    <div className="mt-3 space-y-1.5 text-xs">
+                      <div className={`flex items-center gap-1.5 font-medium ${verifyMut.data.ok ? "text-primary" : "text-destructive"}`}>
+                        {verifyMut.data.ok
+                          ? <CheckCircle2 className="h-4 w-4" />
+                          : <AlertTriangle className="h-4 w-4" />}
+                        {verifyMut.data.ok ? "Ready to place outbound calls" : "Not ready"}
+                      </div>
+                      <dl className="grid gap-1 sm:grid-cols-2">
+                        <Row label="Agent" value={verifyMut.data.agent_name ?? verifyMut.data.agent_id ?? "—"} />
+                        <Row label="Number" value={verifyMut.data.phone_number ?? "—"} />
+                        <Row label="Provider" value={verifyMut.data.provider ?? "—"} />
+                        <Row label="Outbound enabled" value={verifyMut.data.supports_outbound ? "Yes" : "No"} />
+                        <Row
+                          label="Number attached to"
+                          value={verifyMut.data.assigned_agent_name ?? verifyMut.data.assigned_agent_id ?? "—"}
+                        />
+                        <Row label="Assignment match" value={verifyMut.data.assignment_matches ? "Yes" : "No"} />
+                      </dl>
+                      {verifyMut.data.problems.length > 0 && (
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-destructive">
+                          {verifyMut.data.problems.map((p) => <li key={p}>{p}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
               <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
                 <Button
@@ -374,6 +420,15 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 sm:block">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="break-all font-medium">{value}</dd>
     </div>
   );
 }
