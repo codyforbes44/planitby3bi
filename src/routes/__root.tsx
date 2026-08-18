@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { SITE_URL } from "@/lib/site";
+import { useSessionKeeper } from "@/lib/session-keeper";
 import "@fontsource/fraunces/400.css";
 import "@fontsource/fraunces/500.css";
 import "@fontsource/fraunces/600.css";
@@ -144,6 +145,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useSessionKeeper();
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
