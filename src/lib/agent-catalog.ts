@@ -796,6 +796,7 @@ export const DESTRUCTIVE = new Set<string>([
   "delete_call",
   "schedule_outbound_call",
   "cancel_outbound_call",
+  "cancel_call_retry",
   "detach_document",
 ]);
 
