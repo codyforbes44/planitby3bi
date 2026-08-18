@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
-  verifyOutboundReadiness,
+  verifyOutboundReadiness, getAgentParity, checkAgentParity,
   type AgentAssignmentRow,
 } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,8 @@ function AgentsPage() {
   const clear = useServerFn(clearAgentAssignment);
   const sync = useServerFn(syncAssignedAgents);
   const verify = useServerFn(verifyOutboundReadiness);
+  const parityFn = useServerFn(getAgentParity);
+  const runParity = useServerFn(checkAgentParity);
 
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
@@ -118,6 +120,22 @@ function AgentsPage() {
     onError: (e: any) => toast.error(e?.message ?? "Verification failed"),
   });
 
+  const { data: parity, refetch: refetchParity } = useQuery({
+    queryKey: ["agent-parity"],
+    queryFn: () => parityFn({ data: undefined as never }),
+    refetchInterval: 5 * 60 * 1000,
+  });
+
+  const parityMut = useMutation({
+    mutationFn: () => runParity({ data: undefined as never }),
+    onSuccess: (r: any) => {
+      refetchParity();
+      if (r?.drifted) toast.error("Parity drift detected — see the monitor below");
+      else toast.success("All agents match the baseline");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Parity check failed"),
+  });
+
   function openEditor(row: AgentAssignmentRow) {
     setEditing(row);
     verifyMut.reset();
@@ -177,6 +195,87 @@ function AgentsPage() {
             Sync all agents
           </Button>
         </div>
+      </div>
+
+      {/* Parity drift monitor: every agent must match the baseline agent's
+          tool catalog and knowledge-base documents. */}
+      <div
+        className={
+          parity?.drifted
+            ? "rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm"
+            : "rounded-lg border bg-card p-3 text-sm"
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {parity?.drifted ? (
+            <AlertTriangle className="h-4 w-4 text-destructive" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          )}
+          <span className="font-medium">Parity monitor</span>
+          {parity ? (
+            <Badge variant={parity.drifted ? "destructive" : "secondary"}>
+              {parity.drifted ? "drift detected" : "in parity"}
+            </Badge>
+          ) : (
+            <Badge variant="outline">no checks yet</Badge>
+          )}
+          {parity && (
+            <span className="text-xs text-muted-foreground">
+              checked {format(new Date(parity.created_at), "MMM d, h:mm a")}
+            </span>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => parityMut.mutate()}
+            disabled={parityMut.isPending}
+          >
+            <RefreshCw className={parityMut.isPending ? "mr-1.5 h-4 w-4 animate-spin" : "mr-1.5 h-4 w-4"} />
+            Check parity
+          </Button>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Runs automatically every 6 hours. Baseline{" "}
+          <span className="font-mono">{parity?.baseline_label ?? parity?.baseline_agent_id ?? AGENT_ID}</span>
+          {parity ? ` — ${parity.baseline_tool_count} tools · ${parity.baseline_kb_count} knowledge docs` : ""}.
+          Alerts post to Slack when any agent falls behind.
+        </p>
+        {parity?.agents?.length ? (
+          <ul className="mt-3 space-y-2">
+            {parity.agents.map((a) => (
+              <li key={a.agent_id} className="rounded-lg border border-border bg-background/60 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{a.name ?? a.agent_id}</span>
+                  {a.is_baseline && <Badge variant="outline">baseline</Badge>}
+                  <Badge variant={a.drifted ? "destructive" : "secondary"}>
+                    {a.drifted ? "behind" : "matched"}
+                  </Badge>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {a.tool_count} tools · {a.kb_count} docs · {a.prompt_chars.toLocaleString()} prompt chars
+                  </span>
+                </div>
+                <div className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{a.agent_id}</div>
+                {a.error && <p className="mt-1 text-xs text-destructive">{a.error}</p>}
+                {a.missing_tool_ids.length > 0 && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Missing {a.missing_tool_ids.length} tool{a.missing_tool_ids.length === 1 ? "" : "s"} the baseline has.
+                  </p>
+                )}
+                {a.missing_kb.length > 0 && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Missing knowledge: {a.missing_kb.slice(0, 6).join(", ")}
+                    {a.missing_kb.length > 6 ? ` +${a.missing_kb.length - 6} more` : ""}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {parity?.alert_error && (
+          <p className="mt-2 text-xs text-muted-foreground">Alert delivery issue: {parity.alert_error}</p>
+        )}
       </div>
 
       {/* Mobile cards */}

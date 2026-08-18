@@ -167,6 +167,45 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_parity_reports: {
+        Row: {
+          agents: Json
+          alert_error: string | null
+          alerted_at: string | null
+          baseline_agent_id: string
+          baseline_kb_count: number
+          baseline_label: string | null
+          baseline_tool_count: number
+          created_at: string
+          drifted: boolean
+          id: string
+        }
+        Insert: {
+          agents?: Json
+          alert_error?: string | null
+          alerted_at?: string | null
+          baseline_agent_id: string
+          baseline_kb_count?: number
+          baseline_label?: string | null
+          baseline_tool_count?: number
+          created_at?: string
+          drifted?: boolean
+          id?: string
+        }
+        Update: {
+          agents?: Json
+          alert_error?: string | null
+          alerted_at?: string | null
+          baseline_agent_id?: string
+          baseline_kb_count?: number
+          baseline_label?: string | null
+          baseline_tool_count?: number
+          created_at?: string
+          drifted?: boolean
+          id?: string
+        }
+        Relationships: []
+      }
       agent_settings: {
         Row: {
           created_at: string

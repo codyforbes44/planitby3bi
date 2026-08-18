@@ -303,3 +303,54 @@ export const syncAssignedAgents = createServerFn({ method: "POST" })
       tools: Array.isArray(body.tool_upsert) ? body.tool_upsert.length : 0,
     };
   });
+
+/** Most recent stored parity report (tool + knowledge drift vs the baseline agent). */
+export const getAgentParity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { data, error } = await context.supabase
+      .from("agent_parity_reports")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data ?? null) as AgentParityReportRow | null;
+  });
+
+/** Run a parity check right now (also alerts on Slack when drift is found). */
+export const checkAgentParity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { runParityCheck } = await import("@/lib/agent-parity.server");
+    return await runParityCheck();
+  });
+
+export type AgentParityAgent = {
+  agent_id: string;
+  name: string | null;
+  ok: boolean;
+  is_baseline: boolean;
+  tool_count: number;
+  kb_count: number;
+  prompt_chars: number;
+  missing_tool_ids: string[];
+  missing_kb: string[];
+  drifted: boolean;
+  error?: string;
+};
+
+export type AgentParityReportRow = {
+  id: string;
+  created_at: string;
+  baseline_agent_id: string;
+  baseline_label: string | null;
+  baseline_tool_count: number;
+  baseline_kb_count: number;
+  drifted: boolean;
+  agents: AgentParityAgent[];
+  alerted_at: string | null;
+  alert_error: string | null;
+};
