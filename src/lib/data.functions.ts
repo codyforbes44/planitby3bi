@@ -849,7 +849,13 @@ export const upsertCall = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (data.id) {
       const { id, ...patch } = data;
-      const { error } = await context.supabase.from("calls").update(patch).eq("id", id);
+      // Marking a call completed/cancelled settles it, which stops the
+      // automatic voicemail callback loop.
+      const closed = patch.status === "completed" || patch.status === "cancelled";
+      const { error } = await context.supabase
+        .from("calls")
+        .update(closed ? { ...patch, resolved: true, callback_at: null } : patch)
+        .eq("id", id);
       if (error) throw new Error(error.message);
       return { ok: true };
     }
