@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
-  verifyOutboundReadiness,
+  verifyOutboundReadiness, getAgentParity, checkAgentParity,
   type AgentAssignmentRow,
 } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,8 @@ function AgentsPage() {
   const clear = useServerFn(clearAgentAssignment);
   const sync = useServerFn(syncAssignedAgents);
   const verify = useServerFn(verifyOutboundReadiness);
+  const parityFn = useServerFn(getAgentParity);
+  const runParity = useServerFn(checkAgentParity);
 
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
@@ -116,6 +118,22 @@ function AgentsPage() {
   const verifyMut = useMutation({
     mutationFn: (userId: string) => verify({ data: { userId } }),
     onError: (e: any) => toast.error(e?.message ?? "Verification failed"),
+  });
+
+  const { data: parity, refetch: refetchParity } = useQuery({
+    queryKey: ["agent-parity"],
+    queryFn: () => parityFn({ data: undefined as never }),
+    refetchInterval: 5 * 60 * 1000,
+  });
+
+  const parityMut = useMutation({
+    mutationFn: () => runParity({ data: undefined as never }),
+    onSuccess: (r: any) => {
+      refetchParity();
+      if (r?.drifted) toast.error("Parity drift detected — see the monitor below");
+      else toast.success("All agents match the baseline");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Parity check failed"),
   });
 
   function openEditor(row: AgentAssignmentRow) {
