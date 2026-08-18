@@ -1289,7 +1289,9 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       };
     }
     case "schedule_outbound_call": {
-      const { placeOutboundCall } = await import("@/lib/outbound-calls.server");
+      const { placeOutboundCallResilient: placeOutboundCall } = await import(
+        "@/lib/outbound-calls.server"
+      );
       const target = await resolveOutboundTarget(s, own, user_id, args);
       const readback = await buildReadback(s, user_id, target);
 
