@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAgentAssignments, setAgentAssignment, clearAgentAssignment, syncAssignedAgents,
+  verifyOutboundReadiness,
   type AgentAssignmentRow,
 } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { appMeta } from "@/lib/seo";
 import { ADMIN_AGENT_ID as AGENT_ID, ADMIN_AGENT_PHONE_NUMBER_ID as AGENT_PHONE_NUMBER_ID } from "@/lib/agent-config";
-import { Bot, RefreshCw, Trash2 } from "lucide-react";
+import { Bot, RefreshCw, Trash2, PhoneOutgoing, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/agents")({
   head: () => appMeta("Voice agents"),
@@ -41,6 +42,7 @@ function AgentsPage() {
   const save = useServerFn(setAgentAssignment);
   const clear = useServerFn(clearAgentAssignment);
   const sync = useServerFn(syncAssignedAgents);
+  const verify = useServerFn(verifyOutboundReadiness);
 
   const [search, setSearch] = useState("");
   const [onlyAssigned, setOnlyAssigned] = useState(false);
@@ -111,8 +113,14 @@ function AgentsPage() {
     onError: (e: any) => toast.error(e?.message ?? "Sync failed"),
   });
 
+  const verifyMut = useMutation({
+    mutationFn: (userId: string) => verify({ data: { userId } }),
+    onError: (e: any) => toast.error(e?.message ?? "Verification failed"),
+  });
+
   function openEditor(row: AgentAssignmentRow) {
     setEditing(row);
+    verifyMut.reset();
     setDraft({
       agentId: row.agent_id ?? "",
       phoneNumberId: row.phone_number_id ?? "",
@@ -332,6 +340,52 @@ function AgentsPage() {
                   </span>
                   <Switch checked={draft.active} onCheckedChange={(v) => setDraft({ ...draft, active: v })} />
                 </label>
+
+                <div className="rounded-lg border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-medium">Outbound calling</div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={verifyMut.isPending || !editing.agent_id}
+                      onClick={() => verifyMut.mutate(editing.user_id)}
+                    >
+                      <PhoneOutgoing className="mr-1.5 h-4 w-4" />
+                      {verifyMut.isPending ? "Checking…" : "Verify outbound"}
+                    </Button>
+                  </div>
+                  {!editing.agent_id && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Save an agent assignment first, then verify.
+                    </p>
+                  )}
+                  {verifyMut.data && (
+                    <div className="mt-3 space-y-1.5 text-xs">
+                      <div className={`flex items-center gap-1.5 font-medium ${verifyMut.data.ok ? "text-primary" : "text-destructive"}`}>
+                        {verifyMut.data.ok
+                          ? <CheckCircle2 className="h-4 w-4" />
+                          : <AlertTriangle className="h-4 w-4" />}
+                        {verifyMut.data.ok ? "Ready to place outbound calls" : "Not ready"}
+                      </div>
+                      <dl className="grid gap-1 sm:grid-cols-2">
+                        <Row label="Agent" value={verifyMut.data.agent_name ?? verifyMut.data.agent_id ?? "—"} />
+                        <Row label="Number" value={verifyMut.data.phone_number ?? "—"} />
+                        <Row label="Provider" value={verifyMut.data.provider ?? "—"} />
+                        <Row label="Outbound enabled" value={verifyMut.data.supports_outbound ? "Yes" : "No"} />
+                        <Row
+                          label="Number attached to"
+                          value={verifyMut.data.assigned_agent_name ?? verifyMut.data.assigned_agent_id ?? "—"}
+                        />
+                        <Row label="Assignment match" value={verifyMut.data.assignment_matches ? "Yes" : "No"} />
+                      </dl>
+                      {verifyMut.data.problems.length > 0 && (
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-destructive">
+                          {verifyMut.data.problems.map((p) => <li key={p}>{p}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
               <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
                 <Button
@@ -366,6 +420,15 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 sm:block">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="break-all font-medium">{value}</dd>
     </div>
   );
 }

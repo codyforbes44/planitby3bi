@@ -268,6 +268,16 @@ export const clearAgentAssignment = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+/** Live check that a user's agent + number can actually place outbound calls. */
+export const verifyOutboundReadiness = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    await ensureAdmin(context.supabase, context.userId);
+    const { checkOutboundReadiness } = await import("@/lib/outbound-calls.server");
+    return await checkOutboundReadiness(data.userId);
+  });
+
 /**
  * Push the canonical tool catalog + prompt to every agent (default plus each
  * assigned one) so a newly assigned agent is immediately fully capable.
