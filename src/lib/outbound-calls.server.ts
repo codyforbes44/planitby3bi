@@ -52,6 +52,16 @@ async function el(path: string, body: unknown) {
   return { status: res.status, body: parsed };
 }
 
+/** Errors worth retrying instead of surfacing to the caller. */
+export function isTransientTelephonyError(message: string): boolean {
+  return (
+    /\[(408|409|423|425|429|5\d\d)\]/.test(message) ||
+    /timed? ?out|fetch failed|network|socket|temporar|econn|rate limit/i.test(message)
+  );
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * Place or schedule an outbound agent call.
  * `whenIso` omitted / in the past => dial immediately.
