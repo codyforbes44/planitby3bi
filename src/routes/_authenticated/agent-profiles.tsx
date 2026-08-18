@@ -484,6 +484,59 @@ function DraftFields({
           placeholder="name@example.com"
         />
       </div>
+      <div className="space-y-1.5">
+        <Label>ElevenLabs agent ID</Label>
+        <Input
+          value={value.agentId}
+          onChange={(e) => onChange({ ...value, agentId: e.target.value })}
+          placeholder="agent_…"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Voice</Label>
+        {voices.length ? (
+          <select
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={value.voiceId}
+            onChange={(e) => onChange({ ...value, voiceId: e.target.value })}
+          >
+            <option value="">Keep the agent’s current voice</option>
+            {voices.map((v) => (
+              <option key={v.voice_id} value={v.voice_id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            value={value.voiceId}
+            onChange={(e) => onChange({ ...value, voiceId: e.target.value })}
+            placeholder="voice id"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label>Greeting</Label>
+        <Input
+          value={value.firstMessage}
+          onChange={(e) => onChange({ ...value, firstMessage: e.target.value })}
+          placeholder="Hi, this is Morgan — how can I help?"
+        />
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label>Extra prompt instructions for this profile</Label>
+        <Textarea
+          rows={5}
+          className="font-mono text-xs"
+          value={value.promptExtra}
+          onChange={(e) => onChange({ ...value, promptExtra: e.target.value })}
+          placeholder="Anything specific this profile should always do…"
+        />
+      </div>
     </div>
   );
 }
