@@ -52,6 +52,8 @@ import {
   Mail,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
