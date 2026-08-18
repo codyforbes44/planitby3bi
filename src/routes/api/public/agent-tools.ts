@@ -1401,6 +1401,28 @@ async function dispatch(s: Admin, { tool, user_id, args }: Envelope) {
       const { cancelOutboundCall } = await import("@/lib/outbound-calls.server");
       return await cancelOutboundCall(String(required(args.batch_id)));
     }
+    case "list_call_retries": {
+      const { listOutboundRetries } = await import("@/lib/outbound-calls.server");
+      const rows = await listOutboundRetries(user_id, Boolean(args.include_resolved));
+      return {
+        retries: rows.map((r: any) => ({
+          retry_id: r.id,
+          to_number: r.to_number,
+          contact_name: r.contact_name,
+          purpose: r.purpose,
+          requested_at: r.requested_at,
+          attempts: r.attempts,
+          max_attempts: r.max_attempts,
+          next_attempt_at: r.next_attempt_at,
+          status: r.status,
+          reason: r.last_error,
+        })),
+      };
+    }
+    case "cancel_call_retry": {
+      const { cancelOutboundRetry } = await import("@/lib/outbound-calls.server");
+      return await cancelOutboundRetry(user_id, String(required(args.retry_id)));
+    }
 
     case "update_profile": {
       const patch: Record<string, unknown> = {};
