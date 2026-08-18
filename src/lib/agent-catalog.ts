@@ -883,6 +883,10 @@ export function describeTool(name: string): string {
     schedule_outbound_call:
       "STEP 2 of placing a real call — requires confirmation_token from confirm_outbound_call plus the same number/time. Place or schedule a REAL automated outbound phone call from plan.It's own number. Omit scheduled_at (or use a time under a minute away) to dial immediately; pass an ISO scheduled_at to have it dialed later. Identify the number with phone, or contact_name / call_id to reuse a saved number, or call_me:true to ring the user's own profile number. Without a valid token it returns needs_confirmation with a fresh token instead of dialing. Returns mode, to_number, scheduled_at, batch_id and document_titles. Repeat the exact same document_ids/document_searches that were confirmed so every file rides along and gets filed against the logged call.",
     cancel_outbound_call: "Cancel a previously scheduled outbound call using its batch_id.",
+    list_call_retries:
+      "Show outbound calls that couldn't be placed yet and are waiting on an automatic retry, with the destination, the reason, attempt count and the next attempt time.",
+    cancel_call_retry:
+      "Stop the automatic retries for a queued outbound call using its retry_id.",
     schedule_item:
       "Set a date on any item. Required: kind (priorities|tasks|expenses), id, date.",
     resolve_command:
