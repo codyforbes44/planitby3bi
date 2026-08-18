@@ -96,6 +96,7 @@ export type Database = {
           name: string
           phone: string | null
           prompt_extra: string | null
+          prompt_override: string | null
           role: string | null
           sort_order: number
           updated_at: string
@@ -111,6 +112,7 @@ export type Database = {
           name: string
           phone?: string | null
           prompt_extra?: string | null
+          prompt_override?: string | null
           role?: string | null
           sort_order?: number
           updated_at?: string
@@ -126,6 +128,7 @@ export type Database = {
           name?: string
           phone?: string | null
           prompt_extra?: string | null
+          prompt_override?: string | null
           role?: string | null
           sort_order?: number
           updated_at?: string

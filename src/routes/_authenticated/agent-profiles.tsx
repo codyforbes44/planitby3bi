@@ -6,7 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Contact, Mail, Phone, Plus, Save, Trash2, X } from "lucide-react";
+import { Contact, Download, Mail, Phone, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   builtinAgentContacts,
@@ -21,6 +21,7 @@ import {
   getMyAgentIdentity,
   listAgentVoices,
   syncAgentProfiles,
+  importProfilePrompt,
 } from "@/lib/agent-contacts.functions";
 import { getAgentSettings, saveAgentSettings } from "@/lib/agent-settings.functions";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,6 +54,7 @@ type Draft = {
   voiceId: string;
   firstMessage: string;
   promptExtra: string;
+  promptOverride: string;
 };
 const emptyDraft: Draft = {
   name: "",
@@ -63,6 +65,7 @@ const emptyDraft: Draft = {
   voiceId: "",
   firstMessage: "",
   promptExtra: "",
+  promptOverride: "",
 };
 
 function AgentProfilesPage() {
@@ -72,6 +75,7 @@ function AgentProfilesPage() {
   const create = useServerFn(createAgentContact);
   const update = useServerFn(updateAgentContact);
   const remove = useServerFn(deleteAgentContact);
+  const importPrompt = useServerFn(importProfilePrompt);
 
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -147,6 +151,7 @@ function AgentProfilesPage() {
           voice_id: d.voiceId.trim(),
           first_message: d.firstMessage.trim(),
           prompt_extra: d.promptExtra,
+          prompt_override: d.promptOverride,
         },
       }),
     onSuccess: () => {
@@ -171,6 +176,7 @@ function AgentProfilesPage() {
           voice_id: input.voiceId.trim(),
           first_message: input.firstMessage.trim(),
           prompt_extra: input.promptExtra,
+          prompt_override: input.promptOverride,
         },
       }),
     onSuccess: () => {
@@ -188,6 +194,18 @@ function AgentProfilesPage() {
       invalidate();
     },
     onError: (e: any) => toast.error("Couldn’t remove profile", { description: e?.message }),
+  });
+
+  const importMut = useMutation({
+    mutationFn: (id: string) => importPrompt({ data: { id } }),
+    onSuccess: (res: any) => {
+      setEditDraft((d) => ({ ...d, promptOverride: res.prompt }));
+      toast.success("Imported live prompt from ElevenLabs", {
+        description: `${res.length.toLocaleString()} characters — review, then Save to make it this profile's default.`,
+      });
+    },
+    onError: (e: any) =>
+      toast.error("Couldn’t import prompt", { description: e?.message }),
   });
 
   return (
@@ -341,7 +359,17 @@ function AgentProfilesPage() {
                           updateMut.mutate({ ...editDraft, id: row.id });
                         }}
                       >
-                        <DraftFields value={editDraft} onChange={setEditDraft} voices={voices.data ?? []} />
+                        <DraftFields
+                          value={editDraft}
+                          onChange={setEditDraft}
+                          voices={voices.data ?? []}
+                          onImportPrompt={
+                            row.agent_id
+                              ? () => importMut.mutate(row.id)
+                              : undefined
+                          }
+                          importing={importMut.isPending}
+                        />
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Button
                             type="submit"
@@ -408,6 +436,8 @@ function AgentProfilesPage() {
                                 voiceId: row.voice_id ?? "",
                                 firstMessage: row.first_message ?? "",
                                 promptExtra: row.prompt_extra ?? "",
+                                promptOverride:
+                                  (row as any).prompt_override ?? "",
                               });
                             }}
                           >
@@ -440,10 +470,14 @@ function DraftFields({
   value,
   onChange,
   voices,
+  onImportPrompt,
+  importing,
 }: {
   value: Draft;
   onChange: (d: Draft) => void;
   voices: { voice_id: string; name: string }[];
+  onImportPrompt?: () => void;
+  importing?: boolean;
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -535,6 +569,49 @@ function DraftFields({
           value={value.promptExtra}
           onChange={(e) => onChange({ ...value, promptExtra: e.target.value })}
           placeholder="Anything specific this profile should always do…"
+        />
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label>This profile’s own full prompt</Label>
+          <div className="flex gap-2">
+            {onImportPrompt && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="min-h-9"
+                onClick={onImportPrompt}
+                disabled={importing}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                {importing ? "Importing…" : "Import live prompt"}
+              </Button>
+            )}
+            {value.promptOverride.trim() && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="min-h-9"
+                onClick={() => onChange({ ...value, promptOverride: "" })}
+              >
+                Revert to shared default
+              </Button>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {value.promptOverride.trim()
+            ? `Using this profile’s own prompt (${value.promptOverride.trim().length.toLocaleString()} characters) instead of your shared default.`
+            : "Empty means this profile uses your shared default prompt."}
+        </p>
+        <Textarea
+          rows={8}
+          className="font-mono text-xs"
+          value={value.promptOverride}
+          onChange={(e) => onChange({ ...value, promptOverride: e.target.value })}
+          placeholder="Import from ElevenLabs, or paste a full prompt for this profile only…"
         />
       </div>
     </div>

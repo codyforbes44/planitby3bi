@@ -69,6 +69,7 @@ export type AgentContactRow = {
   voice_id?: string | null;
   first_message?: string | null;
   prompt_extra?: string | null;
+  prompt_override?: string | null;
 };
 
 export function rowToAgentContact(row: AgentContactRow): AgentContact {

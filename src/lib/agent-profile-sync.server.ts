@@ -18,11 +18,13 @@ export type ProfileRow = {
   voice_id: string | null;
   first_message: string | null;
   prompt_extra: string | null;
+  /** Full base prompt for this profile; overrides the shared default prompt. */
+  prompt_override?: string | null;
 };
 
 /** Identity + per-profile instructions appended to the shared default prompt. */
 export function profilePromptFor(row: ProfileRow, config: AgentConfig): string {
-  const base = renderSystemPrompt("voice", config);
+  const base = row.prompt_override?.trim() || renderSystemPrompt("voice", config);
   const lines = [`- Your name is ${row.name}. Introduce yourself with it.`];
   if (row.role) lines.push(`- Your role: ${row.role}.`);
   if (row.phone) lines.push(`- Callback number: ${row.phone}.`);
@@ -61,6 +63,21 @@ export async function listVoices(): Promise<{ voice_id: string; name: string }[]
   return voices
     .map((v: any) => ({ voice_id: String(v.voice_id), name: String(v.name ?? v.voice_id) }))
     .slice(0, 200);
+}
+
+/** Read the live system prompt off an ElevenLabs agent. */
+export async function fetchAgentPrompt(agentId: string): Promise<string> {
+  const res = await el(`/v1/convai/agents/${agentId.trim()}`, { method: "GET" });
+  if (!res.ok) {
+    throw new Error(
+      `ElevenLabs returned ${res.status}: ${JSON.stringify(res.body).slice(0, 300)}`,
+    );
+  }
+  const prompt = (res.body as any)?.conversation_config?.agent?.prompt?.prompt;
+  if (typeof prompt !== "string" || !prompt.trim()) {
+    throw new Error("That agent has no system prompt set in ElevenLabs.");
+  }
+  return prompt;
 }
 
 /** Push one profile's prompt/voice/greeting to its ElevenLabs agent. */
@@ -104,7 +121,9 @@ export async function syncAllProfileAgents(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("agent_contacts")
-    .select("id, name, role, phone, email, agent_id, voice_id, first_message, prompt_extra")
+    .select(
+      "id, name, role, phone, email, agent_id, voice_id, first_message, prompt_extra, prompt_override",
+    )
     .eq("user_id", userId);
   const rows = ((data ?? []) as ProfileRow[]).filter((r) => r.agent_id?.trim());
   if (!rows.length) return [];
