@@ -107,11 +107,24 @@ export async function placeOutboundCall(opts: {
     console.error("voicemail config skipped:", e?.message ?? e);
   }
 
+  // Bind this call to a real voice session so the agent's tool calls carry a
+  // valid session_token instead of relying on a bare user_id.
+  const { mintVoiceSession } = await import("./voice-session.server");
+  let session = { sessionToken: "", conversationId: "" };
+  try {
+    session = await mintVoiceSession(opts.userId, null);
+  } catch (e: any) {
+    console.error("outbound voice session mint failed:", e?.message ?? e);
+  }
+
   const dynamic_variables: Record<string, string> = {
     outbound_purpose: opts.purpose ?? "",
     outbound_contact: opts.contactName ?? "",
     user_id: opts.userId,
+    session_token: session.sessionToken,
+    conversation_id: session.conversationId,
   };
+
 
   const docs = opts.documents ?? [];
   if (docs.length) {
