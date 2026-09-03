@@ -120,7 +120,18 @@ export const Route = createFileRoute("/api/public/agent-tools")({
           userId = parsed.user_id;
           // Trusted harness path is fully unlocked; Slack never is.
           vaultUnlocked = parsed.channel !== "slack";
+        } else if (viaAgent && conversation_id) {
+          // Telephony path: no WebRTC session exists on a Twilio call. Identify
+          // the human by the phone number ElevenLabs reports for the call and
+          // match it to a plan.It profile. The body's user_id is ignored here.
+          const phone = await phoneFromConversation(conversation_id);
+          const matched = phone ? await userIdByPhone(supabaseAdmin, phone) : null;
+          if (matched) {
+            userId = matched;
+            vaultUnlocked = false;
+          }
         }
+
         if (!userId) {
           return json({
             ok: false,
