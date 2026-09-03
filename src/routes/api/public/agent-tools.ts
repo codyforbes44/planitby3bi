@@ -120,7 +120,18 @@ export const Route = createFileRoute("/api/public/agent-tools")({
           userId = parsed.user_id;
           // Trusted harness path is fully unlocked; Slack never is.
           vaultUnlocked = parsed.channel !== "slack";
+        } else if (viaAgent && conversation_id) {
+          // Telephony path: no WebRTC session exists on a Twilio call. Identify
+          // the human by the phone number ElevenLabs reports for the call and
+          // match it to a plan.It profile. The body's user_id is ignored here.
+          const phone = await phoneFromConversation(conversation_id);
+          const matched = phone ? await userIdByPhone(supabaseAdmin, phone) : null;
+          if (matched) {
+            userId = matched;
+            vaultUnlocked = false;
+          }
         }
+
         if (!userId) {
           return json({
             ok: false,
@@ -222,6 +233,54 @@ async function resolveSession(
   if (!row?.user_id) return null;
   return { user_id: row.user_id, vault_unlocked: !!row.vault_unlocked };
 }
+
+/** E.164-ish normalization: digits only, with a US "1" prefix assumed. */
+function normalizePhone(raw: string): string | null {
+  const digits = raw.replace(/\D+/g, "");
+  if (digits.length < 10) return null;
+  const ten = digits.slice(-10);
+  return `+1${ten}`;
+}
+
+/**
+ * Ask ElevenLabs who is on the line for this conversation. Returns the
+ * external (human) number in E.164, or null when the conversation is not a
+ * phone call or cannot be read.
+ */
+async function phoneFromConversation(conversationId: string): Promise<string | null> {
+  const key = process.env.ELEVENLABS_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(conversationId)}`,
+      { headers: { "xi-api-key": key } },
+    );
+    if (!res.ok) {
+      console.error(`[agent-tools] conversation lookup failed [${res.status}]`);
+      return null;
+    }
+    const body = (await res.json()) as any;
+    const external = body?.metadata?.phone_call?.external_number;
+    return typeof external === "string" ? normalizePhone(external) : null;
+  } catch (e) {
+    console.error("[agent-tools] conversation lookup error", e);
+    return null;
+  }
+}
+
+/** Find the plan.It user whose profile phone matches this E.164 number. */
+async function userIdByPhone(s: any, e164: string): Promise<string | null> {
+  const ten = e164.slice(-10);
+  const { data, error } = await s
+    .from("profiles")
+    .select("user_id, phone")
+    .not("phone", "is", null)
+    .limit(500);
+  if (error || !Array.isArray(data)) return null;
+  const hit = data.find((r: any) => normalizePhone(String(r.phone ?? ""))?.slice(-10) === ten);
+  return hit?.user_id ?? null;
+}
+
 
 const RATE_LIMIT_PER_MIN = 60;
 async function rateLimited(s: any, userId: string): Promise<boolean> {
