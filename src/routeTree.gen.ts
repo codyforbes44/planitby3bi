@@ -62,6 +62,7 @@ import { Route as ApiPublicAgentParityRouteImport } from './routes/api/public/ag
 import { Route as ApiPublicAgentSyncRouteImport } from './routes/api/public/agent-sync'
 import { Route as ApiPublicAgentToolsRouteImport } from './routes/api/public/agent-tools'
 import { Route as ApiPublicCallOutcomesRouteImport } from './routes/api/public/call-outcomes'
+import { Route as ApiPublicElevenlabsInitiationRouteImport } from './routes/api/public/elevenlabs-initiation'
 import { Route as ApiPublicEmailIntakeRouteImport } from './routes/api/public/email-intake'
 import { Route as ApiPublicOutboundRetryRouteImport } from './routes/api/public/outbound-retry'
 import { Route as ApiPublicSlackEventsRouteImport } from './routes/api/public/slack-events'
@@ -339,6 +340,12 @@ const ApiPublicCallOutcomesRoute = ApiPublicCallOutcomesRouteImport.update({
   path: '/api/public/call-outcomes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicElevenlabsInitiationRoute =
+  ApiPublicElevenlabsInitiationRouteImport.update({
+    id: '/api/public/elevenlabs-initiation',
+    path: '/api/public/elevenlabs-initiation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailIntakeRoute = ApiPublicEmailIntakeRouteImport.update({
   id: '/api/public/email-intake',
   path: '/api/public/email-intake',
@@ -413,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
+  '/api/public/elevenlabs-initiation': typeof ApiPublicElevenlabsInitiationRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -470,6 +478,7 @@ export interface FileRoutesByTo {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
+  '/api/public/elevenlabs-initiation': typeof ApiPublicElevenlabsInitiationRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -530,6 +539,7 @@ export interface FileRoutesById {
   '/api/public/agent-sync': typeof ApiPublicAgentSyncRoute
   '/api/public/agent-tools': typeof ApiPublicAgentToolsRoute
   '/api/public/call-outcomes': typeof ApiPublicCallOutcomesRoute
+  '/api/public/elevenlabs-initiation': typeof ApiPublicElevenlabsInitiationRoute
   '/api/public/email-intake': typeof ApiPublicEmailIntakeRoute
   '/api/public/outbound-retry': typeof ApiPublicOutboundRetryRoute
   '/api/public/slack-events': typeof ApiPublicSlackEventsRoute
@@ -590,6 +600,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
+    | '/api/public/elevenlabs-initiation'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -647,6 +658,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
+    | '/api/public/elevenlabs-initiation'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -706,6 +718,7 @@ export interface FileRouteTypes {
     | '/api/public/agent-sync'
     | '/api/public/agent-tools'
     | '/api/public/call-outcomes'
+    | '/api/public/elevenlabs-initiation'
     | '/api/public/email-intake'
     | '/api/public/outbound-retry'
     | '/api/public/slack-events'
@@ -736,6 +749,7 @@ export interface RootRouteChildren {
   ApiPublicAgentSyncRoute: typeof ApiPublicAgentSyncRoute
   ApiPublicAgentToolsRoute: typeof ApiPublicAgentToolsRoute
   ApiPublicCallOutcomesRoute: typeof ApiPublicCallOutcomesRoute
+  ApiPublicElevenlabsInitiationRoute: typeof ApiPublicElevenlabsInitiationRoute
   ApiPublicEmailIntakeRoute: typeof ApiPublicEmailIntakeRoute
   ApiPublicOutboundRetryRoute: typeof ApiPublicOutboundRetryRoute
   ApiPublicSlackEventsRoute: typeof ApiPublicSlackEventsRoute
@@ -1115,6 +1129,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCallOutcomesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/elevenlabs-initiation': {
+      id: '/api/public/elevenlabs-initiation'
+      path: '/api/public/elevenlabs-initiation'
+      fullPath: '/api/public/elevenlabs-initiation'
+      preLoaderRoute: typeof ApiPublicElevenlabsInitiationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email-intake': {
       id: '/api/public/email-intake'
       path: '/api/public/email-intake'
@@ -1249,6 +1270,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAgentSyncRoute: ApiPublicAgentSyncRoute,
   ApiPublicAgentToolsRoute: ApiPublicAgentToolsRoute,
   ApiPublicCallOutcomesRoute: ApiPublicCallOutcomesRoute,
+  ApiPublicElevenlabsInitiationRoute: ApiPublicElevenlabsInitiationRoute,
   ApiPublicEmailIntakeRoute: ApiPublicEmailIntakeRoute,
   ApiPublicOutboundRetryRoute: ApiPublicOutboundRetryRoute,
   ApiPublicSlackEventsRoute: ApiPublicSlackEventsRoute,
