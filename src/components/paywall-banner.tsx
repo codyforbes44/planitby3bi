@@ -20,8 +20,8 @@ export function TrialBanner() {
   }
   if (!ent.isPremium) {
     return (
-      <div className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs">
-        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+      <div className="flex items-center gap-2 border-b border-primary/30 bg-primary/10 px-4 py-2 text-xs">
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
         <span className="flex-1 truncate">Your trial has ended — read-only access. Upgrade to keep going.</span>
         <Link to="/billing" className="font-medium text-primary hover:underline">Upgrade</Link>
       </div>
