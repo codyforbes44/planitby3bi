@@ -16,7 +16,7 @@ export function MarketingHero({
   eyebrow, title, subtitle, children, backgroundImage,
 }: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; children?: ReactNode; backgroundImage?: string }) {
   return (
-    <section className="relative overflow-hidden">
+    <section className="relative overflow-hidden glow-bg">
       {backgroundImage && (
         <>
           <img
@@ -28,15 +28,15 @@ export function MarketingHero({
             decoding="async"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/80 via-background/40 to-background" />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/90 via-background/70 to-background" />
         </>
       )}
       {!backgroundImage && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-linear-to-b from-primary/10 via-transparent to-transparent" />
       )}
       <div className="relative mx-auto max-w-5xl px-4 py-20 text-center sm:px-6 sm:py-28">
         {eyebrow && (
-          <div className="mb-4 inline-flex items-center rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-primary backdrop-blur-sm">
+          <div className="eyebrow mb-5 inline-flex items-center">
             {eyebrow}
           </div>
         )}
@@ -55,7 +55,7 @@ export function MarketingPage({
 }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <section className="border-b border-border/50 bg-card/30">
+      <section className="glow-bg border-b border-border/50">
         <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
           <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">{title}</h1>
           {subtitle && <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">{subtitle}</p>}
