@@ -1,4 +1,4 @@
-export const SITE_URL = "https://planit-me.lovable.app";
+export const SITE_URL = "https://planit.3bi.io";
 
 export function siteOrigin(): string {
   if (typeof window !== "undefined" && window.location?.origin) {

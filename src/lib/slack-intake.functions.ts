@@ -79,7 +79,7 @@ export const getSlackStatus = createServerFn({ method: "POST" })
     const { data: links } = await context.supabase
       .from("slack_user_links")
       .select("slack_user_id,slack_email,note");
-    const requestUrl = "https://planit-me.lovable.app/api/public/slack-events";
+    const requestUrl = "https://planit.3bi.io/api/public/slack-events";
     if (!configured) {
       return {
         configured: false,
