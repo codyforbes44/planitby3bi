@@ -93,6 +93,8 @@ export function monthlyEquivalent(plan: Plan, cycle: BillingCycle): number {
 export const TRIAL_DAYS = 14;
 
 export const APP_NAME = "plan.It";
+/** Logo lockup: product name plus the 3BI attribution. */
+export const BRAND_NAME = "plan.It by 3ʙɪ";
 export const APP_TAGLINE = "Your calm operating system for daily life.";
 export const APP_DESCRIPTION =
   "plan.It keeps your tasks, calendar, appointments, bills, documents, groceries, and priorities in one calm personal OS — with an assistant you can reach by voice, Slack, email, or chat. Start a 14-day Pro trial, no credit card.";
