@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - App brand images use CDN asset pointers consistently in navigation, sidebar, and document-head icons; retain local raster favicon fallbacks for browser compatibility.
+- Leaf routes own page-specific metadata through pageMeta or appMeta; the root keeps document-wide tags only to avoid duplicate search and social previews.
