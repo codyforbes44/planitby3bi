@@ -6,7 +6,7 @@ export interface PageMetaInput {
   title: string;
   description: string;
   path: string;
-  image?: string;
+  image?: string | null;
   ogType?: "website" | "article" | "product";
   noindex?: boolean;
 }
@@ -32,7 +32,7 @@ export function pageMeta({
     { property: "og:description", content: description },
     { property: "og:type", content: ogType },
     { property: "og:url", content: url },
-    { property: "og:image", content: image },
+    ...(image ? [{ property: "og:image", content: image }] : []),
     ...(image === DEFAULT_OG_IMAGE
       ? [
           { property: "og:image:width", content: "1200" },
@@ -43,7 +43,7 @@ export function pageMeta({
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
-    { name: "twitter:image", content: image },
+    ...(image ? [{ name: "twitter:image", content: image }] : []),
   ];
   if (noindex) meta.push({ name: "robots", content: "noindex, nofollow" });
   return {
@@ -68,6 +68,7 @@ export const PUBLIC_ROUTES: Array<{
   { path: "/contact", changefreq: "monthly", priority: "0.6" },
   { path: "/magnolia", changefreq: "monthly", priority: "0.7" },
   { path: "/changelog", changefreq: "weekly", priority: "0.5" },
+  { path: "/guides/pomodoro-technique", changefreq: "monthly", priority: "0.6" },
   { path: "/legal/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/legal/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/legal/cookies", changefreq: "yearly", priority: "0.3" },
