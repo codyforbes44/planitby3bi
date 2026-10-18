@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_authenticated/area/$slug")({
   head: ({ params }) => ({ meta: [{ title: `${params.slug} — plan.It` }] }),
   errorComponent: ({ error }) => (
-    <PageShell title="Category"><p role="alert" className="text-sm text-destructive">{error.message}</p></PageShell>
+    <PageShell title="Category"><p role="alert" className="text-sm text-destructive">{(error as Error).message}</p></PageShell>
   ),
   notFoundComponent: () => (
     <PageShell title="Category not found">

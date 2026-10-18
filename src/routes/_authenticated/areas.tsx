@@ -27,7 +27,7 @@ import {
 export const Route = createFileRoute("/_authenticated/areas")({
   head: () => ({ meta: [{ title: "Categories — plan.It" }] }),
   errorComponent: ({ error }) => (
-    <PageShell title="Categories"><p role="alert" className="text-sm text-destructive">{error.message}</p></PageShell>
+    <PageShell title="Categories"><p role="alert" className="text-sm text-destructive">{(error as Error).message}</p></PageShell>
   ),
   component: AreasPage,
 });

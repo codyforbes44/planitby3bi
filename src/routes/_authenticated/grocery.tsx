@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/grocery")({
     ],
   }),
   errorComponent: ({ error }) => (
-    <PageShell title="Grocery"><p role="alert" className="text-sm text-destructive">{error.message}</p></PageShell>
+    <PageShell title="Grocery"><p role="alert" className="text-sm text-destructive">{(error as Error).message}</p></PageShell>
   ),
   component: () => (
     <PageShell title="Grocery" subtitle="What to grab on the next run.">
