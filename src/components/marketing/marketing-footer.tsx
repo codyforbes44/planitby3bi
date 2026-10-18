@@ -9,6 +9,7 @@ const product = [
   { to: "/features" as const, label: "Features" },
   { to: "/pricing" as const, label: "Pricing" },
   { to: "/changelog" as const, label: "Changelog" },
+  { to: "/guides/pomodoro-technique" as const, label: "Pomodoro guide" },
 ];
 const company = [
   { to: "/about" as const, label: "About" },
