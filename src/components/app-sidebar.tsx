@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import { useState } from "react";
+import logoAsset from "@/assets/planit-logo.svg.asset.json";
 import {
   Home, Star, Receipt, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, CalendarClock, Archive, ShoppingBasket, FolderCog, CreditCard,
@@ -153,7 +154,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 py-4">
         <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
+          <img src={logoAsset.url} alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
           {!collapsed && (
             <div className="leading-tight">
               <div className="font-serif text-base">plan.It</div>

@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- App brand images use CDN asset pointers consistently in navigation, sidebar, and document-head icons; retain local raster favicon fallbacks for browser compatibility.

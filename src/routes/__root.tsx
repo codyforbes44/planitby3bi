@@ -13,6 +13,9 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { SITE_URL } from "@/lib/site";
+import logoAsset from "@/assets/planit-logo.svg.asset.json";
+import touchIcon from "@/assets/planit-icon-180.png.asset.json";
+import appIcon from "@/assets/planit-icon-512.png.asset.json";
 import { useSessionKeeper } from "@/lib/session-keeper";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
@@ -101,9 +104,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", type: "image/png", href: "/favicon.png" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
-      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
+      { rel: "icon", type: "image/svg+xml", href: logoAsset.url },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png?v=teal-logo" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: touchIcon.url },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "alternate", type: "application/rss+xml", title: "plan.It Changelog", href: "/changelog.xml" },
     ],
@@ -116,7 +119,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           name: "plan.It",
           url: "https://planit-me.lovable.app",
           email: "hello@planit.me",
-          logo: "https://planit-me.lovable.app/icon-512.png",
+          logo: new URL(appIcon.url, "https://planit.3bi.io").href,
         }),
       },
     ],
