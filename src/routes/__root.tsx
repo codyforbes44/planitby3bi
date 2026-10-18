@@ -88,6 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "tgnrME_7FbRdYHDaBcaLXon1h1034SQVIt7vTR3qmzE" },
       { title: "plan.It — Your calm operating system for daily life." },
       { name: "description", content: "plan.It brings your tasks, calendar, groceries, bills, and priorities into one calm, beautifully simple personal OS. Start a 14-day Pro trial — no credit card." },
       { property: "og:site_name", content: "plan.It" },
