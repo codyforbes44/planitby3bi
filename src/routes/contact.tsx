@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { submitContactMessage } from "@/lib/billing.functions";
-import { SUPPORT_EMAIL } from "@/lib/plans";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_TEL, SUPPORT_PHONE_SMS } from "@/lib/plans";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
@@ -50,7 +50,12 @@ function Contact() {
 
   return (
     <MarketingLayout>
-      <MarketingPage title="Talk to us." subtitle={`We answer fast. Or email ${SUPPORT_EMAIL} directly.`}>
+      <MarketingPage title="Talk to us." subtitle={`We answer fast. Email ${SUPPORT_EMAIL}, or call or text ${SUPPORT_PHONE}.`}>
+        <div className="mb-6 flex flex-wrap gap-3 text-sm">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="rounded-full border border-border px-4 py-2 hover:bg-muted">Email {SUPPORT_EMAIL}</a>
+          <a href={SUPPORT_PHONE_TEL} className="rounded-full border border-border px-4 py-2 hover:bg-muted">Call {SUPPORT_PHONE}</a>
+          <a href={SUPPORT_PHONE_SMS} className="rounded-full border border-border px-4 py-2 hover:bg-muted">Text {SUPPORT_PHONE}</a>
+        </div>
         {done ? (
           <div className="rounded-2xl border border-primary/30 bg-primary/5 p-8 text-center">
             <h2 className="font-serif text-2xl">Got it — thank you.</h2>
