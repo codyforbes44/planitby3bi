@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/dpa")({
   head: () =>
     pageMeta({
       title: "Data Processing Addendum — plan.It",
-      description: "DPA for plan.It customers with GDPR obligations.",
+      description: "Review plan.It's data processing terms for customers with GDPR and similar privacy obligations.",
       path: "/legal/dpa",
     }),
   component: DPA,

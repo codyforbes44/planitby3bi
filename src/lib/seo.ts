@@ -81,9 +81,16 @@ export const PUBLIC_ROUTES: Array<{
  * Use for /_authenticated/* pages that should never be crawled.
  */
 export function appMeta(title: string) {
+  const pageTitle = `${title} \u2014 plan.It`;
+  const description = `Manage your ${title.toLowerCase()} in your private plan.It workspace.`;
   return {
     meta: [
-      { title: `${title} \u2014 plan.It` },
+      { title: pageTitle },
+      { name: "description", content: description },
+      { property: "og:title", content: pageTitle },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   };

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/acceptable-use")({
   head: () =>
     pageMeta({
       title: "Acceptable Use — plan.It",
-      description: "What you may not do with plan.It.",
+      description: "Read the rules for safe, lawful, and fair use of plan.It and its assistant features.",
       path: "/legal/acceptable-use",
     }),
   component: AUP,

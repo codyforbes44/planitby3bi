@@ -7,15 +7,17 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { BRAND_NAME } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Reset password \u2014 plan.It" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  head: () =>
+    pageMeta({
+      title: "Reset password — plan.It",
+      description: "Reset your plan.It password using the recovery link sent to your email to regain account access.",
+      path: "/reset-password",
+      noindex: true,
+    }),
   component: ResetPasswordPage,
 });
 
