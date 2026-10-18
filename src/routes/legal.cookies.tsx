@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/cookies")({
   head: () =>
     pageMeta({
       title: "Cookies Policy — plan.It",
-      description: "How plan.It uses cookies and local storage.",
+      description: "Learn how plan.It uses cookies and browser storage for sign-in, preferences, and service features.",
       path: "/legal/cookies",
     }),
   component: Cookies,

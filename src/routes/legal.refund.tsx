@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/refund")({
   head: () =>
     pageMeta({
       title: "Refund Policy — plan.It",
-      description: "When and how refunds work at plan.It.",
+      description: "Understand plan.It trial, cancellation, subscription billing, and refund eligibility.",
       path: "/legal/refund",
     }),
   component: Refund,

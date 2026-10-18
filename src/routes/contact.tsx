@@ -15,7 +15,7 @@ export const Route = createFileRoute("/contact")({
   head: () =>
     pageMeta({
       title: "Contact — plan.It",
-      description: "Reach the plan.It team. We answer fast.",
+      description: "Contact the plan.It team by email, phone, text, or message form for product and billing help.",
       path: "/contact",
     }),
   component: Contact,

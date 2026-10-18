@@ -8,7 +8,7 @@ export const Route = createFileRoute("/changelog")({
   head: () =>
     pageMeta({
       title: "Changelog — plan.It",
-      description: "What's new in plan.It.",
+      description: "See the latest plan.It updates, new features, fixes, and improvements as they ship.",
       path: "/changelog",
     }),
   component: Changelog,

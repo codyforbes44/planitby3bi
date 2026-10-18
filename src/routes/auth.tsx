@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { z } from "zod";
 import { BRAND_NAME } from "@/lib/plans";
+import { pageMeta } from "@/lib/seo";
 
 const SAFE_DEFAULT = "/today";
 
@@ -28,7 +29,13 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Sign in — plan.It" }] }),
+  head: () =>
+    pageMeta({
+      title: "Sign in — plan.It",
+      description: "Sign in or create your plan.It account to start a 14-day Pro trial, with no credit card required.",
+      path: "/auth",
+      noindex: true,
+    }),
   validateSearch: (search) => searchSchema.parse(search),
   component: AuthPage,
 });

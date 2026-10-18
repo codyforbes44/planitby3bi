@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/privacy")({
   head: () =>
     pageMeta({
       title: "Privacy Policy — plan.It",
-      description: "How plan.It handles your data.",
+      description: "Learn what data plan.It collects, how it is used, and the privacy choices available to you.",
       path: "/legal/privacy",
     }),
   component: Privacy,

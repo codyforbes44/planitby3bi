@@ -7,7 +7,7 @@ export const Route = createFileRoute("/legal/terms")({
   head: () =>
     pageMeta({
       title: "Terms of Service — plan.It",
-      description: "The agreement between you and plan.It.",
+      description: "Read the terms covering plan.It accounts, subscriptions, content, assistant features, and service use.",
       path: "/legal/terms",
     }),
   component: Terms,
