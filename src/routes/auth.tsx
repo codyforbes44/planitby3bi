@@ -116,7 +116,7 @@ function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4 paper">
       <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-sm">
         <div className="text-center mb-6">
-          <div className="font-serif text-3xl">plan.It</div>
+          <div className="font-serif text-3xl">{BRAND_NAME}</div>
           <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground mt-1">
             Start your 14-day Pro trial
           </div>

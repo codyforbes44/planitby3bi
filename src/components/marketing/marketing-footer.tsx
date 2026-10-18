@@ -28,7 +28,7 @@ export function MarketingFooter() {
           <div className="lg:col-span-2">
           <Link to="/" className="flex items-center gap-2">
             <img src={logoAsset.url} alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
-            <span className="font-serif text-lg">{APP_NAME}</span>
+            <span className="font-serif text-lg">{BRAND_NAME}</span>
           </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
               A calm operating system for daily life. Tasks, calendar, groceries, bills — together at last.
