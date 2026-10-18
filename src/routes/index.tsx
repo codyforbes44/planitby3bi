@@ -45,7 +45,6 @@ function Home() {
   return (
     <MarketingLayout>
       <MarketingHero
-        backgroundImage="/hero-bg.jpg"
         eyebrow={`${TRIAL_DAYS}-day free trial · no card`}
         title={<>Your calm operating <br className="hidden sm:block" />system for daily life.</>}
         subtitle="Tasks, calendar, appointments, bills, documents, groceries, and priorities in one place — with an assistant you can talk to by voice, Slack, email, or chat that actually files things for you."
