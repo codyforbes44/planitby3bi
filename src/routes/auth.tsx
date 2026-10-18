@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BRAND_NAME } from "@/lib/plans";
 
 const SAFE_DEFAULT = "/today";
 

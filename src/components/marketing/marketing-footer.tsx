@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { APP_NAME, SUPPORT_EMAIL } from "@/lib/plans";
+import { APP_NAME, BRAND_NAME, SUPPORT_EMAIL } from "@/lib/plans";
 import logoAsset from "@/assets/planit-logo.svg.asset.json";
 
 const product = [

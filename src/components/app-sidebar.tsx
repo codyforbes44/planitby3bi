@@ -2,6 +2,7 @@ import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import { useState } from "react";
 import logoAsset from "@/assets/planit-logo.svg.asset.json";
+import { BRAND_NAME } from "@/lib/plans";
 import {
   Home, Star, Receipt, Hammer, Briefcase, ListChecks, LogOut,
   Settings as SettingsIcon, CalendarDays, CalendarClock, Archive, ShoppingBasket, FolderCog, CreditCard,

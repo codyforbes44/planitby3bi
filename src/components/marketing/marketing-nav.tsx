@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import { APP_NAME } from "@/lib/plans";
+import { BRAND_NAME } from "@/lib/plans";
 import logoAsset from "@/assets/planit-logo.svg.asset.json";
 
 const links = [
