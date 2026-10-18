@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { APP_NAME } from "@/lib/plans";
+import logoAsset from "@/assets/planit-logo.svg.asset.json";
 
 const links = [
   { to: "/features" as const, label: "Features" },
@@ -17,7 +18,7 @@ export function MarketingNav() {
     <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2">
-          <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
+          <img src={logoAsset.url} alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
           <span className="font-serif text-lg">{APP_NAME}</span>
         </Link>
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">

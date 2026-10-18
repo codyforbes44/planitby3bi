@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { APP_NAME, SUPPORT_EMAIL } from "@/lib/plans";
+import logoAsset from "@/assets/planit-logo.svg.asset.json";
 
 const product = [
   { to: "/features" as const, label: "Features" },
@@ -26,7 +27,7 @@ export function MarketingFooter() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
           <Link to="/" className="flex items-center gap-2">
-            <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
+            <img src={logoAsset.url} alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
             <span className="font-serif text-lg">{APP_NAME}</span>
           </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">

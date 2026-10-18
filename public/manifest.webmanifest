@@ -4,9 +4,10 @@
   "description": "Your calm operating system for daily life.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#1B1A17",
+  "background_color": "#060B12",
+  "theme_color": "#060B12",
   "icons": [
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/__l5e/assets-v1/e0792f6a-3a43-457c-a82c-9ff19d76e567/planit-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/__l5e/assets-v1/1db349ec-48e6-4277-8c0e-b66dd6238e24/planit-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }
