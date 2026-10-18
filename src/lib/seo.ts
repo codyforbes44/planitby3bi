@@ -1,6 +1,6 @@
 import { SITE_URL } from "@/lib/site";
 
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.jpg`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.jpg?v=3bi-1`;
 
 export interface PageMetaInput {
   title: string;
@@ -33,6 +33,14 @@ export function pageMeta({
     { property: "og:type", content: ogType },
     { property: "og:url", content: url },
     { property: "og:image", content: image },
+    ...(image === DEFAULT_OG_IMAGE
+      ? [
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+          { property: "og:image:alt", content: "plan.It by 3ʙɪ — your calm operating system for daily life" },
+        ]
+      : []),
+    { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
     { name: "twitter:image", content: image },
