@@ -42,6 +42,7 @@ import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTodoRouteImport } from './routes/_authenticated/todo'
 import { Route as AuthenticatedTrashRouteImport } from './routes/_authenticated/trash'
 import { Route as AuthenticatedVaultRouteImport } from './routes/_authenticated/vault'
+import { Route as GuidesPomodoroTechniqueRouteImport } from './routes/guides.pomodoro-technique'
 import { Route as LegalAcceptableUseRouteImport } from './routes/legal.acceptable-use'
 import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
 import { Route as LegalDpaRouteImport } from './routes/legal.dpa'
@@ -235,6 +236,11 @@ const AuthenticatedVaultRoute = AuthenticatedVaultRouteImport.update({
   path: '/vault',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const GuidesPomodoroTechniqueRoute = GuidesPomodoroTechniqueRouteImport.update({
+  id: '/guides/pomodoro-technique',
+  path: '/guides/pomodoro-technique',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalAcceptableUseRoute = LegalAcceptableUseRouteImport.update({
   id: '/legal/acceptable-use',
   path: '/legal/acceptable-use',
@@ -401,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/todo': typeof AuthenticatedTodoRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
+  '/guides/pomodoro-technique': typeof GuidesPomodoroTechniqueRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/dpa': typeof LegalDpaRoute
@@ -459,6 +466,7 @@ export interface FileRoutesByTo {
   '/todo': typeof AuthenticatedTodoRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
+  '/guides/pomodoro-technique': typeof GuidesPomodoroTechniqueRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/dpa': typeof LegalDpaRoute
@@ -520,6 +528,7 @@ export interface FileRoutesById {
   '/_authenticated/todo': typeof AuthenticatedTodoRoute
   '/_authenticated/trash': typeof AuthenticatedTrashRoute
   '/_authenticated/vault': typeof AuthenticatedVaultRoute
+  '/guides/pomodoro-technique': typeof GuidesPomodoroTechniqueRoute
   '/legal/acceptable-use': typeof LegalAcceptableUseRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/dpa': typeof LegalDpaRoute
@@ -581,6 +590,7 @@ export interface FileRouteTypes {
     | '/todo'
     | '/trash'
     | '/vault'
+    | '/guides/pomodoro-technique'
     | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/dpa'
@@ -639,6 +649,7 @@ export interface FileRouteTypes {
     | '/todo'
     | '/trash'
     | '/vault'
+    | '/guides/pomodoro-technique'
     | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/dpa'
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | '/_authenticated/todo'
     | '/_authenticated/trash'
     | '/_authenticated/vault'
+    | '/guides/pomodoro-technique'
     | '/legal/acceptable-use'
     | '/legal/cookies'
     | '/legal/dpa'
@@ -739,6 +751,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  GuidesPomodoroTechniqueRoute: typeof GuidesPomodoroTechniqueRoute
   LegalAcceptableUseRoute: typeof LegalAcceptableUseRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
   LegalDpaRoute: typeof LegalDpaRoute
@@ -988,6 +1001,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/vault'
       preLoaderRoute: typeof AuthenticatedVaultRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/guides/pomodoro-technique': {
+      id: '/guides/pomodoro-technique'
+      path: '/guides/pomodoro-technique'
+      fullPath: '/guides/pomodoro-technique'
+      preLoaderRoute: typeof GuidesPomodoroTechniqueRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/legal/acceptable-use': {
       id: '/legal/acceptable-use'
@@ -1260,6 +1280,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  GuidesPomodoroTechniqueRoute: GuidesPomodoroTechniqueRoute,
   LegalAcceptableUseRoute: LegalAcceptableUseRoute,
   LegalCookiesRoute: LegalCookiesRoute,
   LegalDpaRoute: LegalDpaRoute,
