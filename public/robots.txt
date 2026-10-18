@@ -6,4 +6,4 @@ Disallow: /invite/
 Disallow: /api/
 Disallow: /auth
 
-Sitemap: https://planit-me.lovable.app/sitemap.xml
+Sitemap: https://planit.3bi.io/sitemap.xml

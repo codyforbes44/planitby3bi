@@ -5,7 +5,7 @@
  * this file is safe to import from route modules that also ship to the client.
  */
 
-const DEFAULT_PUBLIC_BASE = "https://planit-me.lovable.app";
+const DEFAULT_PUBLIC_BASE = "https://planit.3bi.io";
 
 /**
  * The "Jessica" agent + Twilio number. These belong to the admin account's
