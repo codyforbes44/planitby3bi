@@ -100,9 +100,9 @@ export const APP_DESCRIPTION =
   "plan.It keeps your tasks, calendar, appointments, bills, documents, groceries, and priorities in one calm personal OS — with an assistant you can reach by voice, Slack, email, or chat. Start a 14-day Pro trial, no credit card.";
 export const SUPPORT_EMAIL = "support@3bi.io";
 export const SYSTEM_EMAIL = "x@3bi.io";
-export const SUPPORT_PHONE = "580-238-4777";
-export const SUPPORT_PHONE_TEL = "tel:+15802384777";
-export const SUPPORT_PHONE_SMS = "sms:+15802384777";
+export const SUPPORT_PHONE = "580-217-8444";
+export const SUPPORT_PHONE_TEL = "tel:+15802178444";
+export const SUPPORT_PHONE_SMS = "sms:+15802178444";
 export const PARENT_BRAND_NAME = "3BI";
 export const PARENT_BRAND_URL = "https://3bi.io";
 export const COMPANY_LOCATION = "Durant, OK";

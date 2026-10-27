@@ -112,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           name: "3BI",
           url: "https://3bi.io",
           email: "support@3bi.io",
-          telephone: "+1-580-238-4777",
+          telephone: "+1-580-217-8444",
           address: {
             "@type": "PostalAddress",
             addressLocality: "Durant",
