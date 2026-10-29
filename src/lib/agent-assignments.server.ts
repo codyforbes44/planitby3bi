@@ -9,6 +9,7 @@
  * Server-only: reads the assignment table with the service-role client.
  */
 import { agentId, platformAgentId, platformPhoneNumberId } from "@/lib/agent-config";
+import type { ProfileRow } from "@/lib/agent-profile-sync.server";
 
 export type ResolvedAgent = {
   /** null when neither an assignment nor a platform default agent exists. */
@@ -71,7 +72,7 @@ export async function syncTargetAgentIds(): Promise<string[]> {
   return (await syncTargets()).map((t) => t.agentId);
 }
 
-export type SyncTarget = { agentId: string; userId: string | null };
+export type SyncTarget = { agentId: string; userId: string | null; profile?: ProfileRow };
 
 /**
  * Sync targets paired with the user they serve, so each assigned agent can be
@@ -79,36 +80,38 @@ export type SyncTarget = { agentId: string; userId: string | null };
  * default platform agent has no owner (userId null) and gets the base config.
  */
 export async function syncTargets(): Promise<SyncTarget[]> {
-  // Assigned agents come first so each one is published with its *owner's*
-  // prompt, personality and tools — never with the neutral platform config.
+  // Profiles take precedence when the same agent is also a primary assignment.
+  // Never silently fall back to a generic prompt if the profile read fails.
   const out: SyncTarget[] = [];
   const seen = new Set<string>();
-  try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
+    const { data: profiles, error: profileError } = await supabaseAdmin
+      .from("agent_contacts")
+      .select("id, user_id, name, role, phone, email, agent_id, voice_id, first_message, prompt_extra, prompt_override");
+    if (profileError) throw new Error("Cannot load agent profiles; sync aborted to preserve personalization");
+    for (const row of profiles ?? []) {
+      const id = row.agent_id?.trim();
+      if (!id) continue;
+      if (seen.has(id)) throw new Error("Multiple profiles share an agent id; sync aborted");
+      seen.add(id);
+      out.push({ agentId: id, userId: row.user_id, profile: row });
+    }
+    const { data, error: assignmentError } = await supabaseAdmin
       .from("agent_assignments")
       .select("agent_id, user_id")
       .eq("active", true);
+    if (assignmentError) throw new Error("Cannot load agent assignments; sync aborted");
     for (const row of data ?? []) {
-      if (!row.agent_id || seen.has(row.agent_id)) continue;
-      seen.add(row.agent_id);
-      out.push({ agentId: row.agent_id, userId: row.user_id ?? null });
-    }
-    // Agent contact profiles (e.g. "Nova") point at their own ElevenLabs
-    // agent. They must receive the same tool + knowledge sync as the owner's
-    // primary agent, otherwise a profile drifts behind on new capabilities.
-    const { data: profiles } = await supabaseAdmin
-      .from("agent_contacts")
-      .select("agent_id, user_id");
-    for (const row of profiles ?? []) {
       const id = row.agent_id?.trim();
-      if (!id || seen.has(id)) continue;
+      if (!id) continue;
+      const existing = out.find((target) => target.agentId === id);
+      if (existing) {
+        if (existing.userId !== row.user_id) throw new Error("Agent ownership conflict; sync aborted");
+        continue;
+      }
       seen.add(id);
       out.push({ agentId: id, userId: row.user_id ?? null });
     }
-  } catch {
-    /* fall back to the platform agent only */
-  }
   const platform = platformAgentId() ?? (out.length ? null : agentId());
   if (platform && !seen.has(platform)) {
     out.push({ agentId: platform, userId: null });

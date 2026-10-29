@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Fix profile personalization overwrite in workspace sync; 10 regression tests pass and saved ElevenLabs profile settings survive two live scoped syncs with readback.
+
 - [x] Finish Google Search Console setup and sitemap submission.
 - [x] Fix confirmed failing SEO findings on existing pages.
 - [x] Add the approved Pomodoro guide, link it publicly, include it in the sitemap, and verify the page.

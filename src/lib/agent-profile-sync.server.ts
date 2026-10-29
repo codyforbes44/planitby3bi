@@ -24,7 +24,10 @@ export type ProfileRow = {
 
 /** Identity + per-profile instructions appended to the shared default prompt. */
 export function profilePromptFor(row: ProfileRow, config: AgentConfig): string {
-  const base = row.prompt_override?.trim() || renderSystemPrompt("voice", config);
+  const override = row.prompt_override?.trim();
+  const base = renderSystemPrompt("voice", override
+    ? { ...config, settings: { ...config.settings, prompt_override: override } }
+    : config);
   const lines = [`- Your name is ${row.name}. Introduce yourself with it.`];
   if (row.role) lines.push(`- Your role: ${row.role}.`);
   if (row.phone) lines.push(`- Callback number: ${row.phone}.`);
@@ -80,18 +83,15 @@ export async function fetchAgentPrompt(agentId: string): Promise<string> {
   return prompt;
 }
 
-/** Push one profile's prompt/voice/greeting to its ElevenLabs agent. */
-export async function syncProfileAgent(
-  userId: string,
-  row: ProfileRow,
-  config?: AgentConfig,
-): Promise<{ synced: boolean; reason?: string; status?: number }> {
-  if (!row.agent_id?.trim()) return { synced: false, reason: "no agent id on profile" };
-  const cfg = config ?? (await loadAgentConfig(userId));
-  const patch: Record<string, unknown> = {
+/** Shared by profile saves and workspace/cron syncs so personalization cannot diverge. */
+export function profileAgentPatch(row: ProfileRow, cfg: AgentConfig, toolIds?: string[]) {
+  return {
     conversation_config: {
       agent: {
-        prompt: { prompt: profilePromptFor(row, cfg) },
+        prompt: {
+          prompt: profilePromptFor(row, cfg),
+          ...(toolIds ? { tool_ids: toolIds } : {}),
+        },
         first_message:
           row.first_message?.trim() ||
           cfg.settings.first_message ||
@@ -103,6 +103,17 @@ export async function syncProfileAgent(
         : {}),
     },
   };
+}
+
+/** Push one profile's prompt/voice/greeting to its ElevenLabs agent. */
+export async function syncProfileAgent(
+  userId: string,
+  row: ProfileRow,
+  config?: AgentConfig,
+): Promise<{ synced: boolean; reason?: string; status?: number }> {
+  if (!row.agent_id?.trim()) return { synced: false, reason: "no agent id on profile" };
+  const cfg = config ?? (await loadAgentConfig(userId));
+  const patch = profileAgentPatch(row, cfg);
   try {
     const res = await el(`/v1/convai/agents/${row.agent_id.trim()}`, {
       method: "PATCH",

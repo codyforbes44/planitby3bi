@@ -183,6 +183,7 @@ export const Route = createFileRoute("/api/public/agent-sync")({
         const toolBearer = process.env.ELEVENLABS_TOOL_SECRET;
         if (!toolBearer) return json({ error: "ELEVENLABS_TOOL_SECRET missing" }, 500);
         const { syncTargets } = await import("@/lib/agent-assignments.server");
+        const { profileAgentPatch } = await import("@/lib/agent-profile-sync.server");
         const { loadAgentConfig, renderSystemPrompt, allowedTools } = await import(
           "@/lib/agent-settings.server"
         );
@@ -271,14 +272,15 @@ export const Route = createFileRoute("/api/public/agent-sync")({
           // personality, knowledge base and enabled tool set.
           const config = await loadAgentConfig(target.userId);
           const ownerTools = target.userId ? allowedTools("voice", config) : DISPATCHER_TOOLS;
-          const patch = {
+          const toolIds = ownerTools
+            .map((name) => idByName.get(name))
+            .filter((id): id is string => Boolean(id));
+          const patch = target.profile ? profileAgentPatch(target.profile, config, toolIds) : {
             conversation_config: {
               agent: {
                 prompt: {
                   prompt: renderSystemPrompt("voice", config),
-                  tool_ids: ownerTools
-                    .map((name) => idByName.get(name))
-                    .filter((id): id is string => Boolean(id)),
+                  tool_ids: toolIds,
                 },
                 first_message: config.settings.first_message ?? DEFAULT_FIRST_MESSAGE,
                 language: "en",
