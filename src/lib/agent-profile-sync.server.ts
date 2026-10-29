@@ -24,7 +24,10 @@ export type ProfileRow = {
 
 /** Identity + per-profile instructions appended to the shared default prompt. */
 export function profilePromptFor(row: ProfileRow, config: AgentConfig): string {
-  const base = row.prompt_override?.trim() || renderSystemPrompt("voice", config);
+  const override = row.prompt_override?.trim();
+  const base = renderSystemPrompt("voice", override
+    ? { ...config, settings: { ...config.settings, prompt_override: override } }
+    : config);
   const lines = [`- Your name is ${row.name}. Introduce yourself with it.`];
   if (row.role) lines.push(`- Your role: ${row.role}.`);
   if (row.phone) lines.push(`- Callback number: ${row.phone}.`);
