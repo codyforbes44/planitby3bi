@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listAdminAudit, type AdminAuditRow } from "@/lib/admin.functions";
+import { auditActorLabel } from "@/lib/admin-audit";
 import { format } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ function AuditPage() {
           <RecordCard
             key={r.id}
             onClick={() => setSelected(r)}
-            title={r.actor_email ?? r.actor.slice(0, 8)}
+            title={auditActorLabel(r.actor, r.actor_email)}
             meta={format(new Date(r.created_at), "MMM d, yyyy 'at' h:mm a")}
             badges={<Badge variant="outline" className="font-mono text-[10px]">{r.action}</Badge>}
           >
@@ -103,7 +104,7 @@ function AuditPage() {
           ) : filtered.map((r) => (
             <tr key={r.id} className="hover:bg-muted/30">
               <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{format(new Date(r.created_at), "MMM d, h:mm a")}</td>
-              <td className="px-3 py-2">{r.actor_email ?? r.actor.slice(0, 8)}</td>
+              <td className="px-3 py-2">{auditActorLabel(r.actor, r.actor_email)}</td>
               <td className="px-3 py-2"><Badge variant="outline" className="font-mono text-[10px]">{r.action}</Badge></td>
               <td className="px-3 py-2">{r.target_email ?? r.target_user?.slice(0, 8) ?? "—"}</td>
               <td className="px-3 py-2 text-right">
@@ -127,7 +128,7 @@ function AuditPage() {
               <dl className="mt-4 space-y-3 text-sm">
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-muted-foreground">Actor</dt>
-                  <dd>{selected.actor_email ?? selected.actor}</dd>
+                  <dd>{auditActorLabel(selected.actor, selected.actor_email, false)}</dd>
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-muted-foreground">Target</dt>
