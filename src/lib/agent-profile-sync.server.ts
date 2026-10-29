@@ -80,18 +80,15 @@ export async function fetchAgentPrompt(agentId: string): Promise<string> {
   return prompt;
 }
 
-/** Push one profile's prompt/voice/greeting to its ElevenLabs agent. */
-export async function syncProfileAgent(
-  userId: string,
-  row: ProfileRow,
-  config?: AgentConfig,
-): Promise<{ synced: boolean; reason?: string; status?: number }> {
-  if (!row.agent_id?.trim()) return { synced: false, reason: "no agent id on profile" };
-  const cfg = config ?? (await loadAgentConfig(userId));
-  const patch: Record<string, unknown> = {
+/** Shared by profile saves and workspace/cron syncs so personalization cannot diverge. */
+export function profileAgentPatch(row: ProfileRow, cfg: AgentConfig, toolIds?: string[]) {
+  return {
     conversation_config: {
       agent: {
-        prompt: { prompt: profilePromptFor(row, cfg) },
+        prompt: {
+          prompt: profilePromptFor(row, cfg),
+          ...(toolIds ? { tool_ids: toolIds } : {}),
+        },
         first_message:
           row.first_message?.trim() ||
           cfg.settings.first_message ||
@@ -103,6 +100,17 @@ export async function syncProfileAgent(
         : {}),
     },
   };
+}
+
+/** Push one profile's prompt/voice/greeting to its ElevenLabs agent. */
+export async function syncProfileAgent(
+  userId: string,
+  row: ProfileRow,
+  config?: AgentConfig,
+): Promise<{ synced: boolean; reason?: string; status?: number }> {
+  if (!row.agent_id?.trim()) return { synced: false, reason: "no agent id on profile" };
+  const cfg = config ?? (await loadAgentConfig(userId));
+  const patch = profileAgentPatch(row, cfg);
   try {
     const res = await el(`/v1/convai/agents/${row.agent_id.trim()}`, {
       method: "PATCH",
