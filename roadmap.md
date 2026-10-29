@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Verify and fix profile personalization being overwritten by workspace sync; add regression coverage.
+- [x] Fix profile personalization overwrite in workspace sync; 10 regression tests pass and saved ElevenLabs profile settings survive two live scoped syncs with readback.
 
 - [x] Finish Google Search Console setup and sitemap submission.
 - [x] Fix confirmed failing SEO findings on existing pages.
