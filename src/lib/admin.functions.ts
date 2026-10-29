@@ -125,7 +125,7 @@ export const resolveMessage = createServerFn({ method: "POST" })
   });
 
 export type AdminAuditRow = {
-  id: string; actor: string; actor_email: string | null; action: string;
+  id: string; actor: string | null; actor_email: string | null; action: string;
   target_user: string | null; target_email: string | null;
   details: Record<string, string | number | boolean | null>; created_at: string;
 };
